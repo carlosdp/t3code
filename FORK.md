@@ -10,11 +10,16 @@ confined to the files listed here; walk this list after each upstream merge.
 
 ## Planned patches (none applied yet)
 
+Decided 2026-08-08: **no Clerk, no PlanetScale/Hyperdrive, no Axiom** — the self-hosted relay
+runs on nothing but the owner's Cloudflare account (Worker + D1 + Queues + one zone).
+
 | Area | Files | Change |
 | --- | --- | --- |
-| Relay auth: headless clients | `infra/relay/src/http/Api.ts` (~:714), `infra/relay/src/auth/RelayTokens.ts` (:63-73), `packages/contracts/src/relay.ts` (:667) | Accept Clerk OAuth access tokens (not just session template JWTs) as the `subject_token` in `POST /v1/client/dpop-token`, and add a `t3-gatekeeper` client id allowed `environment:connect` + `environment:status` scopes — so a server-side Worker holding an OAuth token can complete the DPoP exchange without a human Clerk session. |
+| Relay auth: static service tokens replace Clerk | `infra/relay/src/http/Api.ts` (verify fns ~:1167-1227 and dpop-token exchange ~:714), `infra/relay/src/auth/RelayTokens.ts` (:63-73), `packages/contracts/src/relay.ts` (:667), `infra/relay/src/worker.ts` (Clerk config) | Replace `verifyClerkBearerToken`/`verifyClerkOAuthBearerToken` with constant-time comparison against operator-configured API keys (Worker secrets), each mapped to a fixed user id; accept the key as `subject_token` in `POST /v1/client/dpop-token`; add a `t3-gatekeeper` client id allowed `environment:connect` + `environment:status`. Everything downstream (cloud-mint EdDSA keys, link proofs, credential hashes, DPoP binding) is relay-own crypto and unchanged. |
+| CLI: token login | `apps/server/src/cli/connect.ts` (`authorizeCli`) | Accept a relay token from `T3CODE_RELAY_TOKEN` (or a `--token` flag) in place of the Clerk OAuth PKCE browser flow, so `t3 connect login`/`link` work headlessly against the self-hosted relay. |
+| DB: Postgres → D1 | `infra/relay/src/db.ts`, `infra/relay/src/persistence/schema.ts`, `migrations/`, repository modules' effect-sql wiring, `alchemy.run.ts`/`src/worker.ts` (Hyperdrive → D1 binding) | Swap drizzle `pg-core`/`effect-postgres` for `sqlite-core`/D1: `jsonb` → `text` + (de)serialization, rewrite the 8 tables' migrations, replace the single `withTransaction` usage (`revokeEnvironmentLinkRecord`), drop the PlanetScale + Hyperdrive resources. SQL surface (`onConflictDoUpdate`/`returning`) ports as-is. |
 | Agent-activity fan-out | `infra/relay/src/agentActivity/AgentActivityPublisher.ts` (:158-172) | Alongside APNs delivery, POST signed per-thread state transitions to a configurable webhook (the enzo gatekeeper's ingest endpoint) so thread events (needs-attention / finished) push to the orchestrator without polling. |
-| Ops defaults | `infra/relay/src/environments/ManagedTunnelLimits.ts` (:19), `infra/relay/scripts/deploy.ts` | Raise `DEFAULT_MANAGED_TUNNEL_LIMIT` (3/user is too low for a fleet); optionally make the Axiom observability outputs non-fatal for deploys without an Axiom account. |
+| Ops defaults | `infra/relay/src/environments/ManagedTunnelLimits.ts` (:19), `infra/relay/scripts/deploy.ts`, `alchemy.run.ts` | Raise `DEFAULT_MANAGED_TUNNEL_LIMIT`; make the Axiom observability outputs optional (Workers observability suffices); APNs vars take dummy values (signing is lazy — never invoked with no registered iOS devices). |
 
 ## Modified upstream files
 
