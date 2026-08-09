@@ -9,7 +9,6 @@
     "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
-    "@clerk/backend": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",

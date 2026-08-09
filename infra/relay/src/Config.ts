@@ -14,14 +14,22 @@ export interface ApnsCredentials {
   readonly environment: ApnsEnvironment;
 }
 
+/**
+ * An operator-issued static credential accepted by the client-auth surfaces. This fork removes
+ * Clerk: the relay is single-operator, so bearer identity reduces to "which configured service
+ * token is this?" — `userId` is the tenancy key stored on links, credentials, and activity rows.
+ */
+export interface RelayServiceToken {
+  readonly token: Redacted.Redacted<string>;
+  readonly userId: string;
+}
+
 export class RelayConfiguration extends Context.Service<
   RelayConfiguration,
   {
     readonly relayIssuer: string;
     readonly apns: ApnsCredentials;
-    readonly clerkSecretKey: Redacted.Redacted<string>;
-    readonly clerkPublishableKey: string;
-    readonly clerkJwtAudience: string;
+    readonly serviceTokens: ReadonlyArray<RelayServiceToken>;
     readonly apnsDeliveryJobSigningSecret: Redacted.Redacted<string>;
     readonly cloudMintPrivateKey: Redacted.Redacted<string>;
     readonly cloudMintPublicKey: string;

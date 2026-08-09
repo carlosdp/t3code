@@ -2,6 +2,7 @@ import {
   RelayDpopAccessTokenScope,
   RelayEnvironmentConnectScope,
   RelayEnvironmentStatusScope,
+  RelayGatekeeperClientId,
   RelayMobileClientId,
   RelayMobileRegistrationScope,
   RelayWebClientId,
@@ -49,7 +50,7 @@ const RelayDpopAccessTokenClaims = Schema.Struct({
   jti: Schema.String,
   iat: Schema.Int,
   exp: Schema.Int,
-  client_id: Schema.Literals([RelayMobileClientId, RelayWebClientId]),
+  client_id: Schema.Literals([RelayMobileClientId, RelayWebClientId, RelayGatekeeperClientId]),
   scope: Schema.String,
   cnf: Schema.Struct({ jkt: Schema.String }),
 });
@@ -70,6 +71,7 @@ const allowedScopesByClientId: Record<
     RelayMobileRegistrationScope,
   ]),
   [RelayWebClientId]: new Set([RelayEnvironmentConnectScope, RelayEnvironmentStatusScope]),
+  [RelayGatekeeperClientId]: new Set([RelayEnvironmentConnectScope, RelayEnvironmentStatusScope]),
 };
 
 function resolveDpopAccessTokenScopes(input: {
