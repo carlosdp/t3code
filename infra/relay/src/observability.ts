@@ -2,6 +2,7 @@ import * as Alchemy from "alchemy";
 import * as Axiom from "alchemy/Axiom";
 import * as Output from "alchemy/Output";
 import * as Cause from "effect/Cause";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -24,7 +25,36 @@ const relayRecentSpansQuery = (dataset: string) =>
     `| limit 200`,
   ].join("\n");
 
+/**
+ * Whether Axiom-backed tracing is configured for this deployment. Axiom is
+ * optional: when no Axiom credential is present in the environment, no Axiom
+ * resources are provisioned and the relay Worker runs without an OTLP trace
+ * exporter.
+ *
+ * Note: this read happens inside the Worker's init effect, so Alchemy's
+ * config interceptor binds the value it observes into the Worker environment,
+ * keeping the plan-time and runtime branches consistent.
+ */
+const axiomConfigured = Effect.gen(function* () {
+  // CI passes missing secrets through as empty strings, so treat blank
+  // credentials the same as absent ones.
+  for (const name of ["AXIOM_TOKEN", "AXIOM_API_KEY"]) {
+    const credential = yield* Config.option(Config.redacted(name));
+    if (Option.isSome(credential) && Redacted.value(credential.value).trim().length > 0) {
+      return true;
+    }
+  }
+  return false;
+});
+
+/**
+ * Axiom tracing resources for the relay, or `undefined` when Axiom is not
+ * configured (see {@link axiomConfigured}).
+ */
 export const RelayObservability = Effect.gen(function* () {
+  if (!(yield* axiomConfigured)) {
+    return undefined;
+  }
   const { stage } = yield* Alchemy.Stack;
   const traces = yield* Axiom.Dataset("RelayTracesDataset", {
     name: relayResourceNameForStage("t3-code-relay-traces", stage),

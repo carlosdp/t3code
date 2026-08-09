@@ -31,8 +31,7 @@ import * as FetchHttpClient from "effect/unstable/http/FetchHttpClient";
 
 import RelayStack from "../alchemy.run.ts";
 
-const relayDeployOutputFields = [
-  "url",
+const relayTracingOutputFields = [
   "mobileTracingUrl",
   "mobileTracingDataset",
   "mobileTracingToken",
@@ -40,6 +39,8 @@ const relayDeployOutputFields = [
   "clientTracingDataset",
   "clientTracingToken",
 ] as const;
+
+const relayDeployOutputFields = ["url", ...relayTracingOutputFields] as const;
 
 export const RelayDeployOutputField = Schema.Literals(relayDeployOutputFields);
 export type RelayDeployOutputField = typeof RelayDeployOutputField.Type;
@@ -91,8 +92,7 @@ export interface RelayDeployOptions {
   readonly readState: boolean;
 }
 
-export interface RelayPublicConfig {
-  readonly relayUrl: string;
+export interface RelayTracingPublicConfig {
   readonly mobileTracingUrl: string;
   readonly mobileTracingDataset: string;
   readonly mobileTracingToken: string;
@@ -101,15 +101,25 @@ export interface RelayPublicConfig {
   readonly clientTracingToken: string;
 }
 
+export interface RelayPublicConfig {
+  readonly relayUrl: string;
+  /** `null` when the deployment runs without Axiom tracing. */
+  readonly tracing: RelayTracingPublicConfig | null;
+}
+
 const publicConfigEnvEntries = (config: RelayPublicConfig) =>
   ({
     T3CODE_RELAY_URL: config.relayUrl,
-    T3CODE_MOBILE_OTLP_TRACES_URL: config.mobileTracingUrl,
-    T3CODE_MOBILE_OTLP_TRACES_DATASET: config.mobileTracingDataset,
-    T3CODE_MOBILE_OTLP_TRACES_TOKEN: config.mobileTracingToken,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_URL: config.clientTracingUrl,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET: config.clientTracingDataset,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN: config.clientTracingToken,
+    ...(config.tracing === null
+      ? {}
+      : {
+          T3CODE_MOBILE_OTLP_TRACES_URL: config.tracing.mobileTracingUrl,
+          T3CODE_MOBILE_OTLP_TRACES_DATASET: config.tracing.mobileTracingDataset,
+          T3CODE_MOBILE_OTLP_TRACES_TOKEN: config.tracing.mobileTracingToken,
+          T3CODE_RELAY_CLIENT_OTLP_TRACES_URL: config.tracing.clientTracingUrl,
+          T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET: config.tracing.clientTracingDataset,
+          T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN: config.tracing.clientTracingToken,
+        }),
   }) as const;
 
 export function reconcileRootEnvPublicConfig(contents: string, config: RelayPublicConfig): string {
@@ -127,23 +137,18 @@ export function reconcileRootEnvPublicConfig(contents: string, config: RelayPubl
     }
     next = `${next}${next.endsWith("\n") ? "" : "\n"}${entry}\n`;
   }
+  if (config.tracing === null) {
+    next = next
+      .split("\n")
+      .filter((line) => !line.startsWith("T3CODE_MOBILE_OTLP_TRACES_"))
+      .filter((line) => !line.startsWith("T3CODE_RELAY_CLIENT_OTLP_TRACES_"))
+      .join("\n");
+  }
   return next;
 }
 
 export function reconcileRootEnvRelayUrl(contents: string, relayUrl: string): string {
-  return reconcileRootEnvPublicConfig(contents, {
-    relayUrl,
-    mobileTracingUrl: "",
-    mobileTracingDataset: "",
-    mobileTracingToken: "",
-    clientTracingUrl: "",
-    clientTracingDataset: "",
-    clientTracingToken: "",
-  })
-    .split("\n")
-    .filter((line) => !line.startsWith("T3CODE_MOBILE_OTLP_TRACES_"))
-    .filter((line) => !line.startsWith("T3CODE_RELAY_CLIENT_OTLP_TRACES_"))
-    .join("\n");
+  return reconcileRootEnvPublicConfig(contents, { relayUrl, tracing: null });
 }
 
 export function hasDeployChanges(plan: Plan.Plan): boolean {
@@ -169,10 +174,13 @@ export function serializeGithubOutput(entries: Readonly<Record<string, string | 
 }
 
 export function serializeRelayClientTracingEnvironment(config: RelayPublicConfig): string {
+  if (config.tracing === null) {
+    return "";
+  }
   return serializeGithubOutput({
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_URL: config.clientTracingUrl,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET: config.clientTracingDataset,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN: config.clientTracingToken,
+    T3CODE_RELAY_CLIENT_OTLP_TRACES_URL: config.tracing.clientTracingUrl,
+    T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET: config.tracing.clientTracingDataset,
+    T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN: config.tracing.clientTracingToken,
   });
 }
 
@@ -251,7 +259,10 @@ const writeGithubEnvFile = Effect.fn("relay.deploy.writeGithubEnvFile")(function
     });
   }
   const fs = yield* FileSystem.FileSystem;
-  yield* Console.log(`::add-mask::${outcome.publicConfig.value.clientTracingToken}`);
+  const tracing = outcome.publicConfig.value.tracing;
+  if (tracing !== null) {
+    yield* Console.log(`::add-mask::${tracing.clientTracingToken}`);
+  }
   yield* fs.writeFileString(
     outputPath,
     serializeRelayClientTracingEnvironment(outcome.publicConfig.value),
@@ -308,32 +319,49 @@ function relayPublicConfigValues(
   };
 }
 
+/**
+ * Fields the deploy output must provide but does not. The relay URL is always
+ * required; tracing fields are all-or-nothing — absent entirely when the
+ * deployment runs without Axiom, and all required once any of them appears.
+ */
 export function missingRelayPublicConfigFields(
   output: unknown,
 ): ReadonlyArray<RelayDeployOutputField> {
   const values = relayPublicConfigValues(output);
-  return relayDeployOutputFields.filter((field) => values[field] === undefined);
+  const missing: RelayDeployOutputField[] = [];
+  if (values.url === undefined) {
+    missing.push("url");
+  }
+  const tracingPresent = relayTracingOutputFields.some((field) => values[field] !== undefined);
+  if (tracingPresent) {
+    missing.push(...relayTracingOutputFields.filter((field) => values[field] === undefined));
+  }
+  return missing;
 }
 
-function hasCompleteRelayPublicConfigValues(
+function hasCompleteRelayTracingValues(
   values: Readonly<Record<RelayDeployOutputField, string | undefined>>,
 ): values is Readonly<Record<RelayDeployOutputField, string>> {
-  return relayDeployOutputFields.every((field) => values[field] !== undefined);
+  return relayTracingOutputFields.every((field) => values[field] !== undefined);
 }
 
 export function publicConfigFromOutput(output: unknown): RelayPublicConfig | null {
   const values = relayPublicConfigValues(output);
-  if (!hasCompleteRelayPublicConfigValues(values)) {
+  if (values.url === undefined || missingRelayPublicConfigFields(output).length > 0) {
     return null;
   }
   return {
     relayUrl: values.url,
-    mobileTracingUrl: values.mobileTracingUrl,
-    mobileTracingDataset: values.mobileTracingDataset,
-    mobileTracingToken: values.mobileTracingToken,
-    clientTracingUrl: values.clientTracingUrl,
-    clientTracingDataset: values.clientTracingDataset,
-    clientTracingToken: values.clientTracingToken,
+    tracing: hasCompleteRelayTracingValues(values)
+      ? {
+          mobileTracingUrl: values.mobileTracingUrl,
+          mobileTracingDataset: values.mobileTracingDataset,
+          mobileTracingToken: values.mobileTracingToken,
+          clientTracingUrl: values.clientTracingUrl,
+          clientTracingDataset: values.clientTracingDataset,
+          clientTracingToken: values.clientTracingToken,
+        }
+      : null,
   };
 }
 

@@ -137,10 +137,6 @@ export const ApiLive = Api.make(
     const apnsDeliveryJobSigningSecret = yield* randomApnsDeliveryJobSigningSecret;
     const apnsDeliveryQueueSender = yield* Cloudflare.Queues.WriteQueue(apnsDeliveryQueue);
 
-    const axiomDatasetName = yield* observability.traces.name;
-    const axiomIngestToken = yield* observability.workerIngestToken.token;
-    const axiomTracesEndpoint = yield* observability.traces.otelTracesEndpoint;
-
     // Single-operator auth: one static service token (see RelayServiceToken in Config.ts).
     const relayServiceToken = yield* Config.redacted("RELAY_SERVICE_TOKEN");
     const relayServiceUserId = yield* Config.string("RELAY_SERVICE_USER_ID").pipe(
@@ -149,8 +145,8 @@ export const ApiLive = Api.make(
 
     const cloudMintPrivateKey = yield* cloudMintKeyPair.privateKey;
     const cloudMintPublicKey = yield* cloudMintKeyPair.publicKey;
-    const hyperdrive = yield* Cloudflare.Hyperdrive.Connect(yield* RelayDb.RelayHyperdrive);
-    const db = yield* Drizzle.Postgres(hyperdrive.connectionString);
+    const d1 = yield* Cloudflare.D1.QueryDatabase(yield* RelayDb.RelayDatabase);
+    const db = yield* Drizzle.D1(d1);
 
     const managedEndpointTunnelBinding = yield* Cloudflare.Tunnel.ReadWriteTunnel();
     // Keep Worker custom-domain reconciliation ordered after API zone provisioning.
@@ -182,13 +178,18 @@ export const ApiLive = Api.make(
       });
     });
 
-    const relayTraceLayer = Layer.unwrap(
-      Effect.all({
-        tracesDatasetName: axiomDatasetName,
-        tracesEndpoint: axiomTracesEndpoint,
-        ingestToken: axiomIngestToken,
-      }).pipe(Effect.map(makeRelayTraceLayer)),
-    );
+    // Axiom is optional: without it the request pipeline runs with no OTLP
+    // trace exporter installed.
+    const relayTraceLayer =
+      observability === undefined
+        ? Layer.empty
+        : Layer.unwrap(
+            Effect.all({
+              tracesDatasetName: yield* observability.traces.name,
+              tracesEndpoint: yield* observability.traces.otelTracesEndpoint,
+              ingestToken: yield* observability.workerIngestToken.token,
+            }).pipe(Effect.map(makeRelayTraceLayer)),
+          );
 
     const runtimeLayer = Layer.empty.pipe(
       Layer.provideMerge(MobileRegistrations.layer),
@@ -298,7 +299,7 @@ export const ApiLive = Api.make(
   }).pipe(
     Effect.provide(
       Layer.empty.pipe(
-        Layer.provideMerge(Cloudflare.Hyperdrive.ConnectBinding),
+        Layer.provideMerge(Cloudflare.D1.QueryDatabaseBinding),
         Layer.provideMerge(Cloudflare.Workers.CronEventSourceLive),
         Layer.provideMerge(Cloudflare.Queues.WriteQueueBinding),
         Layer.provideMerge(Cloudflare.Queues.EventSourceLive),

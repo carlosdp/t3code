@@ -394,7 +394,7 @@ export const healthApi = HttpApiBuilder.group(
       "health",
       Effect.fn("relay.api.health")(
         function* () {
-          yield* db.execute(drizzleSql`SELECT 1`);
+          yield* db.get(drizzleSql`SELECT 1`);
           return { ok: true, service: "relay" as const };
         },
         Effect.catch(() => relayInternalErrorResponse("database_unavailable")),
@@ -413,6 +413,10 @@ export const revokeEnvironmentLinkRecord = Effect.fn(
   const transactions = yield* RelayDb.RelayTransactions;
   const links = yield* EnvironmentLinks.EnvironmentLinks;
   const credentials = yield* EnvironmentCredentials.EnvironmentCredentials;
+  // On D1 `withTransaction` is sequential (no interactive transactions); the
+  // ordering below is safe without atomicity: the link is revoked first, and
+  // credential authentication always requires an active link, so a failure
+  // before the credential revocation cannot leave a usable credential.
   return yield* transactions.withTransaction(
     Effect.gen(function* () {
       const revoked = yield* links.revokeForUser({

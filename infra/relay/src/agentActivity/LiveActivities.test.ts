@@ -4,7 +4,7 @@ import type {
 } from "@t3tools/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import type { SQL } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
+import { SQLiteDialect } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -49,7 +49,7 @@ describe("LiveActivities", () => {
       const conflictConfigs: Array<{
         readonly set?: Record<string, unknown>;
       }> = [];
-      const dialect = new PgDialect();
+      const dialect = new SQLiteDialect();
 
       const fakeDb = {
         update: (table: unknown) => {
@@ -111,7 +111,7 @@ describe("LiveActivities", () => {
         ]);
         expect(updateConditions.map((condition) => dialect.sqlToQuery(condition))).toEqual([
           {
-            sql: '"relay_live_activities"."activity_push_token" = $1',
+            sql: '"relay_live_activities"."activity_push_token" = ?',
             params: ["activity-push-token"],
           },
         ]);

@@ -109,12 +109,14 @@ describe("reconcileRootEnvRelayUrl", () => {
 describe("reconcileRootEnvPublicConfig", () => {
   const config = {
     relayUrl: "https://relay.example.test",
-    mobileTracingUrl: "https://api.axiom.co/v1/traces",
-    mobileTracingDataset: "t3-code-mobile-traces-dev",
-    mobileTracingToken: "xaat-public-ingest",
-    clientTracingUrl: "https://api.axiom.co/v1/traces",
-    clientTracingDataset: "t3-code-relay-client-traces-dev",
-    clientTracingToken: "xaat-relay-client-ingest",
+    tracing: {
+      mobileTracingUrl: "https://api.axiom.co/v1/traces",
+      mobileTracingDataset: "t3-code-mobile-traces-dev",
+      mobileTracingToken: "xaat-public-ingest",
+      clientTracingUrl: "https://api.axiom.co/v1/traces",
+      clientTracingDataset: "t3-code-relay-client-traces-dev",
+      clientTracingToken: "xaat-relay-client-ingest",
+    },
   } as const;
 
   it("adds the complete local client config", () => {
@@ -162,6 +164,27 @@ describe("reconcileRootEnvPublicConfig", () => {
       ].join("\n"),
     );
   });
+
+  it("removes stale tracing entries when the deployment runs without tracing", () => {
+    expect(
+      reconcileRootEnvPublicConfig(
+        [
+          "T3CODE_CLERK_PUBLISHABLE_KEY=pk_test_example",
+          "T3CODE_RELAY_URL=https://old.example.test",
+          "T3CODE_MOBILE_OTLP_TRACES_URL=https://old.example.test/v1/traces",
+          "T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN=old-client-token",
+          "",
+        ].join("\n"),
+        { relayUrl: "https://relay.example.test", tracing: null },
+      ),
+    ).toBe(
+      [
+        "T3CODE_CLERK_PUBLISHABLE_KEY=pk_test_example",
+        "T3CODE_RELAY_URL=https://relay.example.test",
+        "",
+      ].join("\n"),
+    );
+  });
 });
 
 describe("serializeGithubOutput", () => {
@@ -181,12 +204,14 @@ describe("serializeRelayClientTracingEnvironment", () => {
     expect(
       serializeRelayClientTracingEnvironment({
         relayUrl: "https://relay.example.test",
-        mobileTracingUrl: "https://api.axiom.co/v1/traces",
-        mobileTracingDataset: "mobile",
-        mobileTracingToken: "mobile-token",
-        clientTracingUrl: "https://api.axiom.co/v1/traces",
-        clientTracingDataset: "relay",
-        clientTracingToken: "client-token",
+        tracing: {
+          mobileTracingUrl: "https://api.axiom.co/v1/traces",
+          mobileTracingDataset: "mobile",
+          mobileTracingToken: "mobile-token",
+          clientTracingUrl: "https://api.axiom.co/v1/traces",
+          clientTracingDataset: "relay",
+          clientTracingToken: "client-token",
+        },
       }),
     ).toBe(
       [
@@ -196,6 +221,15 @@ describe("serializeRelayClientTracingEnvironment", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("serializes nothing when the deployment runs without tracing", () => {
+    expect(
+      serializeRelayClientTracingEnvironment({
+        relayUrl: "https://relay.example.test",
+        tracing: null,
+      }),
+    ).toBe("");
   });
 });
 
@@ -232,16 +266,34 @@ describe("publicConfigFromOutput", () => {
       }),
     ).toEqual({
       relayUrl: "https://relay.example.test",
-      mobileTracingUrl: "https://api.axiom.co/v1/traces",
-      mobileTracingDataset: "mobile",
-      mobileTracingToken: "mobile-token",
-      clientTracingUrl: "https://api.axiom.co/v1/traces",
-      clientTracingDataset: "relay",
-      clientTracingToken: "client-token",
+      tracing: {
+        mobileTracingUrl: "https://api.axiom.co/v1/traces",
+        mobileTracingDataset: "mobile",
+        mobileTracingToken: "mobile-token",
+        clientTracingUrl: "https://api.axiom.co/v1/traces",
+        clientTracingDataset: "relay",
+        clientTracingToken: "client-token",
+      },
     });
   });
 
-  it("rejects incomplete stack output", () => {
-    expect(publicConfigFromOutput({ url: "https://relay.example.test" })).toBeNull();
+  it("treats output without any tracing fields as tracing disabled", () => {
+    expect(publicConfigFromOutput({ url: "https://relay.example.test" })).toEqual({
+      relayUrl: "https://relay.example.test",
+      tracing: null,
+    });
+  });
+
+  it("rejects output with partial tracing fields", () => {
+    expect(
+      publicConfigFromOutput({
+        url: "https://relay.example.test",
+        mobileTracingUrl: "https://api.axiom.co/v1/traces",
+      }),
+    ).toBeNull();
+  });
+
+  it("rejects output without a relay URL", () => {
+    expect(publicConfigFromOutput({})).toBeNull();
   });
 });
