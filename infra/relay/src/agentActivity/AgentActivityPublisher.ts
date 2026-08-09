@@ -9,6 +9,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 
 import {
   isExpiredAgentActivityState,
@@ -31,6 +32,23 @@ export type AgentActivityPublishError =
   | LiveActivities.LiveActivityTargetListPersistenceError
   | ApnsDeliveries.ApnsDeliveryError;
 
+/**
+ * Fork addition: optional fan-out of per-thread activity state transitions to an external
+ * orchestrator webhook (the enzo gatekeeper's ingest endpoint), alongside APNs delivery.
+ * Best-effort: failures are logged and never fail the publish. Defaults to disabled.
+ */
+export interface ActivityWebhookTarget {
+  readonly url: string;
+  readonly token: Redacted.Redacted<string>;
+}
+
+export class ActivityWebhook extends Context.Reference<ActivityWebhookTarget | null>(
+  "t3code-relay/agentActivity/ActivityWebhook",
+  { defaultValue: () => null },
+) {}
+
+const ACTIVITY_WEBHOOK_TIMEOUT_MS = 3_000;
+
 export class AgentActivityPublisher extends Context.Service<
   AgentActivityPublisher,
   {
@@ -52,6 +70,42 @@ export const make = Effect.gen(function* () {
   const links = yield* EnvironmentLinks.EnvironmentLinks;
   const liveActivities = yield* LiveActivities.LiveActivities;
   const apnsDeliveries = yield* ApnsDeliveries.ApnsDeliveries;
+  const activityWebhook = yield* ActivityWebhook;
+
+  const deliverToActivityWebhook = Effect.fnUntraced(function* (payload: {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly state: RelayAgentActivityState | null;
+    readonly occurredAtEpochMs: number;
+  }) {
+    if (activityWebhook === null) {
+      return;
+    }
+    yield* Effect.tryPromise(() =>
+      fetch(activityWebhook.url, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${Redacted.value(activityWebhook.token)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(ACTIVITY_WEBHOOK_TIMEOUT_MS),
+      }),
+    ).pipe(
+      Effect.flatMap((response) =>
+        response.ok
+          ? Effect.void
+          : Effect.fail(new Error(`activity webhook responded ${response.status}`)),
+      ),
+      Effect.catch((error) =>
+        Effect.logWarning("agent activity webhook delivery failed", {
+          "relay.environment_id": payload.environmentId,
+          "relay.thread_id": payload.threadId,
+          error: String(error),
+        }),
+      ),
+    );
+  });
 
   const publishForDeliveryUser = Effect.fnUntraced(function* (input: {
     readonly deliveryUser: EnvironmentLinks.AgentAwarenessDeliveryUserRecord;
@@ -160,6 +214,12 @@ export const make = Effect.gen(function* () {
         environmentPublicKey: input.environmentPublicKey,
       });
       const now = yield* DateTime.now;
+      yield* deliverToActivityWebhook({
+        environmentId: input.environmentId,
+        threadId: input.threadId,
+        state: input.state,
+        occurredAtEpochMs: now.epochMilliseconds,
+      });
       const deliveriesByUser = yield* Effect.forEach(
         deliveryUsers,
         (deliveryUser) =>

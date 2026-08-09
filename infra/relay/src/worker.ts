@@ -6,6 +6,7 @@ import * as DateTime from "effect/DateTime";
 import * as Crypto from "effect/Crypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as Etag from "effect/unstable/http/Etag";
 import * as HttpPlatform from "effect/unstable/http/HttpPlatform";
@@ -143,6 +144,14 @@ export const ApiLive = Api.make(
       Config.withDefault("owner"),
     );
 
+    // Optional orchestrator webhook: activity state transitions POST here when both are set.
+    const activityWebhookUrl = yield* Config.string("RELAY_ACTIVITY_WEBHOOK_URL").pipe(
+      Config.option,
+    );
+    const activityWebhookToken = yield* Config.redacted("RELAY_ACTIVITY_WEBHOOK_TOKEN").pipe(
+      Config.option,
+    );
+
     const cloudMintPrivateKey = yield* cloudMintKeyPair.privateKey;
     const cloudMintPublicKey = yield* cloudMintKeyPair.publicKey;
     const d1 = yield* Cloudflare.D1.QueryDatabase(yield* RelayDb.RelayDatabase);
@@ -228,7 +237,17 @@ export const ApiLive = Api.make(
           Layer.provideMerge(Layer.succeed(RelayDb.RelayDb, db)),
         ),
       ),
-      Layer.provideMerge(Layer.effect(RelayConfiguration.RelayConfiguration, loadSettings)),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Layer.effect(RelayConfiguration.RelayConfiguration, loadSettings),
+          Layer.succeed(
+            AgentActivityPublisher.ActivityWebhook,
+            Option.isSome(activityWebhookUrl) && Option.isSome(activityWebhookToken)
+              ? { url: activityWebhookUrl.value, token: activityWebhookToken.value }
+              : null,
+          ),
+        ),
+      ),
       Layer.provideMerge(webcryptoLayer),
     );
 
