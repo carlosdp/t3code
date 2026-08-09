@@ -94,10 +94,29 @@ export function formatHeadlessAuthorizationPrompt(authorizeUrl: string): string 
 }
 
 /** Returns the connected account identity, if the flow could determine one. */
+// Fork: static relay service tokens never expire and must never enter the OAuth
+// refresh path, so persist them with a far-future expiry (2100-01-01T00:00:00Z).
+const STATIC_RELAY_TOKEN_EXPIRES_AT_EPOCH_MS = 4_102_444_800_000;
+
 const authorizeCli = Effect.fn("cloud.cli.authorize")(function* (options: {
   readonly headless: boolean;
 }) {
   const tokens = yield* CliTokenManager.CloudCliTokenManager;
+  // Fork: a self-hosted relay with static service-token auth has no OAuth
+  // authorization server. When T3CODE_RELAY_TOKEN is set, store it directly as
+  // the CLI credential and skip the browser/out-of-band flow entirely.
+  const staticToken = yield* Config.string("T3CODE_RELAY_TOKEN").pipe(Config.option);
+  if (Option.isSome(staticToken) && staticToken.value.trim().length > 0) {
+    const token: CliTokenManager.PersistedToken = {
+      accessToken: staticToken.value.trim(),
+      refreshToken: "",
+      expiresAtEpochMs: STATIC_RELAY_TOKEN_EXPIRES_AT_EPOCH_MS,
+      identity: "relay-service-token",
+    };
+    yield* tokens.store(token);
+    yield* Console.log("Using the relay service token from T3CODE_RELAY_TOKEN.");
+    return token.identity ?? null;
+  }
   const useOutOfBandOAuth = options.headless || (yield* headlessSessionConfig);
   if (!useOutOfBandOAuth) {
     const authorization = yield* tokens.get;
