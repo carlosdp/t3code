@@ -1,7 +1,9 @@
+import { sql } from "drizzle-orm";
 import type {
   RelayAgentActivityAggregateState,
   RelayAgentActivityState,
   RelayAgentAwarenessPreferences,
+  RelayManagedEndpointOrigin,
 } from "@t3tools/contracts/relay";
 import {
   index,
@@ -18,8 +20,9 @@ export const relayMobileDevices = sqliteTable(
     userId: text("user_id", { length: 255 }).notNull(),
     deviceId: text("device_id", { length: 255 }).notNull(),
     label: text("label").notNull().default("iOS device"),
-    platform: text("platform", { length: 16 }).notNull().$type<"ios">(),
-    iosMajorVersion: integer("ios_major_version").notNull(),
+    platform: text("platform", { length: 16 }).notNull().$type<"ios" | "android">(),
+    iosMajorVersion: integer("ios_major_version"),
+    androidApiLevel: integer("android_api_level"),
     appVersion: text("app_version", { length: 64 }),
     bundleId: text("bundle_id", { length: 255 }),
     apsEnvironment: text("aps_environment", { length: 16 }).$type<"sandbox" | "production">(),
@@ -79,6 +82,9 @@ export const relayEnvironmentLinks = sqliteTable(
     managedTunnelsEnabled: integer("managed_tunnels_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
+    holdWebhooksWhileOffline: integer("hold_webhooks_while_offline", { mode: "boolean" })
+      .notNull()
+      .default(false),
     createdByDeviceId: text("created_by_device_id", { length: 191 }),
     revokedAt: text("revoked_at", { length: 64 }),
     createdAt: text("created_at", { length: 64 }).notNull(),
@@ -100,6 +106,11 @@ export const relayManagedEndpointAllocations = sqliteTable(
     tunnelName: text("tunnel_name").notNull(),
     dnsRecordId: text("dns_record_id", { length: 191 }),
     readyAt: text("ready_at", { length: 64 }),
+    recoveryEnabledAt: text("recovery_enabled_at", { length: 64 }),
+    recoveryEnvironmentPublicKey: text("recovery_environment_public_key"),
+    tunnelReleasedAt: text("tunnel_released_at", { length: 64 }),
+    origin: text("origin", { mode: "json" }).$type<RelayManagedEndpointOrigin>(),
+    generation: integer("generation").notNull().default(0),
     createdAt: text("created_at", { length: 64 }).notNull(),
     updatedAt: text("updated_at", { length: 64 }).notNull(),
   },
@@ -109,6 +120,13 @@ export const relayManagedEndpointAllocations = sqliteTable(
     uniqueIndex("idx_relay_managed_endpoint_allocations_tunnel_name").on(table.tunnelName),
   ],
 );
+
+// One row per upstream API whose rate limit is shared by every Worker
+// isolate, so a 429 seen by one isolate pauses the rest.
+export const relayUpstreamApiPauses = sqliteTable("relay_upstream_api_pauses", {
+  api: text("api", { length: 64 }).primaryKey(),
+  pausedUntilMs: integer("paused_until_ms").notNull(),
+});
 
 export const relayManagedTunnelLimits = sqliteTable("relay_managed_tunnel_limits", {
   userId: text("user_id", { length: 191 }).primaryKey(),
@@ -130,7 +148,6 @@ export const relayEnvironmentCredentials = sqliteTable(
   },
   (table) => [
     uniqueIndex("idx_relay_environment_credentials_hash").on(table.credentialHash),
-    index("idx_relay_environment_credentials_environment").on(table.environmentId, table.revokedAt),
     index("idx_relay_environment_credentials_environment_key").on(
       table.environmentId,
       table.environmentPublicKey,
@@ -144,14 +161,13 @@ export const relayAgentActivityRows = sqliteTable(
   {
     environmentId: text("environment_id", { length: 191 }).notNull(),
     environmentPublicKey: text("environment_public_key").notNull(),
-    threadId: text("thread_id", { length: 191 }).notNull(),
+    threadId: text("thread_id", { length: 512 }).notNull(),
     stateJson: text("state_json", { mode: "json" }).notNull().$type<RelayAgentActivityState>(),
     updatedAt: text("updated_at", { length: 64 }).notNull(),
     createdAt: text("created_at", { length: 64 }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.environmentId, table.environmentPublicKey, table.threadId] }),
-    index("idx_relay_agent_activity_rows_updated").on(table.updatedAt),
   ],
 );
 
@@ -162,7 +178,7 @@ export const relayDeliveryAttempts = sqliteTable(
     createdAt: text("created_at", { length: 64 }).notNull(),
     userId: text("user_id", { length: 255 }),
     environmentId: text("environment_id", { length: 191 }),
-    threadId: text("thread_id", { length: 191 }),
+    threadId: text("thread_id", { length: 512 }),
     deviceId: text("device_id", { length: 255 }),
     kind: text("kind", { length: 64 }).notNull(),
     sourceJobId: text("source_job_id", { length: 64 }),
@@ -173,11 +189,7 @@ export const relayDeliveryAttempts = sqliteTable(
     transportError: text("transport_error"),
   },
   (table) => [
-    index("idx_relay_delivery_attempts_environment").on(
-      table.environmentId,
-      table.threadId,
-      table.createdAt,
-    ),
+    index("idx_relay_delivery_attempts_created").on(table.createdAt),
     uniqueIndex("idx_relay_delivery_attempts_source_job").on(table.sourceJobId),
   ],
 );
@@ -192,7 +204,30 @@ export const relayDpopProofs = sqliteTable(
     createdAt: text("created_at", { length: 64 }).notNull(),
   },
   (table) => [
+    // No index on expires_at: pruning a few minutes of proofs is cheaper as a scan than
+    // maintaining a second index on every request's insert.
     primaryKey({ columns: [table.thumbprint, table.jti] }),
-    index("idx_relay_dpop_proofs_expires_at").on(table.expiresAt),
+  ],
+);
+
+// Clerk account deletions: pending until a pass succeeds after every relay token issued before
+// the request has expired, then kept as the record of what was deleted and when. Re-run after a
+// backup restore by clearing completed_at.
+export const relayAccountDeletions = sqliteTable(
+  "relay_account_deletions",
+  {
+    userId: text("user_id", { length: 255 }).primaryKey(),
+    requestedAt: text("requested_at", { length: 64 }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    completedAt: text("completed_at", { length: 64 }),
+    // Where to send the deletion notice. Cleared once it is sent, or given up on.
+    notifyEmail: text("notify_email", { length: 320 }),
+    // When sending the notice last failed, so the next sweep tries untried notices first.
+    notifyFailedAt: text("notify_failed_at", { length: 64 }),
+  },
+  (table) => [
+    index("idx_relay_account_deletions_pending")
+      .on(table.attempts, table.requestedAt)
+      .where(sql`${table.completedAt} is null`),
   ],
 );

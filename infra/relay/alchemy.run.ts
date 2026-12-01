@@ -1,17 +1,21 @@
 // @effect-diagnostics anyUnknownInErrorContext:off layerMergeAllWithDependencies:off - Alchemy provider helpers expose framework-owned any requirements.
 import * as Alchemy from "alchemy";
-import * as Axiom from "alchemy/Axiom";
-import * as Cloudflare from "alchemy/Cloudflare";
-import * as Drizzle from "alchemy/Drizzle";
+import * as Output from "alchemy/Output";
+import * as Axiom from "@alchemy.run/axiom";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Drizzle from "@alchemy.run/drizzle";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { PublishClientConfig, tokenDigest } from "./src/clientConfig.ts";
 import * as RelayDb from "./src/db.ts";
-import { RelayObservability } from "./src/observability.ts";
-import { ManagedEndpointZone, RelayApiZone } from "./src/zone.ts";
-import ApiLive, { Api } from "./src/worker.ts";
+import { MobileSourceMapsUploadCredentials, RelayObservability } from "./src/observability.ts";
+import { isPreviewStage } from "./src/previewStages.ts";
+import { PreviewTunnelSweep, PreviewTunnelSweepProvider } from "./src/previewTunnelSweep.ts";
+import { ManagedEndpointZone, RelayApiZone, RelayDeploymentConfig } from "./src/zone.ts";
+import * as RelayWorker from "./src/worker.ts";
 
 export default Alchemy.Stack(
   "T3CodeRelay",
@@ -19,26 +23,61 @@ export default Alchemy.Stack(
     // The Axiom provider eagerly resolves credentials at stack setup, so register it only when
     // Axiom is configured (same gate as RelayObservability).
     providers: Layer.unwrap(
-      Config.string("AXIOM_TOKEN").pipe(
+      Config.String("AXIOM_TOKEN").pipe(
         Config.option,
         Effect.orDie,
         Effect.map((token) =>
           Option.isSome(token) && token.value.trim().length > 0
-            ? Layer.mergeAll(Axiom.providers(), Cloudflare.providers(), Drizzle.providers())
-            : Layer.mergeAll(Cloudflare.providers(), Drizzle.providers()),
+            ? Layer.mergeAll(
+                Axiom.providers(),
+                Cloudflare.providers(),
+                Drizzle.providers(),
+                PreviewTunnelSweepProvider(),
+              )
+            : Layer.mergeAll(
+                Cloudflare.providers(),
+                Drizzle.providers(),
+                PreviewTunnelSweepProvider(),
+              ),
         ),
       ),
     ),
-    // Fork: single-operator deploys from this machine; the Cloudflare state-store bootstrap
-    // stack-overflows in alchemy 2.0.0-beta.65, and local file state avoids it entirely.
+    // Fork: single-operator deploys from this machine; local file state avoids the Cloudflare
+    // state-store bootstrap.
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
+    const { stage } = yield* Alchemy.Stack;
     const database = yield* RelayDb.RelayDatabase;
     const managedEndpointZone = yield* ManagedEndpointZone.pipe(Effect.orDie);
     const relayApiZone = yield* RelayApiZone.pipe(Effect.orDie);
     const observability = yield* RelayObservability;
-    const api = yield* Api;
+    const mobileSourceMapsUploadCredentials =
+      observability === undefined ? undefined : yield* MobileSourceMapsUploadCredentials;
+    const api = yield* RelayWorker.Api;
+    if (isPreviewStage(stage)) {
+      const { managedEndpointZoneName } = yield* RelayDeploymentConfig;
+      yield* PreviewTunnelSweep("PreviewTunnelSweep", {
+        stage,
+        tunnelZoneName: managedEndpointZoneName,
+        workerName: api.workerName,
+      });
+    }
+    if (observability !== undefined) {
+      yield* PublishClientConfig({
+        url: api.url,
+        mobileTracingUrl: observability.traces.otelTracesEndpoint,
+        mobileTracingDataset: observability.traces.name,
+        mobileTracingToken: observability.mobileIngestToken.token,
+        clientTracingUrl: observability.traces.otelTracesEndpoint,
+        clientTracingDataset: observability.traces.name,
+        clientTracingToken: observability.clientIngestToken.token,
+        tokenDigest: Output.map(
+          Output.all(observability.mobileIngestToken.token, observability.clientIngestToken.token),
+          tokenDigest,
+        ),
+      });
+    }
 
     return {
       databaseName: database.databaseName,
@@ -46,8 +85,7 @@ export default Alchemy.Stack(
       url: api.url,
       relayApiZoneId: relayApiZone.zoneId,
       managedEndpointZoneId: managedEndpointZone.zoneId,
-      // Tracing outputs exist only when Axiom is configured; the deploy
-      // script treats their absence as "tracing disabled".
+      // Tracing outputs exist only when Axiom is configured.
       ...(observability === undefined
         ? {}
         : {
@@ -57,7 +95,12 @@ export default Alchemy.Stack(
             clientTracingUrl: observability.traces.otelTracesEndpoint,
             clientTracingDataset: observability.traces.name,
             clientTracingToken: observability.clientIngestToken.token,
+            mobileLogsDataset: observability.mobileLogs.name,
+            mobileMetricsDataset: observability.mobileMetrics.name,
+            mobileSourceMapsBucket: observability.mobileSourceMaps.bucketName,
+            // The MOBILE_SOURCEMAPS_R2 secret for GitHub Actions and EAS Build.
+            mobileSourceMapsUploadCredentials,
           }),
     };
-  }).pipe(Effect.provide(ApiLive)),
+  }).pipe(Effect.provide(RelayWorker.layer)),
 );

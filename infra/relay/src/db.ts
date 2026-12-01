@@ -1,5 +1,5 @@
-import * as Cloudflare from "alchemy/Cloudflare";
-import * as Drizzle from "alchemy/Drizzle";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Drizzle from "@alchemy.run/drizzle";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import type { EffectSQLiteD1Database } from "drizzle-orm/effect-d1";
 import type * as SQLiteD1Drizzle from "drizzle-orm/effect-d1";
@@ -40,6 +40,7 @@ export class RelayTransactions extends Context.Service<
   static readonly layer = Layer.succeed(
     RelayTransactions,
     RelayTransactions.of({
+      // @effect-diagnostics-next-line effectFnOpportunity:off - generic passthrough signature.
       withTransaction: (effect) => effect,
     }),
   );
@@ -49,7 +50,7 @@ export class RelayTransactions extends Context.Service<
  * The relay's Cloudflare D1 database. Each Alchemy stage provisions its own
  * retained database (the physical name defaults to `${app}-${stage}-${id}`).
  * SQLite migrations are regenerated from the schema by `Drizzle.Schema` on
- * deploy and applied by the D1 resource's `migrationsDir` support.
+ * deploy and applied by the D1 resource's `migrations` support.
  */
 export const RelayDatabase = Effect.gen(function* () {
   const schema = yield* Drizzle.Schema("RelaySchema", {
@@ -59,7 +60,6 @@ export const RelayDatabase = Effect.gen(function* () {
   });
 
   return yield* Cloudflare.D1.Database("RelayDatabase", {
-    migrationsDir: schema.out,
-    migrationsTable: "relay_migrations",
+    migrations: { dir: schema.out, table: "relay_migrations" },
   }).pipe(RemovalPolicy.retain());
 });

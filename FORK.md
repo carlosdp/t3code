@@ -30,18 +30,24 @@ runs on nothing but the owner's Cloudflare account (Worker + D1 + Queues + one z
 | `infra/relay/src/http/Api.ts`                             | Service-token verification replaces the three Clerk verifiers; exchange + middleware annotations updated                        |
 | `infra/relay/src/auth/RelayTokens.ts`                     | `t3-gatekeeper` client id allowed connect/status scopes                                                                         |
 | `packages/contracts/src/relay.ts`                         | Add `t3-gatekeeper` to `RelayPublicClientId`                                                                                    |
-| `infra/relay/package.json`                                | Drop `@clerk/backend`                                                                                                           |
+| `infra/relay/package.json`                                | Drop `@clerk/backend` and `@alchemy.run/planetscale`                                                                            |
 | `infra/relay/.env.example`                                | Document `RELAY_SERVICE_TOKEN` in place of Clerk keys                                                                           |
-| `infra/relay/src/**/*.test.ts` (9 files)                  | Test configs use `serviceTokens`; client-auth tests rewritten for service tokens                                                |
+| `infra/relay/src/**/*.test.ts`, `scripts/android-push-*.ts` | Test/script configs use `serviceTokens`; SQLite in-memory tests replace PGlite; client-auth tests rewritten for service tokens |
 | `apps/server/src/cli/connect.ts`                          | `T3CODE_RELAY_TOKEN` short-circuits `authorizeCli` (static token, no OAuth flow)                                                |
+| `apps/server/src/cloud/publicConfig.ts`                   | Waive Clerk public-config gate when `T3CODE_RELAY_TOKEN` is set                                                                 |
 | `infra/relay/src/persistence/schema.ts`                   | drizzle pg-core → sqlite-core (jsonb → `text({mode:"json"})`)                                                                   |
 | `infra/relay/src/db.ts`                                   | PlanetScale+Hyperdrive → Alchemy D1 database (retained) + drizzle sqlite; `withTransaction` → documented sequential passthrough |
 | `infra/relay/src/dbConfig.ts` (deleted)                   | PlanetScale-only stage/branch mode split removed; each stage gets its own D1                                                    |
 | `infra/relay/src/observability.ts`                        | Axiom optional: provisions nothing and installs no trace exporter unless `AXIOM_TOKEN` set                                      |
-| `infra/relay/alchemy.run.ts`                              | Drop PlanetScale provider; D1 output; tracing outputs only when Axiom configured                                                |
-| `infra/relay/scripts/deploy.ts`                           | Tracing outputs optional (`tracing: null` = disabled); PlanetScale env validation removed                                       |
-| `infra/relay/src/environments/ManagedTunnelLimits.ts`     | `DEFAULT_MANAGED_TUNNEL_LIMIT` 3 → 100                                                                                          |
-| `infra/relay/migrations/sqlite/` (new)                    | Baseline SQLite migration + snapshot (postgres migrations left in place, unused, for merge friction)                            |
+| `infra/relay/alchemy.run.ts`                              | Drop PlanetScale provider; D1 output; tracing/client-config outputs only when Axiom configured                                  |
+| `infra/relay/src/environments/ManagedTunnelLimits.ts`     | `DEFAULT_MANAGED_TUNNEL_LIMIT` 3 → 100; SQLite `QueryBuilder`; `RelayTransactions` instead of `pg_advisory_xact_lock`           |
+| `infra/relay/src/environments/CloudflareApiPause.ts`      | SQLite `max(...)` in place of Postgres `greatest(...)`                                                                          |
+| `infra/relay/src/environments/EnvironmentLinks.ts`        | `RelayTransactions` instead of `db.$client.withTransaction` + `pg_advisory_xact_lock`                                           |
+| `infra/relay/src/environments/ManagedEndpointAllocations.ts` | SQLite `QueryBuilder`; `RelayTransactions`; drop Postgres `.for("update")`                                                   |
+| `infra/relay/src/agentActivity/DeliveryAttempts.ts`       | SQLite `QueryBuilder`                                                                                                           |
+| `infra/relay/src/accounts/AccountDeletion.ts`             | Drop Postgres `pg_advisory_xact_lock` calls                                                                                     |
+| `infra/relay/src/t3chat/T3ChatAccounts.ts`                | Drop `@clerk/backend` import (Clerk email lookup disabled in fork)                                                              |
+| `infra/relay/migrations/sqlite/` (new)                    | SQLite migrations + snapshots (postgres migrations left in place, unused, to avoid merge friction)                              |
 | `infra/relay/src/agentActivity/AgentActivityPublisher.ts` | Optional webhook fan-out of activity state transitions (`ActivityWebhook` reference, default disabled)                          |
 | `infra/relay/README.md`                                   | Deployment docs: per-stage D1, no PlanetScale CI vars, Axiom optional                                                           |
 
