@@ -1,0 +1,150 @@
+name: Fork Mobile Release (Wade iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto (OTA if fingerprint matches, else EAS internal build), update (OTA only), or build (new EAS internal iOS build)"
+        required: true
+        type: choice
+        default: auto
+        options:
+          - auto
+          - update
+          - build
+      message:
+        description: "Optional OTA update message"
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - packages/client-runtime/**
+      - packages/contracts/**
+      - packages/shared/**
+      - assets/**
+      - patches/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/fork-mobile.yml
+
+concurrency:
+  group: fork-mobile-wade-ios
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  wade_ios:
+    name: Wade iOS (${{ github.event_name == 'push' && 'auto' || inputs.mode }})
+    if: github.repository == 'carlosdp/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      APP_VARIANT: production
+      NODE_OPTIONS: --max-old-space-size=8192
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check EXPO_TOKEN
+        run: |
+          if [[ -z "${EXPO_TOKEN:-}" ]]; then
+            echo "::error::EXPO_TOKEN secret is not configured." >&2
+            exit 1
+          fi
+
+      # Full clone without sparse-checkout: eas-cli archives the project via
+      # `git clone --depth 1 file://<workspace>`, which fails on partial clones.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/mobile...
+
+      - name: Expose pnpm
+        run: |
+          pnpm_version="$(node --print "require('./package.json').packageManager.split('@').pop()")"
+          vp_pnpm_bin="$HOME/.vite-plus/package_manager/pnpm/$pnpm_version/pnpm/bin"
+          echo "$vp_pnpm_bin" >> "$GITHUB_PATH"
+          "$vp_pnpm_bin/pnpm" --version
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8.2.1
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+
+      - name: Verify iOS native fingerprint
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          fp_json="$(eas fingerprint:generate --platform ios --json --non-interactive | sed -n '/^{/,$p')"
+          expo_modules="$(jq '[.sources[] | select((.reasons // []) | index("expoAutolinkingIos"))] | length' <<<"$fp_json")"
+          if [[ "${expo_modules:-0}" -eq 0 ]]; then
+            echo "::error::iOS native fingerprint hashes no Expo native modules — refusing to publish OTA or build." >&2
+            exit 1
+          fi
+          hash="$(jq -er '.hash | select(type == "string" and length > 0)' <<<"$fp_json")"
+          echo "IOS_FINGERPRINT=$hash" >> "$GITHUB_ENV"
+          echo "iOS native fingerprint: $hash ($expo_modules Expo native module sources)"
+
+      - name: Publish OTA or queue EAS internal iOS build
+        working-directory: apps/mobile
+        env:
+          MODE: ${{ github.event_name == 'push' && 'auto' || inputs.mode }}
+          OTA_MESSAGE_INPUT: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          message="${OTA_MESSAGE_INPUT:-$(git log -1 --pretty=%s | head -c 120) ($(git rev-parse --short=9 HEAD))}"
+
+          if [[ "$MODE" == "update" ]]; then
+            eas update \
+              --channel wade \
+              --platform ios \
+              --message "$message" \
+              --non-interactive
+            echo ":white_check_mark: Wade iOS OTA published to channel \`wade\` (fingerprint \`$IOS_FINGERPRINT\`)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [[ "$MODE" == "build" ]]; then
+            build_json="$(eas build --platform ios --profile wade --non-interactive --no-wait --json | sed -n '/^[\[{]/,$p')"
+            build_url="$(jq -r '(if type == "array" then .[0] else . end).buildDetailsPageUrl // empty' <<<"$build_json")"
+            echo ":rocket: Queued manual Wade iOS internal build on EAS Cloud (fingerprint \`$IOS_FINGERPRINT\`)" >> "$GITHUB_STEP_SUMMARY"
+            if [[ -n "$build_url" ]]; then
+              echo "- Install / build page: $build_url" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
+
+          matches="$(eas build:list --platform ios --build-profile wade --fingerprint-hash "$IOS_FINGERPRINT" --limit 20 --json --non-interactive | sed -n '/^\[/,$p')"
+          finished="$(jq '[.[] | select(.status == "FINISHED")] | length' <<<"$matches")"
+          active="$(jq '[.[] | select(.status == "NEW" or .status == "IN_QUEUE" or .status == "IN_PROGRESS")] | length' <<<"$matches")"
+
+          if [[ "$finished" -gt 0 ]]; then
+            eas update \
+              --channel wade \
+              --platform ios \
+              --message "$message" \
+              --non-interactive
+            echo ":white_check_mark: Wade iOS OTA published to channel \`wade\` (fingerprint \`$IOS_FINGERPRINT\`)" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$active" -gt 0 ]]; then
+            echo ":hourglass: Wade iOS build for fingerprint \`$IOS_FINGERPRINT\` is already in progress on EAS Cloud — OTAs will publish on the next push after it finishes." >> "$GITHUB_STEP_SUMMARY"
+          else
+            build_json="$(eas build --platform ios --profile wade --non-interactive --no-wait --json | sed -n '/^[\[{]/,$p')"
+            build_url="$(jq -r '(if type == "array" then .[0] else . end).buildDetailsPageUrl // empty' <<<"$build_json")"
+            echo ":building_construction: Native fingerprint \`$IOS_FINGERPRINT\` has no build yet — queued new Wade iOS internal build on EAS Cloud." >> "$GITHUB_STEP_SUMMARY"
+            if [[ -n "$build_url" ]]; then
+              echo "- Install / build page: $build_url" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
