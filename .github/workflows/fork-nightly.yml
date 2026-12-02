@@ -180,7 +180,7 @@ jobs:
       relay_client_tracing: false
       relay_url: ${{ vars.T3CODE_RELAY_URL }}
       label: macOS arm64
-      runner: macos-15
+      runner: macos-26
       platform: mac
       target: dmg
       arch: arm64
