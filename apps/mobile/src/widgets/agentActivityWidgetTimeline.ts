@@ -1,19 +1,20 @@
-import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
+import type { AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
 import type { AgentActivityProps, AgentActivityText } from "./AgentActivity";
 
-// The widget only refreshes while the app is open, so after this long it stops
-// claiming an agent is still working. Matches the Live Activity's stale date.
+// The widget only refreshes while the app is open or on a background refresh, so after this long
+// it stops claiming an agent is still working. Matches the Live Activity's stale date.
 export const AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS = 10 * 60_000;
 
 export type AgentActivityWidgetSource =
   | { readonly kind: "signed-out" }
+  | { readonly kind: "no-environments" }
   | { readonly kind: "unavailable" }
   | { readonly kind: "loading" }
-  | { readonly kind: "snapshot"; readonly aggregate: RelayAgentActivityAggregateState | null };
+  | { readonly kind: "snapshot"; readonly aggregate: AgentActivityAggregateState | null };
 
 function countTable(maxCount: number, format: (count: number) => string) {
   return Object.fromEntries(
@@ -68,20 +69,25 @@ export function agentActivityWidgetTimeline(
   source: AgentActivityWidgetSource,
   now: number,
   resolve: MessageResolver = m,
+  urlScheme?: string,
 ) {
   const updatedAt = new Date(now).toISOString();
+  const schemeField = urlScheme ? { urlScheme } : {};
   if (source.kind !== "snapshot" || !source.aggregate) {
     const props: AgentActivityProps = {
       text: agentActivityText(0, resolve),
+      ...schemeField,
       title: "T3 Code",
       subtitle:
         source.kind === "signed-out"
           ? resolve(msg("Sign in to {product} to see agents", { product: "T3 Connect" }))
-          : source.kind === "unavailable"
-            ? resolve(msg("Couldn't reach {product}", { product: "T3 Connect" }))
-            : source.kind === "loading"
-              ? resolve(msg("Loading agents…"))
-              : resolve(msg("No active agents")),
+          : source.kind === "no-environments"
+            ? resolve(msg("Connect an environment to see agents"))
+            : source.kind === "unavailable"
+              ? resolve(msg("Couldn't reach {product}", { product: "T3 Connect" }))
+              : source.kind === "loading"
+                ? resolve(msg("Loading agents…"))
+                : resolve(msg("No active agents")),
       activeCount: 0,
       updatedAt,
       activities: [],
@@ -92,6 +98,7 @@ export function agentActivityWidgetTimeline(
   const { aggregate } = source;
   const props: AgentActivityProps = {
     text: agentActivityText(Math.max(aggregate.activeCount, aggregate.activities.length), resolve),
+    ...schemeField,
     title: aggregate.title,
     subtitle: aggregate.subtitle,
     activeCount: aggregate.activeCount,

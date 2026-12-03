@@ -1,0 +1,126 @@
+diff --git a/ios/BackgroundTaskConstants.swift b/ios/BackgroundTaskConstants.swift
+index 39478bb..71f54de 100644
+--- a/ios/BackgroundTaskConstants.swift
++++ b/ios/BackgroundTaskConstants.swift
+@@ -2,7 +2,7 @@
+ import Foundation
+ 
+ public struct BackgroundTaskConstants {
+-  public static let BackgroundWorkerIdentifier = "com.expo.modules.backgroundtask.processing"
++  public static let BackgroundWorkerIdentifier = "com.expo.modules.backgroundtask.refresh"
+   public static let EVENT_PERFORM_WORK = "onPerformWork"
+   public static let EVENT_WORK_DONE = "onWorkDone"
+ 
+diff --git a/ios/BackgroundTaskModule.swift b/ios/BackgroundTaskModule.swift
+index f0f4e41..741c02e 100644
+--- a/ios/BackgroundTaskModule.swift
++++ b/ios/BackgroundTaskModule.swift
+@@ -38,7 +38,7 @@ public class BackgroundTaskModule: Module {
+         throw BackgroundTasksRestricted()
+       }
+ 
+-      if !taskManager.hasBackgroundModeEnabled("processing") {
++      if !taskManager.hasBackgroundModeEnabled("fetch") {
+         throw BackgroundTasksNotConfigured()
+       }
+ 
+@@ -56,7 +56,7 @@ public class BackgroundTaskModule: Module {
+         throw BackgroundTasksRestricted()
+       }
+ 
+-      if !taskManager.hasBackgroundModeEnabled("processing") {
++      if !taskManager.hasBackgroundModeEnabled("fetch") {
+         throw BackgroundTasksNotConfigured()
+       }
+ 
+diff --git a/ios/BackgroundTaskScheduler.swift b/ios/BackgroundTaskScheduler.swift
+index 906678b..06700cb 100644
+--- a/ios/BackgroundTaskScheduler.swift
++++ b/ios/BackgroundTaskScheduler.swift
+@@ -4,7 +4,7 @@ import Foundation
+ 
+ protocol BackgroundTaskScheduling: Sendable {
+   func cancel(taskRequestWithIdentifier identifier: String)
+-  func submit(_ request: BGProcessingTaskRequest) throws
++  func submit(_ request: BGTaskRequest) throws
+   func pendingTaskRequests() async -> [BGTaskRequest]
+ }
+ 
+@@ -13,7 +13,7 @@ private struct SystemBackgroundTaskScheduler: BackgroundTaskScheduling {
+     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
+   }
+ 
+-  func submit(_ request: BGProcessingTaskRequest) throws {
++  func submit(_ request: BGTaskRequest) throws {
+     try BGTaskScheduler.shared.submit(request)
+   }
+ 
+@@ -89,9 +89,7 @@ public class BackgroundTaskScheduler {
+ 
+       stopWorkerOnce()
+ 
+-      let request = BGProcessingTaskRequest(identifier: BackgroundTaskConstants.BackgroundWorkerIdentifier)
+-      request.requiresNetworkConnectivity = true
+-      request.requiresExternalPower = false
++      let request = BGAppRefreshTaskRequest(identifier: BackgroundTaskConstants.BackgroundWorkerIdentifier)
+       request.earliestBeginDate = Date().addingTimeInterval(intervalSeconds)
+ 
+       do {
+diff --git a/plugin/build/withBackgroundTask.js b/plugin/build/withBackgroundTask.js
+index 6bb7457..d75a0b5 100644
+--- a/plugin/build/withBackgroundTask.js
++++ b/plugin/build/withBackgroundTask.js
+@@ -22,8 +22,8 @@ const withBackgroundTask = (config)=>{
+         if (!Array.isArray(config.modResults.UIBackgroundModes)) {
+             config.modResults.UIBackgroundModes = [];
+         }
+-        if (!config.modResults.UIBackgroundModes.includes('processing')) {
+-            config.modResults.UIBackgroundModes.push('processing');
++        if (!config.modResults.UIBackgroundModes.includes('fetch')) {
++            config.modResults.UIBackgroundModes.push('fetch');
+         }
+         // With the new background task module we need to install the identifier in the Info.plist:
+         // BGTaskSchedulerPermittedIdentifiers should be an array of strings - we need to
+@@ -31,10 +31,10 @@ const withBackgroundTask = (config)=>{
+         if (!Array.isArray(config.modResults.BGTaskSchedulerPermittedIdentifiers)) {
+             config.modResults.BGTaskSchedulerPermittedIdentifiers = [];
+         }
+-        if (!config.modResults.BGTaskSchedulerPermittedIdentifiers.includes('com.expo.modules.backgroundtask.processing')) {
++        if (!config.modResults.BGTaskSchedulerPermittedIdentifiers.includes('com.expo.modules.backgroundtask.refresh')) {
+             config.modResults.BGTaskSchedulerPermittedIdentifiers = [
+                 ...config.modResults.BGTaskSchedulerPermittedIdentifiers || [],
+-                'com.expo.modules.backgroundtask.processing'
++                'com.expo.modules.backgroundtask.refresh'
+             ];
+         }
+         return config;
+diff --git a/plugin/src/withBackgroundTask.ts b/plugin/src/withBackgroundTask.ts
+index 947e97e..248d0af 100644
+--- a/plugin/src/withBackgroundTask.ts
++++ b/plugin/src/withBackgroundTask.ts
+@@ -8,8 +8,8 @@ const withBackgroundTask: ConfigPlugin = (config) => {
+     if (!Array.isArray(config.modResults.UIBackgroundModes)) {
+       config.modResults.UIBackgroundModes = [];
+     }
+-    if (!config.modResults.UIBackgroundModes.includes('processing')) {
+-      config.modResults.UIBackgroundModes.push('processing');
++    if (!config.modResults.UIBackgroundModes.includes('fetch')) {
++      config.modResults.UIBackgroundModes.push('fetch');
+     }
+ 
+     // With the new background task module we need to install the identifier in the Info.plist:
+@@ -20,12 +20,12 @@ const withBackgroundTask: ConfigPlugin = (config) => {
+     }
+     if (
+       !(config.modResults.BGTaskSchedulerPermittedIdentifiers as string[]).includes(
+-        'com.expo.modules.backgroundtask.processing'
++        'com.expo.modules.backgroundtask.refresh'
+       )
+     ) {
+       config.modResults.BGTaskSchedulerPermittedIdentifiers = [
+         ...((config.modResults.BGTaskSchedulerPermittedIdentifiers as string[]) || []),
+-        'com.expo.modules.backgroundtask.processing',
++        'com.expo.modules.backgroundtask.refresh',
+       ];
+     }
+ 

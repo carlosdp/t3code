@@ -9,6 +9,7 @@ import * as ExpoCrypto from "expo-crypto";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";
+import { BACKGROUND_READABLE_KEYCHAIN_OPTIONS } from "../../persistence/mobile-secure-storage";
 import * as SecureStore from "expo-secure-store";
 import { DpopProof } from "@t3tools/client-runtime/relay";
 import { DpopPublicJwk } from "@t3tools/shared/dpopCommon";
@@ -172,7 +173,12 @@ export const loadOrCreateDpopProofKeyPair = Effect.fn("dpop.loadOrCreateDpopProo
       Effect.mapError(cloudDpopError(m(msg("Could not encode the DPoP proof key.")))),
     );
     yield* Effect.tryPromise({
-      try: () => SecureStore.setItemAsync(DPOP_PROOF_KEY_STORAGE_KEY, encodedPrivateJwk),
+      try: () =>
+        SecureStore.setItemAsync(
+          DPOP_PROOF_KEY_STORAGE_KEY,
+          encodedPrivateJwk,
+          BACKGROUND_READABLE_KEYCHAIN_OPTIONS,
+        ),
       catch: cloudDpopError(m(msg("Could not store the DPoP proof key."))),
     });
     return generated;

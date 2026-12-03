@@ -50,6 +50,7 @@ import {
 import {
   DpopFailureReason,
   AuthSessionId,
+  EnvironmentId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -88,7 +89,10 @@ import {
   PullRequestOperationError,
   PullRequestUnavailableError,
 } from "./pullRequest.ts";
+import { UsageLimitSourceSnapshots } from "./providerUsageLimits.ts";
+import { ServerProvider } from "./server.ts";
 import {
+  RelayAgentActivityState,
   RelayCloudEnvironmentHealthRequest,
   RelayCloudMintCredentialRequest,
   RelayEnvironmentConfigRequest,
@@ -155,6 +159,7 @@ export const EnvironmentInternalErrorReason = Schema.Literals([
   "orchestration_thread_snapshot_failed",
   "orchestration_thread_bounded_snapshot_failed",
   "orchestration_thread_history_failed",
+  "widget_snapshot_failed",
   "internal_error",
 ]);
 export type EnvironmentInternalErrorReason = typeof EnvironmentInternalErrorReason.Type;
@@ -1105,6 +1110,30 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .add(HttpApiEndpoint.get("webhookGet", WEBHOOK_PATH, webhookEndpoint))
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
+export const EnvironmentWidgetSnapshotQuery = Schema.Struct({
+  refreshLimits: Schema.optionalKey(Schema.String),
+});
+export type EnvironmentWidgetSnapshotQuery = typeof EnvironmentWidgetSnapshotQuery.Type;
+
+export const EnvironmentWidgetSnapshot = Schema.Struct({
+  environmentId: EnvironmentId,
+  environmentLabel: Schema.String,
+  activities: Schema.Array(RelayAgentActivityState),
+  providers: Schema.Array(ServerProvider),
+  usageLimitSources: Schema.optionalKey(UsageLimitSourceSnapshots),
+  checkedAt: TrimmedNonEmptyString,
+});
+export type EnvironmentWidgetSnapshot = typeof EnvironmentWidgetSnapshot.Type;
+
+class EnvironmentWidgetHttpApi extends HttpApiGroup.make("widget").add(
+  HttpApiEndpoint.get("snapshot", "/api/widget/snapshot", {
+    headers: OptionalBearerHeaders,
+    query: EnvironmentWidgetSnapshotQuery,
+    success: EnvironmentWidgetSnapshot,
+    error: EnvironmentScopedOperationErrors,
+  }).middleware(EnvironmentAuthenticatedAuth),
+) {}
+
 export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
@@ -1115,4 +1144,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(EnvironmentWidgetHttpApi) {}

@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import * as Linking from "expo-linking";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import {
@@ -6,21 +7,17 @@ import {
   type AgentActivityWidgetSource,
 } from "./agentActivityWidgetTimeline";
 
-let last: { readonly source: AgentActivityWidgetSource; readonly publishedAt: number } | null =
-  null;
+function resolveAppUrlScheme(): string | undefined {
+  const url = Linking.createURL("");
+  const scheme = url.split("://")[0]?.trim();
+  return scheme ? scheme : undefined;
+}
 
 export async function publishAgentActivityWidget(
   source: AgentActivityWidgetSource,
   resolve: MessageResolver = m,
 ) {
-  const publishedAt = Date.now();
-  last = { source, publishedAt };
-  await updateTimeline(source, publishedAt, resolve);
-}
-
-/** Re-renders the last published state for a UI language switch, keeping its stale deadline. */
-export async function republishAgentActivityWidget(resolve: MessageResolver) {
-  if (last !== null) await updateTimeline(last.source, last.publishedAt, resolve);
+  await updateTimeline(source, Date.now(), resolve);
 }
 
 async function updateTimeline(
@@ -30,5 +27,7 @@ async function updateTimeline(
 ) {
   if (!requireOptionalNativeModule("ExpoWidgets")) return;
   const { default: widget } = await import("./AgentActivityWidget");
-  widget.updateTimeline(agentActivityWidgetTimeline(source, publishedAt, resolve));
+  widget.updateTimeline(
+    agentActivityWidgetTimeline(source, publishedAt, resolve, resolveAppUrlScheme()),
+  );
 }

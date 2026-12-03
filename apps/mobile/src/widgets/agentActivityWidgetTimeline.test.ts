@@ -69,4 +69,17 @@ describe("agentActivityWidgetTimeline", () => {
     expect(timeline).toHaveLength(1);
     expect(timeline[0]?.props.activities[0]?.phase).toBe("failed");
   });
+
+  it("renders a generic connect prompt when no environments are configured and passes urlScheme", () => {
+    const timeline = agentActivityWidgetTimeline(
+      { kind: "no-environments" },
+      now,
+      undefined,
+      "wade",
+    );
+
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0]?.props.subtitle).toBe("Connect an environment to see agents");
+    expect(timeline[0]?.props.urlScheme).toBe("wade");
+  });
 });

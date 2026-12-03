@@ -38,5 +38,6 @@ it.each([
     expect(config.android?.package).toBe(identifier);
     expect(config.updates?.url).toBe("https://u.expo.dev/912016b0-d1c1-44dc-aa7b-1e25d6f2c5b0");
     expect(config.extra?.eas?.projectId).toBe("912016b0-d1c1-44dc-aa7b-1e25d6f2c5b0");
+    expect(config.plugins).toContain("expo-background-task");
   },
 );

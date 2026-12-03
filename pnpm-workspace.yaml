@@ -114,6 +114,7 @@ overrides:
   mdast-util-to-hast: 13.2.1
   alchemy: "catalog:"
   expo-audio: 58.0.12
+  expo-background-task: 58.0.14
   expo-network: 58.0.5
   "@clerk/expo-native-components": 0.4.8
   "@cursor/sdk": 1.5.3
@@ -251,6 +252,9 @@ patchedDependencies:
   micromark@4.0.2: patches/micromark@4.0.2.patch
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
   expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
+  # iOS: schedule BGAppRefreshTaskRequest (UIBackgroundModes: fetch) instead of overnight-only
+  # BGProcessingTaskRequest so widgets refresh periodically on battery over Tailscale.
+  expo-background-task@58.0.14: patches/expo-background-task@58.0.14.patch
   expo-video@58.0.14: patches/expo-video@58.0.14.patch
   expo-network@58.0.5: patches/expo-network@58.0.5.patch
   "@clerk/expo-native-components@0.4.8": patches/@clerk__expo-native-components@0.4.8.patch
@@ -406,3 +410,5 @@ minimumReleaseAgeExclude:
   - "@clerk/expo@4.17.6"
   - "@clerk/react@6.19.6"
   - "@clerk/shared@4.49.0"
+  - expo-background-task@58.0.14
+  - expo-task-manager@58.0.15

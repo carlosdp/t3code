@@ -6,6 +6,8 @@ import "./src/i18n/intl-polyfills";
 import "./src/features/files/text-decoder-polyfill";
 // Record errors thrown while the rest of the app loads.
 import "./src/features/observability/observe";
+// Define the iOS BGAppRefreshTask handler at bundle load time for headless background wakes.
+import "./src/widgets/backgroundWidgetRefresh";
 import { registerRootComponent } from "expo";
 import "react-native-gesture-handler";
 import { LogBox } from "react-native";

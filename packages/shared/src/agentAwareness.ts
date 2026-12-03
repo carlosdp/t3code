@@ -8,6 +8,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 
 import {
   backgroundWorkHoldsCompletion,
@@ -212,4 +213,230 @@ function headlineForPhase(phase: AgentAwarenessPhase): string {
     case "stale":
       return "Update delayed";
   }
+}
+
+const AGENT_ACTIVITY_TERMINAL_DISPLAY_TTL_MS = 15 * 60_000;
+export const AGENT_ACTIVITY_MAX_ROWS = 5;
+
+const MAX_SUMMARY_TEXT_LENGTH = 120;
+const MAX_STATUS_TEXT_LENGTH = 40;
+const MAX_DEEP_LINK_LENGTH = 512;
+
+export interface AgentActivityAggregateRow {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly projectTitle: string;
+  readonly threadTitle: string;
+  readonly modelTitle: string;
+  readonly phase: AgentAwarenessPhase;
+  readonly status: string;
+  readonly updatedAt: string;
+  readonly deepLink: string;
+}
+
+export interface AgentActivityAggregateState {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly activeCount: number;
+  readonly updatedAt: string;
+  readonly activities: ReadonlyArray<AgentActivityAggregateRow>;
+}
+
+function statusForAgentAwarenessPhase(phase: AgentAwarenessPhase): string {
+  switch (phase) {
+    case "waiting_for_approval":
+      return "Approval";
+    case "waiting_for_input":
+      return "Input";
+    case "completed":
+      return "Done";
+    case "failed":
+      return "Failed";
+    case "starting":
+      return "Connecting";
+    case "running":
+      return "Working";
+    case "stale":
+      return "Waiting";
+  }
+}
+
+export function agentAwarenessPhasePriority(phase: AgentAwarenessPhase): number {
+  if (phase === "waiting_for_approval" || phase === "waiting_for_input") return 0;
+  if (phase === "failed") return 1;
+  if (phase === "starting" || phase === "running") return 2;
+  return 3;
+}
+
+function isTerminalAgentAwarenessPhase(phase: AgentAwarenessPhase): boolean {
+  return phase === "completed" || phase === "failed";
+}
+
+function truncateWidgetText(value: string, maxLength: number): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) {
+    return trimmed;
+  }
+  return (
+    trimmed
+      .slice(0, maxLength - 3)
+      .replace(/[\uD800-\uDBFF]$/, "")
+      .trimEnd() + "..."
+  );
+}
+
+function sanitizeWidgetDeepLink(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return "/";
+  }
+  return truncateWidgetText(trimmed, MAX_DEEP_LINK_LENGTH);
+}
+
+function isRecentTerminalState(state: AgentAwarenessState, nowMs: number): boolean {
+  if (!isTerminalAgentAwarenessPhase(state.phase)) {
+    return false;
+  }
+  const updatedAtMs = Option.match(DateTime.make(state.updatedAt), {
+    onNone: () => Number.NaN,
+    onSome: (dt) => dt.epochMilliseconds,
+  });
+  return (
+    Number.isFinite(updatedAtMs) && nowMs - updatedAtMs <= AGENT_ACTIVITY_TERMINAL_DISPLAY_TTL_MS
+  );
+}
+
+function toAggregateRow(state: AgentAwarenessState): AgentActivityAggregateRow {
+  return {
+    environmentId: state.environmentId,
+    threadId: state.threadId,
+    projectTitle: truncateWidgetText(state.projectTitle, MAX_SUMMARY_TEXT_LENGTH),
+    threadTitle: truncateWidgetText(state.threadTitle, MAX_SUMMARY_TEXT_LENGTH),
+    modelTitle: truncateWidgetText(state.modelTitle, MAX_SUMMARY_TEXT_LENGTH),
+    phase: state.phase,
+    status: truncateWidgetText(statusForAgentAwarenessPhase(state.phase), MAX_STATUS_TEXT_LENGTH),
+    updatedAt: state.updatedAt,
+    deepLink: sanitizeWidgetDeepLink(state.deepLink),
+  };
+}
+
+export function aggregateAgentAwarenessStates(
+  states: ReadonlyArray<AgentAwarenessState>,
+  nowMs: number,
+): AgentActivityAggregateState | null {
+  const activeStates = states.filter(
+    (state) => !isTerminalAgentAwarenessPhase(state.phase) && state.phase !== "stale",
+  );
+  const recentTerminalStates = states
+    .filter((state) => isRecentTerminalState(state, nowMs))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  if (activeStates.length === 0) {
+    const newest = recentTerminalStates[0];
+    if (!newest) {
+      return null;
+    }
+    return {
+      title: "T3 Code",
+      subtitle: newest.phase === "failed" ? "Agent work failed" : "Agent work completed",
+      activeCount: 0,
+      updatedAt: newest.updatedAt,
+      activities: recentTerminalStates.slice(0, AGENT_ACTIVITY_MAX_ROWS).map(toAggregateRow),
+    };
+  }
+
+  const displayedStates = [
+    ...[...activeStates]
+      .sort(
+        (a, b) =>
+          agentAwarenessPhasePriority(a.phase) - agentAwarenessPhasePriority(b.phase) ||
+          b.updatedAt.localeCompare(a.updatedAt),
+      )
+      .slice(0, AGENT_ACTIVITY_MAX_ROWS),
+    ...recentTerminalStates,
+  ].slice(0, AGENT_ACTIVITY_MAX_ROWS);
+  const updatedAt = [...activeStates, ...recentTerminalStates].reduce((latest, state) =>
+    state.updatedAt.localeCompare(latest.updatedAt) > 0 ? state : latest,
+  ).updatedAt;
+
+  return {
+    title: "T3 Code",
+    subtitle: "Agent work in progress",
+    activeCount: activeStates.length,
+    updatedAt,
+    activities: displayedStates.map(toAggregateRow),
+  };
+}
+
+export type ProjectableAwarenessThread = ProjectThreadAwarenessV2Input["thread"] &
+  Pick<
+    OrchestrationV2ThreadShell,
+    | "archivedAt"
+    | "creationSource"
+    | "latestRunCompletedAt"
+    | "projectId"
+    | "snoozedAt"
+    | "snoozedUntil"
+  >;
+
+function isSnoozedCompletion(
+  thread: ProjectableAwarenessThread,
+  phase: AgentAwarenessPhase,
+): boolean {
+  if (phase !== "completed" || thread.latestRunCompletedAt == null || thread.snoozedUntil == null) {
+    return false;
+  }
+  const completedAt = DateTime.toEpochMillis(thread.latestRunCompletedAt);
+  if (thread.snoozedAt != null && completedAt < DateTime.toEpochMillis(thread.snoozedAt)) {
+    return false;
+  }
+  return DateTime.toEpochMillis(thread.snoozedUntil) > completedAt;
+}
+
+export function projectThreadsToAgentAwarenessStates(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projects: ReadonlyArray<Pick<Project, "id" | "title">>;
+  readonly threads: ReadonlyArray<ProjectableAwarenessThread>;
+  readonly nowMs: number;
+}): ReadonlyArray<AgentAwarenessState> {
+  const projectById = new Map(input.projects.map((project) => [project.id, project]));
+  const subagentWaitByRoot = new Map<ThreadId, SubagentRequestAwareness>();
+
+  for (const thread of input.threads) {
+    if (thread.archivedAt !== null || !subagentAwaitsUser(thread)) continue;
+    const request = thread.pendingRuntimeRequest;
+    if (!request) continue;
+    const candidate: SubagentRequestAwareness = {
+      requestId: request.id,
+      updatedAt: thread.updatedAt,
+      ...(request.kind === "user_input" ? { waitsForInput: true } : {}),
+    };
+    const rootId = thread.lineage.rootThreadId;
+    const existing = subagentWaitByRoot.get(rootId);
+    if (
+      existing === undefined ||
+      DateTime.toEpochMillis(candidate.updatedAt) > DateTime.toEpochMillis(existing.updatedAt)
+    ) {
+      subagentWaitByRoot.set(rootId, candidate);
+    }
+  }
+
+  const states: AgentAwarenessState[] = [];
+  for (const thread of input.threads) {
+    if (thread.archivedAt !== null || !isListedThreadLineage(thread.lineage)) continue;
+    const project = projectById.get(thread.projectId);
+    if (!project) continue;
+    const state = projectThreadAwarenessV2({
+      environmentId: input.environmentId,
+      project,
+      thread,
+      pendingSubagentRequest: subagentWaitByRoot.get(thread.id) ?? null,
+    });
+    if (state === null || isSnoozedCompletion(thread, state.phase)) continue;
+    if (isTerminalAgentAwarenessPhase(state.phase) && !isRecentTerminalState(state, input.nowMs)) {
+      continue;
+    }
+    states.push(state);
+  }
+  return states;
 }

@@ -28,6 +28,19 @@ export class MobileSecureStorage extends Context.Service<
   }
 >()("@t3tools/mobile/persistence/mobile-secure-storage/MobileSecureStorage") {}
 
+// Allow iOS background widget refresh tasks to read saved environment credentials while locked
+// (after first unlock since boot).
+function readBackgroundKeychainOptions() {
+  try {
+    const value = SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY;
+    return typeof value === "number" ? { keychainAccessible: value } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export const BACKGROUND_READABLE_KEYCHAIN_OPTIONS = readBackgroundKeychainOptions();
+
 const make = MobileSecureStorage.of({
   getItem: Effect.fn("MobileSecureStorage.getItem")((key) =>
     Effect.tryPromise({
@@ -37,7 +50,7 @@ const make = MobileSecureStorage.of({
   ),
   setItem: Effect.fn("MobileSecureStorage.setItem")((key, value) =>
     Effect.tryPromise({
-      try: () => SecureStore.setItemAsync(key, value),
+      try: () => SecureStore.setItemAsync(key, value, BACKGROUND_READABLE_KEYCHAIN_OPTIONS),
       catch: (cause) => new MobileSecureStorageError({ operation: "write", key, cause }),
     }),
   ),

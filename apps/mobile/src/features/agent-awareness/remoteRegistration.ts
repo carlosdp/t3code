@@ -40,6 +40,10 @@ import {
   agentActivityText,
   type AgentActivityWidgetSource,
 } from "../../widgets/agentActivityWidgetTimeline";
+import {
+  isAgentActivityWidgetCoordinatorActive,
+  setRelayAgentActivitySource,
+} from "../../widgets/agentActivityRelayState";
 import { publishAgentActivityWidget } from "../../widgets/publishAgentActivityWidget";
 import {
   dismissEndedAgentLiveActivities,
@@ -807,6 +811,10 @@ function publishWidget(source: AgentActivityWidgetSource): void {
   if (!canRegisterRemoteLiveActivities()) {
     return;
   }
+  setRelayAgentActivitySource(source);
+  if (isAgentActivityWidgetCoordinatorActive()) {
+    return;
+  }
   publishAgentActivityWidget(source).catch((error: unknown) => {
     logRegistrationError("agent activity widget publish failed", error);
   });
@@ -898,6 +906,7 @@ export function __resetAgentAwarenessRemoteRegistrationForTest(): void {
   registeredActivityPushTokens.clear();
   activityPushTokenLocks.clear();
   widgetSnapshotReads = 0;
+  setRelayAgentActivitySource(null);
 }
 
 export const unregisterAgentAwarenessDeviceForCurrentUser: (
