@@ -57,5 +57,6 @@ runs on nothing but the owner's Cloudflare account (Worker + D1 + Queues + one z
 | `.github/workflows/release-desktop.yml`                                                               | Make Clerk/relay inputs and `MACOS_PROVISIONING_PROFILE` optional so fork nightly builds can call it directly                                     |
 | `apps/mobile/app.config.ts`, `apps/mobile/app.config.test.ts`                                         | Rebrand mobile app to Wade (`xyz.carlosdp.wade`, Apple Team `R67KRJS7KF`, Expo project `carlosdp/wade`) and drop Clerk/Apple Sign-In capabilities |
 | `apps/mobile/eas.json`                                                                                | Add `wade` internal Ad Hoc iOS build profile (`channel: "wade"`, `distribution: "internal"`)                                                      |
+| `apps/mobile/src/features/cloud/managedRelayTokenStore.ts`                                            | Include `t3-gatekeeper` in `clientId` schema to match fork's `RelayPublicClientId`                                                                |
 
 Fork-only files: `FORK.md`, `.github/workflows/fork-nightly.yml`, `.github/workflows/fork-mobile.yml`.
