@@ -11,6 +11,7 @@ import { parse, SvgAst, type JsxAST } from "react-native-svg";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { useFilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { AppText as Text } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -145,6 +146,12 @@ export function ThreadMarkdownImageView(props: {
   const placeholderWidth: ViewStyle["width"] =
     availableWidth > 0 ? Math.min(availableWidth, MARKDOWN_IMAGE_MAX_WIDTH) : "100%";
   const frameStyle: ViewStyle = displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 };
+  const saveToLibrary = mediaActions.actions.find(({ id }) => id === "save-to-library");
+  const showQuickSave =
+    saveToLibrary !== undefined &&
+    props.uri !== null &&
+    !failed &&
+    (displaySize === null || (displaySize.width >= 96 && displaySize.height >= 64));
 
   return (
     <View
@@ -174,51 +181,78 @@ export function ThreadMarkdownImageView(props: {
           </Pressable>
         </MediaActionsMenu>
       ) : (
-        <PresentationSource identifier={sourceIdentifier} style={{ alignSelf: "flex-start" }}>
-          <MediaActionsMenu media={mediaActions}>
-            <ZoomableImagePressable
-              key={props.sourceKey}
-              accessibilityRole="imagebutton"
-              accessibilityLabel={props.alt ?? gt`Markdown image`}
-              accessibilityHint={
-                mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
-              }
-              onPress={() =>
-                props.onPressPreview(
-                  withGallery({
-                    kind: "image",
-                    uri: props.uri!,
-                    name: props.actionsSource?.name ?? props.alt ?? gt`Image`,
-                    sourceIdentifier,
-                    actionsSource: props.actionsSource,
-                  }),
-                )
-              }
-              className="overflow-hidden rounded-[10px] bg-md-code-bg"
-              style={{ alignSelf: "flex-start", ...frameStyle }}
+        <View style={{ alignSelf: "flex-start", position: "relative" }}>
+          <PresentationSource identifier={sourceIdentifier} style={{ alignSelf: "flex-start" }}>
+            <MediaActionsMenu media={mediaActions}>
+              <ZoomableImagePressable
+                key={props.sourceKey}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={props.alt ?? gt`Markdown image`}
+                accessibilityHint={
+                  mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
+                }
+                onPress={() =>
+                  props.onPressPreview(
+                    withGallery({
+                      kind: "image",
+                      uri: props.uri!,
+                      name: props.actionsSource?.name ?? props.alt ?? gt`Image`,
+                      sourceIdentifier,
+                      actionsSource: props.actionsSource,
+                    }),
+                  )
+                }
+                className="overflow-hidden rounded-[10px] bg-md-code-bg"
+                style={{ alignSelf: "flex-start", ...frameStyle }}
+              >
+                {props.format === "svg" ? (
+                  <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
+                ) : (
+                  <ThreadMarkdownImageRequest
+                    uri={props.uri}
+                    cacheKey={props.cacheKey}
+                    onLoad={(size) =>
+                      // Only the first decode counts: later loads report the bitmap
+                      // downsampled for the current frame (969 vs 970 wide), so keeping
+                      // them resizes the frame, which reloads the image, and so on.
+                      setDecoded((current) =>
+                        current?.sourceKey === props.sourceKey
+                          ? current
+                          : { sourceKey: props.sourceKey, size },
+                      )
+                    }
+                    onError={() => setFailure({ uri: props.uri, failed: true })}
+                  />
+                )}
+              </ZoomableImagePressable>
+            </MediaActionsMenu>
+          </PresentationSource>
+          {showQuickSave ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={mediaActions.saved ? gt`Saved to Photos` : saveToLibrary.title}
+              accessibilityState={{
+                disabled: saveToLibrary.disabled ?? false,
+                busy: mediaActions.saving,
+              }}
+              disabled={saveToLibrary.disabled}
+              hitSlop={6}
+              onPress={saveToLibrary.run}
+              className="absolute right-2 bottom-2 size-8 items-center justify-center rounded-full border border-white/15 bg-black/60 active:bg-black/80 disabled:opacity-50"
             >
-              {props.format === "svg" ? (
-                <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
+              {mediaActions.saving ? (
+                <AppActivityIndicator size="small" color="#ffffff" />
               ) : (
-                <ThreadMarkdownImageRequest
-                  uri={props.uri}
-                  cacheKey={props.cacheKey}
-                  onLoad={(size) =>
-                    // Only the first decode counts: later loads report the bitmap
-                    // downsampled for the current frame (969 vs 970 wide), so keeping
-                    // them resizes the frame, which reloads the image, and so on.
-                    setDecoded((current) =>
-                      current?.sourceKey === props.sourceKey
-                        ? current
-                        : { sourceKey: props.sourceKey, size },
-                    )
-                  }
-                  onError={() => setFailure({ uri: props.uri, failed: true })}
+                <SymbolView
+                  name={mediaActions.saved ? "checkmark" : "square.and.arrow.down"}
+                  size={15}
+                  tintColor="#ffffff"
+                  type="monochrome"
                 />
               )}
-            </ZoomableImagePressable>
-          </MediaActionsMenu>
-        </PresentationSource>
+            </Pressable>
+          ) : null}
+        </View>
       )}
       {props.alt ? (
         <Text selectable className="text-xs text-foreground-muted">

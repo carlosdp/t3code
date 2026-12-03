@@ -1,7 +1,12 @@
 import { requireNativeModule } from "expo";
 import { Platform } from "react-native";
 
-const LIBRARY_IMAGE_MIME_TYPE = /^image\/(png|jpe?g|gif|webp|heic|heif)$/i;
+// iOS detects image formats from the downloaded bytes (and converts WebP/AVIF via UIImage), so
+// extensionless embedded image URLs ("image/*") work too; Android's MediaStore needs a concrete MIME type.
+const LIBRARY_IMAGE_MIME_TYPE =
+  Platform.OS === "ios"
+    ? /^image\/(png|jpe?g|gif|webp|heic|heif|avif|bmp|tiff?|\*)$/i
+    : /^image\/(png|jpe?g|gif|webp|heic|heif)$/i;
 // Photos only takes the containers AVFoundation reads; Android's MediaStore takes any of these.
 const LIBRARY_VIDEO_MIME_TYPE =
   Platform.OS === "ios"

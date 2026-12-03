@@ -1,6 +1,7 @@
 import ImageIO
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
 /// Full-screen image gallery modelled on Messages. It opens at once from the tapped thumbnail's
 /// own pixels and sharpens when the original arrives, so a slow or failed load never holds it back.
@@ -496,6 +497,7 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
   private var revealWaiters: [CheckedContinuation<Void, Never>] = []
   private var laidOutSize = CGSize.zero
   private var isLayingOut = false
+  private var saving = false
   private lazy var saveItem = UIBarButtonItem(
     title: "Save to Photos", image: UIImage(systemName: "square.and.arrow.down"),
     primaryAction: UIAction { [weak self] _ in self?.save() })
@@ -635,7 +637,7 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
   /// Save and Share act on the original, so they wait until the current page shows it.
   private func updateActions() {
     let ready = pages[safe: currentIndex]?.isFull == true
-    saveItem.isEnabled = ready
+    saveItem.isEnabled = ready && !saving
     shareItem.isEnabled = ready
   }
 
@@ -850,11 +852,18 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
   // MARK: Share, keyboard and accessibility
 
   private func save() {
+    guard !saving else { return }
     let image = pages[currentIndex].isFull ? pages[currentIndex].image : nil
-    // Original bytes keep the format and metadata; an SVG only has its rendered image. The copy
-    // belongs to this save, since closing the viewer deletes its files before Photos may read them.
+    // Original bytes keep format and metadata for PhotoKit-native types; WebP/AVIF/SVG save via UIImage.
+    // The copy belongs to this save, since closing the viewer deletes its files before Photos may read them.
     let original = fileForPage(currentIndex).flatMap { file -> URL? in
-      guard file.pathExtension.lowercased() != "svg", let source = CGImageSourceCreateWithURL(file as CFURL, nil), CGImageSourceGetCount(source) > 0 else { return nil }
+      guard file.pathExtension.lowercased() != "svg",
+        let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+        CGImageSourceGetCount(source) > 0,
+        let sourceType = CGImageSourceGetType(source),
+        let type = UTType(sourceType as String),
+        T3NativeControlsModule.supportsDirectPhotoResource(type)
+      else { return nil }
       let copy = FileManager.default.temporaryDirectory.appendingPathComponent("t3-save-\(UUID().uuidString)")
         .appendingPathComponent(file.lastPathComponent)
       do {
@@ -866,11 +875,18 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
       }
     }
     guard original != nil || image != nil else { return }
+    saving = true
+    updateActions()
     let cleanUp = { if let original { try? FileManager.default.removeItem(at: original.deletingLastPathComponent()) } }
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
       guard status == .authorized || status == .limited else {
         cleanUp()
-        DispatchQueue.main.async { self?.showSaveError("Allow T3 Code to add photos in Settings.") }
+        DispatchQueue.main.async {
+          self?.saving = false
+          self?.updateActions()
+          self?.showSaveError(
+            "Allow \(T3NativeControlsModule.photosAppDisplayName) to add photos in Settings.")
+        }
         return
       }
       PHPhotoLibrary.shared().performChanges({
@@ -882,6 +898,8 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
       }, completionHandler: { saved, error in
         cleanUp()
         DispatchQueue.main.async {
+          self?.saving = false
+          self?.updateActions()
           if saved {
             self?.confirmSaved()
           } else {

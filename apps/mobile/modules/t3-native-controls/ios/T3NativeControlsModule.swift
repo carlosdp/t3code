@@ -1,5 +1,6 @@
 import AVFoundation
 import ExpoModulesCore
+import ImageIO
 import Photos
 import Security
 import UIKit
@@ -342,6 +343,20 @@ public final class T3NativeControlsModule: Module {
     if imageViewer?.identifier == identifier { imageViewer?.dismiss() }
   }
 
+  private static let photoKitNativeImageTypes: Set<UTType> = [
+    .jpeg, .png, .heic, .heif, .gif, .tiff,
+  ]
+
+  static func supportsDirectPhotoResource(_ type: UTType) -> Bool {
+    photoKitNativeImageTypes.contains(type) || type.conforms(to: .rawImage)
+  }
+
+  static var photosAppDisplayName: String {
+    (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+      ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
+      ?? "T3 Code"
+  }
+
   private static func saveToMediaLibrary(url: URL, mimeType: String, name: String, promise: Promise) {
     let isVideo = mimeType.hasPrefix("video/")
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
@@ -349,16 +364,63 @@ public final class T3NativeControlsModule: Module {
         promise.reject(NSError(
           domain: "T3NativePhotos",
           code: 1,
-          userInfo: [NSLocalizedDescriptionKey: "Allow T3 Code to add photos in Settings."]
+          userInfo: [
+            NSLocalizedDescriptionKey:
+              "Allow \(photosAppDisplayName) to add photos in Settings.",
+          ]
         ))
         return
       }
+      let directType: UTType?
+      let fallbackImage: UIImage?
+      if isVideo {
+        directType =
+          UTType(mimeType: mimeType)
+          ?? UTType(filenameExtension: url.pathExtension)
+          ?? (mimeType == "video/x-m4v" ? UTType(filenameExtension: "m4v") : nil)
+        fallbackImage = nil
+      } else {
+        let detectedType: UTType?
+        if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+          CGImageSourceGetCount(source) > 0,
+          let sourceType = CGImageSourceGetType(source),
+          let type = UTType(sourceType as String) {
+          detectedType = type
+        } else {
+          detectedType = UTType(mimeType: mimeType)
+        }
+        // PhotoKit rejects formats like WebP/AVIF/BMP as raw file resources; save them via UIImage.
+        if let detectedType, supportsDirectPhotoResource(detectedType) {
+          directType = detectedType
+          fallbackImage = nil
+        } else {
+          directType = nil
+          let decoded =
+            UIImage(contentsOfFile: url.path)
+            ?? CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { source in
+              CGImageSourceCreateImageAtIndex(source, 0, nil).map { UIImage(cgImage: $0) }
+            }
+          guard let decoded else {
+            promise.reject(NSError(
+              domain: "T3NativePhotos",
+              code: 2,
+              userInfo: [NSLocalizedDescriptionKey: "Photos could not save this image."]
+            ))
+            return
+          }
+          fallbackImage = decoded
+        }
+      }
       PHPhotoLibrary.shared().performChanges({
-        let options = PHAssetResourceCreationOptions()
-        options.uniformTypeIdentifier = UTType(mimeType: mimeType)?.identifier
-        options.originalFilename = name
-        PHAssetCreationRequest.forAsset().addResource(
-          with: isVideo ? .video : .photo, fileURL: url, options: options)
+        if let fallbackImage {
+          PHAssetChangeRequest.creationRequestForAsset(from: fallbackImage)
+        } else {
+          let options = PHAssetResourceCreationOptions()
+          options.uniformTypeIdentifier = directType?.identifier
+          options.originalFilename = name
+          PHAssetCreationRequest.forAsset().addResource(
+            with: isVideo ? .video : .photo, fileURL: url, options: options)
+        }
       }, completionHandler: { saved, error in
         if saved {
           promise.resolve(nil)

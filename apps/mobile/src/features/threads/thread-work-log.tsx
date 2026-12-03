@@ -1415,6 +1415,12 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                   environmentId={props.environmentId}
                   resource={resource}
                   alt={null}
+                  actionsSource={{
+                    environmentId: props.environmentId,
+                    resource,
+                    name: `image-${resource.index + 1}`,
+                    mimeType: "image/*",
+                  }}
                   onPressPreview={props.onPressPreview}
                 />
               </View>

@@ -187,16 +187,25 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
   }, [props.thumbnailKey, sizeSource]);
   const fittedFrame =
     props.fitToVideo && videoSize && bounds ? fitVideoFrame(videoSize, bounds, 480) : null;
+  const saveToLibrary = mediaActions.actions.find(({ id }) => id === "save-to-library");
+  const showInlineBar =
+    !props.expanded &&
+    !props.fitToVideo &&
+    !props.unavailable &&
+    props.uri !== null &&
+    mediaActions.actions.length > 0;
 
-  const frame = (
+  const videoSlot = (
     <View
       collapsable={false}
-      className="overflow-hidden rounded-[10px] bg-black"
+      className={showInlineBar ? "w-full bg-black" : "overflow-hidden rounded-[10px] bg-black"}
       style={[
         props.expanded
           ? { flex: 1 }
           : (fittedFrame ?? { width: "100%", maxWidth: 480, aspectRatio: 16 / 9 }),
-        props.borderRadius === undefined ? null : { borderRadius: props.borderRadius },
+        showInlineBar || props.borderRadius === undefined
+          ? null
+          : { borderRadius: props.borderRadius },
       ]}
     >
       {playbackUri ? (
@@ -246,7 +255,7 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
                 <SymbolView name="play" size={28} tintColor="#ffffff" type="monochrome" />
               </View>
             )}
-            {props.uri !== null && !props.unavailable ? (
+            {!showInlineBar && props.uri !== null && !props.unavailable ? (
               <AppText
                 className="absolute right-2 bottom-2 max-w-[75%] rounded bg-black/60 px-2 py-1 text-right text-xs text-white"
                 numberOfLines={1}
@@ -258,6 +267,57 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
         </MediaActionsMenu>
       )}
     </View>
+  );
+
+  const frame = showInlineBar ? (
+    <View
+      className="overflow-hidden rounded-[10px] bg-black"
+      style={[
+        { width: "100%", maxWidth: 480 },
+        props.borderRadius === undefined ? null : { borderRadius: props.borderRadius },
+      ]}
+    >
+      {videoSlot}
+      <View className="flex-row items-center gap-2 border-t border-white/10 bg-neutral-950 px-3 py-1.5">
+        <AppText className="min-w-0 flex-1 text-xs text-white/80" numberOfLines={1}>
+          {props.name}
+        </AppText>
+        {saveToLibrary ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={mediaActions.saved ? gt`Saved to Photos` : saveToLibrary.title}
+            accessibilityState={{
+              disabled: saveToLibrary.disabled ?? false,
+              busy: mediaActions.saving,
+            }}
+            disabled={saveToLibrary.disabled}
+            onPress={saveToLibrary.run}
+            className="min-h-8 flex-row items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 active:bg-white/25 disabled:opacity-50"
+          >
+            {mediaActions.saving ? (
+              <AppActivityIndicator size="small" color="#ffffff" />
+            ) : (
+              <SymbolView
+                name={mediaActions.saved ? "checkmark" : "square.and.arrow.down"}
+                size={14}
+                tintColor="#ffffff"
+                type="monochrome"
+              />
+            )}
+            <AppText className="font-t3-medium text-xs text-white">
+              {mediaActions.saved
+                ? gt({ context: "media saved to photo library" })`Saved`
+                : mediaActions.saving
+                  ? gt`Saving…`
+                  : gt({ context: "verb, saves media to photo library" })`Save`}
+            </AppText>
+          </Pressable>
+        ) : null}
+        <MediaActionsMenu media={mediaActions} compact />
+      </View>
+    </View>
+  ) : (
+    videoSlot
   );
   if (!props.fitToVideo) return frame;
   return (

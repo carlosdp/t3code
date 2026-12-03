@@ -12,6 +12,12 @@ const harness = vi.hoisted(() => ({
   loadImage: (_event: { source: { width: number; height: number } }) => {},
   Passthrough: ({ children }: { children?: unknown }) => children,
   pressable: {} as HandlerProps,
+  pressables: [] as (HandlerProps & { accessibilityLabel?: string })[],
+  mediaActions: {
+    actions: [] as { id: string; title: string; run: () => void; disabled?: boolean }[],
+    saving: false,
+    saved: false,
+  },
   gestures: {} as Record<string, GestureHandlers>,
   contentStyle: () => ({}) as { transform?: Transform },
 }));
@@ -22,8 +28,15 @@ vi.mock("react-native", () => {
   );
   return {
     Platform: { OS: "ios" },
-    Pressable: (props: HandlerProps & { children?: ReactNode; style?: unknown }) => {
+    Pressable: (
+      props: HandlerProps & {
+        accessibilityLabel?: string;
+        children?: ReactNode;
+        style?: unknown;
+      },
+    ) => {
       harness.pressable = props;
+      harness.pressables.push(props);
       return <View style={props.style}>{props.children}</View>;
     },
     StyleSheet: { absoluteFill: {} },
@@ -82,6 +95,7 @@ vi.mock("expo/fetch", () => ({ fetch: vi.fn() }));
 vi.mock("react-native-svg", () => ({ parse: vi.fn(), SvgAst: () => null }));
 vi.mock("@t3tools/client-runtime/state/assets", () => ({ MISSING_FILE_ACCESS_MESSAGE: "" }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
@@ -89,7 +103,7 @@ vi.mock("../../components/MediaActionsMenu", () => ({ MediaActionsMenu: harness.
 vi.mock("../../components/ui/NativePresentation", () => ({
   PresentationSource: harness.Passthrough,
 }));
-vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => ({ actions: [] }) }));
+vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => harness.mediaActions }));
 vi.mock("../../state/assets", () => ({ useAssetUrlState: vi.fn() }));
 
 import { RegistryContext } from "@effect/atom-react";
@@ -511,6 +525,32 @@ it("zooms the inline image around the pinch and keeps it until the source or fra
       expect(zoom()).toEqual({ scale: 3, x: 10, y: 0 });
     }
   } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it("renders a one-tap save button for embedded images without opening the preview", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(document.createElement("div"));
+  const runSave = vi.fn();
+  const onPressPreview = vi.fn();
+  harness.pressables.length = 0;
+  harness.mediaActions = {
+    actions: [{ id: "save-to-library", title: "Save image", run: runSave }],
+    saving: false,
+    saved: false,
+  };
+  try {
+    await act(async () => root.render(markdownImage("savable", onPressPreview)));
+    const saveButton = harness.pressables.find(
+      (entry) => entry.accessibilityLabel === "Save image",
+    );
+    expect(saveButton).toBeDefined();
+    await act(async () => saveButton!.onPress?.({ nativeEvent: {} }));
+    expect(runSave).toHaveBeenCalledOnce();
+    expect(onPressPreview).not.toHaveBeenCalled();
+  } finally {
+    harness.mediaActions = { actions: [], saving: false, saved: false };
     await act(async () => root.unmount());
   }
 });

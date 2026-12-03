@@ -10,6 +10,7 @@ import { Menu } from "./ui/Menu";
 export function MediaActionsMenu(props: {
   readonly media: ReturnType<typeof useMediaActions>;
   readonly inModal?: boolean;
+  readonly compact?: boolean;
   readonly children?: ReactElement<PressableProps>;
   readonly style?: StyleProp<ViewStyle>;
 }) {
@@ -37,9 +38,18 @@ export function MediaActionsMenu(props: {
           accessible
           accessibilityRole="button"
           accessibilityLabel={gt`Media actions`}
-          className="min-h-11 min-w-11 items-center justify-center rounded-md bg-black/60"
+          className={
+            props.compact
+              ? "size-8 items-center justify-center rounded-full bg-white/10"
+              : "min-h-11 min-w-11 items-center justify-center rounded-md bg-black/60"
+          }
         >
-          <SymbolView name="ellipsis" size={20} tintColor="#ffffff" type="monochrome" />
+          <SymbolView
+            name="ellipsis"
+            size={props.compact ? 16 : 20}
+            tintColor="#ffffff"
+            type="monochrome"
+          />
         </View>
       )}
     </MediaMenu>

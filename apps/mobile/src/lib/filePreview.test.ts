@@ -140,11 +140,19 @@ vi.mock("expo-video", () => ({
 }));
 vi.mock("../components/VideoThumbnailImage", () => ({ VideoThumbnailImage: () => null }));
 vi.mock("../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+const mediaActionsMock = vi.hoisted(() => ({
+  current: {
+    sharing: false,
+    saving: false,
+    saved: false,
+    actions: [] as { id: string; title: string; run: () => void; disabled?: boolean }[],
+  },
+}));
 vi.mock("../components/MediaActionsMenu", () => ({
-  MediaActionsMenu: ({ children }: { children?: ReactNode }) => children,
+  MediaActionsMenu: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
 vi.mock("../state/mediaActions", () => ({
-  useMediaActions: () => ({ sharing: false, actions: [] }),
+  useMediaActions: () => mediaActionsMock.current,
 }));
 vi.mock("./videoAudioSession", () => ({
   useMediaAudioSessionHold() {},
@@ -1068,6 +1076,51 @@ describe("ThreadInlineFilePreview playback", () => {
     await act(async () => root!.unmount());
     root = undefined;
     expect(audio.video.playing).toBe(false);
+  });
+
+  it("keeps the inline video Save button reachable before and after starting playback", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const runSave = vi.fn();
+    mediaActionsMock.current = {
+      sharing: false,
+      saving: false,
+      saved: false,
+      actions: [
+        { id: "save-to-library", title: "Save video", run: runSave },
+        { id: "save", title: "Share", run: vi.fn() },
+      ],
+    };
+    const container = document.createElement("div");
+    root = createRoot(container);
+    try {
+      await act(async () =>
+        root!.render(
+          createElement(MediaVideoPlayer, {
+            uri: "https://example.com/clip.mp4",
+            name: "clip.mp4",
+            thumbnailKey: "clip-save",
+          }),
+        ),
+      );
+      const saveBeforePlay = container.querySelector<HTMLButtonElement>(
+        '[aria-label="Save video"]',
+      );
+      expect(saveBeforePlay).not.toBeNull();
+      await act(async () => saveBeforePlay!.click());
+      expect(runSave).toHaveBeenCalledTimes(1);
+
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('[aria-label="Play clip.mp4"]')!.click(),
+      );
+      const saveWhilePlaying = container.querySelector<HTMLButtonElement>(
+        '[aria-label="Save video"]',
+      );
+      expect(saveWhilePlaying).not.toBeNull();
+      await act(async () => saveWhilePlaying!.click());
+      expect(runSave).toHaveBeenCalledTimes(2);
+    } finally {
+      mediaActionsMock.current = { sharing: false, saving: false, saved: false, actions: [] };
+    }
   });
 
   it.each(["play", "cancel", "unmount", "mode failure", "activation failure"])(

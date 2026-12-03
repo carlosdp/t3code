@@ -49,6 +49,9 @@ import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { MediaActionsMenu } from "../../components/MediaActionsMenu";
+import type { MediaActionsSource } from "../../lib/mediaActionsSource";
+import { useMediaActions } from "../../state/mediaActions";
 import {
   WorktreePreparingHeader,
   WorktreeSetupCard,
@@ -622,10 +625,13 @@ function MessageImage(props: {
   readonly height?: number;
   readonly accessibilityLabel: string;
   readonly handoff?: SentImageHandoff;
+  readonly actionsSource?: MediaActionsSource;
   readonly onPress: () => void;
   readonly onLoad?: (size: { readonly width: number; readonly height: number }) => void;
   readonly onError?: () => void;
 }) {
+  const gt = useGT();
+  const mediaActions = useMediaActions(props.actionsSource);
   const imageStyle = useResolveClassNames(props.className);
   const [loadedSize, setSize] = useState<{ width: number; height: number } | null>(null);
   // Until it loads, assume a handed-off image is a photo larger than the bubble's caps.
@@ -642,37 +648,42 @@ function MessageImage(props: {
         })
       : null;
   return (
-    <ZoomableImagePressable
-      accessibilityRole="imagebutton"
-      accessibilityLabel={props.accessibilityLabel}
-      onPress={props.onPress}
-      style={[
-        imageStyle,
-        { overflow: "hidden" },
-        props.maxWidth !== undefined
-          ? (displaySize ?? {
-              width: Math.min(props.maxWidth, MARKDOWN_IMAGE_MAX_WIDTH),
-              aspectRatio: 1.3,
-            })
-          : props.height !== undefined
-            ? { height: props.height }
-            : undefined,
-      ]}
-    >
-      <ExpoImage
-        source={props.source}
-        cachePolicy="memory-disk"
-        style={{ width: "100%", height: "100%" }}
-        contentFit={contentFit}
-        placeholder={props.handoff ? { uri: props.handoff.uri } : undefined}
-        placeholderContentFit={contentFit}
-        onLoad={(event) => {
-          if (props.maxWidth !== undefined) setSize(event.source);
-          props.onLoad?.(event.source);
-        }}
-        onError={props.onError}
-      />
-    </ZoomableImagePressable>
+    <MediaActionsMenu media={mediaActions}>
+      <ZoomableImagePressable
+        accessibilityRole="imagebutton"
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityHint={
+          mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
+        }
+        onPress={props.onPress}
+        style={[
+          imageStyle,
+          { overflow: "hidden" },
+          props.maxWidth !== undefined
+            ? (displaySize ?? {
+                width: Math.min(props.maxWidth, MARKDOWN_IMAGE_MAX_WIDTH),
+                aspectRatio: 1.3,
+              })
+            : props.height !== undefined
+              ? { height: props.height }
+              : undefined,
+        ]}
+      >
+        <ExpoImage
+          source={props.source}
+          cachePolicy="memory-disk"
+          style={{ width: "100%", height: "100%" }}
+          contentFit={contentFit}
+          placeholder={props.handoff ? { uri: props.handoff.uri } : undefined}
+          placeholderContentFit={contentFit}
+          onLoad={(event) => {
+            if (props.maxWidth !== undefined) setSize(event.source);
+            props.onLoad?.(event.source);
+          }}
+          onError={props.onError}
+        />
+      </ZoomableImagePressable>
+    </MediaActionsMenu>
   );
 }
 
@@ -730,6 +741,7 @@ function MessageAttachmentImage(props: {
         maxWidth={props.maxWidth}
         height={props.height}
         accessibilityLabel={gt`Open ${{ name: props.name }}`}
+        actionsSource={{ ...previewSource.actionsSource, sourceIdentifier }}
         {...handoffProps(handoff)}
         onPress={() => props.onPressPreview(withGallery({ ...previewSource, sourceIdentifier }))}
         onLoad={(size) => {
@@ -1171,6 +1183,12 @@ function UserMessageVideo(props: {
           name: props.local.name,
           mimeType: props.local.mimeType,
           uri: preview.uri,
+          actionsSource: {
+            name: props.local.name,
+            mimeType: props.local.mimeType,
+            uri: preview.uri,
+            sourceIdentifier,
+          },
         }
       : props.uploaded !== null
         ? attachmentVideoPreviewSource(props.environmentId, props.uploaded, sourceIdentifier)

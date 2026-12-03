@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { makePullRequestMediaKindAtom } from "@t3tools/client-runtime/pull-request-markdown";
+import { imageMimeType } from "@t3tools/shared/image";
 import { fetch } from "expo/fetch";
 import { useGT } from "gt-react-native";
 import { createContext, useContext, useState } from "react";
@@ -97,7 +98,26 @@ export function PullRequestMedia(props: {
       />
     );
   }
-  if (kind === "image")
+  if (kind === "image") {
+    const imageMime =
+      imageMimeType({ name: props.url.split(/[?#]/)[0] ?? props.url, mimeType: "" }) ?? "image/*";
+    const imageActionsSource =
+      "resource" in media.source &&
+      media.source.resource !== undefined &&
+      media.source.environmentId !== undefined
+        ? {
+            environmentId: media.source.environmentId,
+            resource: media.source.resource,
+            reference: { kind: "url" as const, url: props.url },
+            name,
+            mimeType: imageMime,
+          }
+        : {
+            uri: "uri" in media.source ? media.source.uri : props.url,
+            reference: { kind: "url" as const, url: props.url },
+            name,
+            mimeType: imageMime,
+          };
     return (
       <>
         <ThreadMarkdownImageView
@@ -106,6 +126,7 @@ export function PullRequestMedia(props: {
           cacheKey={media.cacheKey}
           unavailable={media.unavailable}
           alt={name}
+          actionsSource={imageActionsSource}
           onPressPreview={(source) =>
             setImage(
               withGallery({
@@ -119,6 +140,26 @@ export function PullRequestMedia(props: {
         <FilePreviewModal source={image} onRequestClose={() => setImage(null)} />
       </>
     );
+  }
+  const resolvedVideoMime =
+    videoMimeType({ name: props.url.split(/[?#]/)[0] ?? props.url, mimeType: "" }) ?? "video/mp4";
+  const videoActionsSource =
+    "resource" in media.source &&
+    media.source.resource !== undefined &&
+    media.source.environmentId !== undefined
+      ? {
+          environmentId: media.source.environmentId,
+          resource: media.source.resource,
+          reference: { kind: "url" as const, url: props.url },
+          name,
+          mimeType: resolvedVideoMime,
+        }
+      : {
+          uri: "uri" in media.source ? media.source.uri : props.url,
+          reference: { kind: "url" as const, url: props.url },
+          name,
+          mimeType: resolvedVideoMime,
+        };
   return (
     <View style={props.compact ? { width: 176 } : undefined}>
       {props.compact ? (
@@ -126,15 +167,15 @@ export function PullRequestMedia(props: {
           name={name}
           sourceIdentifier={props.url}
           thumbnailSource={visible ? media.uri : null}
+          actionsSource={videoActionsSource}
           style={{ width: 176, height: 112, borderRadius: 16 }}
           onPress={() =>
             setVideo({
               type: "media",
               ...media.source,
               name,
-              mimeType:
-                videoMimeType({ name: props.url.split(/[?#]/)[0] ?? props.url, mimeType: "" }) ??
-                "video/mp4",
+              mimeType: resolvedVideoMime,
+              actionsSource: videoActionsSource,
             })
           }
         />
@@ -147,6 +188,7 @@ export function PullRequestMedia(props: {
           thumbnailVisible={visible}
           visible={visible}
           resolvePlaybackUri={media.resolvePlaybackUri}
+          actionsSource={videoActionsSource}
         />
       )}
       <VideoPreviewModal source={video} onRequestClose={() => setVideo(null)} />

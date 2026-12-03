@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   copy: vi.fn(),
   toast: vi.fn(),
+  announce: vi.fn(),
+  writeGenerated: vi.fn(),
+  platformOs: "android" as "android" | "ios",
 }));
 
 vi.mock("react", () => ({
@@ -26,8 +29,13 @@ vi.mock("react", () => ({
   useState: <A>(initial: A) => [initial, () => {}],
 }));
 vi.mock("react-native", () => ({
+  AccessibilityInfo: { announceForAccessibility: state.announce },
   Alert: { alert: vi.fn() },
-  Platform: { OS: "android" },
+  Platform: {
+    get OS() {
+      return state.platformOs;
+    },
+  },
   ToastAndroid: { show: state.toast, SHORT: 0 },
 }));
 vi.mock("gt-react-native", async (importOriginal) => {
@@ -67,6 +75,7 @@ vi.mock("./attachmentDownload", () => ({
   downloadAndShareAttachment: state.download,
   downloadAttachmentForPreview: state.downloadPreview,
   shareLocalAttachment: state.shareLocal,
+  writeGeneratedAttachmentFile: state.writeGenerated,
 }));
 vi.mock("./saveToMediaLibrary", () => ({
   mediaLibraryKind: (mimeType: string) =>
@@ -119,6 +128,10 @@ beforeEach(() => {
   state.shareDraft.mockReset().mockResolvedValue(undefined);
   state.navigate.mockReset();
   state.copy.mockReset();
+  state.toast.mockReset();
+  state.announce.mockReset();
+  state.writeGenerated.mockReset();
+  state.platformOs = "android";
 });
 
 it.each(["workspace-file", "media-file"] as const)(
@@ -245,4 +258,33 @@ it("saves a video to the library instead of only offering the share sheet", asyn
 
   expect(state.saveImage).toHaveBeenCalledWith("file:///cache/clip.mp4", "video/mp4", "clip.mp4");
   expect(state.toast).toHaveBeenCalledWith("Saved to Movies/T3 Code", 0);
+});
+
+it("decodes a data URI to a temporary file before saving to Photos on iOS", async () => {
+  state.platformOs = "ios";
+  const disposed = Promise.withResolvers<void>();
+  state.writeGenerated.mockResolvedValue({
+    uri: "file:///cache/inline.png",
+    share: vi.fn(),
+    dispose: disposed.resolve,
+  });
+  const media = useMediaActions({
+    uri: "data:image/png;base64,iVBORw0KGgo=",
+    name: "inline.png",
+    mimeType: "image/png",
+  });
+
+  media.actions.find(({ id }) => id === "save-to-library")!.run();
+  await disposed.promise;
+
+  expect(state.writeGenerated).toHaveBeenCalledWith({
+    bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    attachment: { name: "inline.png", mimeType: "image/png" },
+  });
+  expect(state.saveImage).toHaveBeenCalledWith(
+    "file:///cache/inline.png",
+    "image/png",
+    "inline.png",
+  );
+  expect(state.announce).toHaveBeenCalledWith("Saved to Photos");
 });

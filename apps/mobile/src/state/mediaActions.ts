@@ -19,7 +19,7 @@ import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Platform, ToastAndroid } from "react-native";
+import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";
 
 import { useRefreshAssetUrl } from "./assets";
 import { appAtomRegistry } from "./atom-registry";
@@ -29,6 +29,7 @@ import {
   downloadAndShareAttachment,
   downloadAttachmentForPreview,
   shareLocalAttachment,
+  writeGeneratedAttachmentFile,
 } from "../lib/attachmentDownload";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { loadLocalAttachmentPreview } from "../lib/localAttachmentPreview";
@@ -42,6 +43,18 @@ function canReadHostMedia(environmentId: EnvironmentId | null): boolean {
   if (environmentId === null) return true;
   const result = appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId));
   return result._tag !== "Failure" && allowsHostMedia(AsyncResult.getOrElse(result, () => null));
+}
+
+function decodeDataUriBytes(uri: string): Uint8Array {
+  const comma = uri.indexOf(",");
+  if (comma < 0) throw new Error(m(msg("The file could not be loaded.")));
+  const meta = uri.slice(5, comma);
+  const payload = uri.slice(comma + 1).split("#", 1)[0] ?? "";
+  if (/;base64(?:$|;)/i.test(meta)) {
+    const binary = atob(decodeURIComponent(payload).replace(/\s+/g, ""));
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  }
+  return new TextEncoder().encode(decodeURIComponent(payload));
 }
 
 export function useMediaActions(
@@ -69,9 +82,17 @@ export function useMediaActions(
   );
   const libraryKind = source ? mediaLibraryKind(source.mimeType) : null;
   const controller = useRef<AbortController | null>(null);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [busy, setBusy] = useState<"share" | "save-to-library" | null>(null);
+  const [saved, setSaved] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels page-owned work and stops updating busy state on unmount
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      if (savedTimer.current !== null) clearTimeout(savedTimer.current);
+    },
+    [],
+  );
 
   const run = (
     kind: "share" | "save-to-library",
@@ -131,7 +152,15 @@ export function useMediaActions(
         sourceIdentifier: source.sourceIdentifier,
       };
       if (/^(file|content):/i.test(uri)) await shareLocalAttachment({ ...input, uri });
-      else await downloadAndShareAttachment({ ...input, url: uri });
+      else if (/^data:/i.test(uri)) {
+        const generated = await writeGeneratedAttachmentFile({
+          bytes: decodeDataUriBytes(uri),
+          attachment: input.attachment,
+        });
+        const shared = await settlePromise(() => generated.share(signal, source.sourceIdentifier));
+        generated.dispose();
+        if (AsyncResult.isFailure(shared)) throw squashAtomCommandFailure(shared);
+      } else await downloadAndShareAttachment({ ...input, url: uri });
     });
 
   const localMediaFile = async (source: MediaActionsSource, signal: AbortSignal) => {
@@ -139,6 +168,12 @@ export function useMediaActions(
     const uri = await hostUri(source, signal);
     if (uri === null) return null;
     if (/^(file|content):/i.test(uri)) return { uri, dispose: () => {} };
+    if (/^data:/i.test(uri)) {
+      return writeGeneratedAttachmentFile({
+        bytes: decodeDataUriBytes(uri),
+        attachment: { name: source.name, mimeType: source.mimeType },
+      });
+    }
     return downloadAttachmentForPreview({
       url: uri,
       attachment: { name: source.name, mimeType: source.mimeType },
@@ -148,19 +183,33 @@ export function useMediaActions(
 
   const saveToLibrary = () =>
     run("save-to-library", async (source, signal) => {
+      if (savedTimer.current !== null) {
+        clearTimeout(savedTimer.current);
+        savedTimer.current = null;
+      }
+      setSaved(false);
       const file = await localMediaFile(source, signal);
       if (!file) return;
-      const saved = signal.aborted
+      const result = signal.aborted
         ? null
         : await settlePromise(() => saveToMediaLibrary(file.uri, source.mimeType, source.name));
       file.dispose();
-      if (saved === null) return;
-      if (AsyncResult.isFailure(saved)) throw squashAtomCommandFailure(saved);
+      if (result === null) return;
+      if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       // The menu or viewer stays as it was, so Android says where the file went.
       if (Platform.OS === "android") {
         const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";
         ToastAndroid.show(gt`Saved to ${{ folder }}`, ToastAndroid.SHORT);
+      } else {
+        AccessibilityInfo?.announceForAccessibility?.(m(msg("Saved to Photos")));
+      }
+      if (!signal.aborted) {
+        setSaved(true);
+        savedTimer.current = setTimeout(() => {
+          savedTimer.current = null;
+          setSaved(false);
+        }, 1800);
       }
     });
 
@@ -250,6 +299,8 @@ export function useMediaActions(
     title: reference?.kind === "file" ? reference.path : reference?.url,
     actions,
     sharing: busy === "share",
+    saving: busy === "save-to-library",
+    saved,
     share,
   };
 }
