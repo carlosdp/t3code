@@ -1522,6 +1522,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
   },
   {
+    id: "coordinator",
+    title: msg("Coordinator"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg(
+        "tailscale coordinator hub member servers push notifications live activities apns ios widget snapshot",
+      ),
+    ],
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",

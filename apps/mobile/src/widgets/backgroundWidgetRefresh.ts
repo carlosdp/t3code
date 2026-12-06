@@ -18,6 +18,7 @@ import {
 } from "@t3tools/client-runtime/rpc";
 import {
   AuthAccessTokenType,
+  type CoordinatorWidgetSnapshot,
   type EnvironmentId,
   type EnvironmentWidgetSnapshot,
 } from "@t3tools/contracts";
@@ -43,6 +44,10 @@ import { isAppActive, subscribeAppState } from "../lib/appState";
 import { BACKGROUND_READABLE_KEYCHAIN_OPTIONS } from "../persistence/mobile-secure-storage";
 import { appAtomRegistry } from "../state/atom-registry";
 import type { AgentActivityWidgetSource } from "./agentActivityWidgetTimeline";
+import {
+  COORDINATOR_ENVIRONMENT_ID_STORAGE_KEY,
+  loadCoordinatorEnvironmentIdForBackground,
+} from "./coordinatorStorage";
 import { publishAgentActivityWidget } from "./publishAgentActivityWidget";
 import { publishSubscriptionUsage } from "./publishSubscriptionUsage";
 import {
@@ -50,6 +55,8 @@ import {
   type SubscriptionUsageSnapshot,
 } from "./subscriptionUsageSnapshot";
 import type { WidgetTheme } from "./widgetTheme";
+
+export { COORDINATOR_ENVIRONMENT_ID_STORAGE_KEY };
 
 export const WIDGET_BACKGROUND_REFRESH_TASK = "t3code.widget-background-refresh";
 
@@ -170,6 +177,36 @@ export function buildWidgetUpdatesFromSnapshots(input: {
   };
 }
 
+export function buildWidgetUpdatesFromCoordinatorSnapshot(input: {
+  readonly snapshot: CoordinatorWidgetSnapshot;
+  readonly theme?: WidgetTheme;
+  readonly usageUrl: string;
+  readonly nowMs: number;
+  readonly resolve?: MessageResolver;
+}): {
+  readonly agentActivitySource: AgentActivityWidgetSource;
+  readonly subscriptionUsageSnapshot: SubscriptionUsageSnapshot;
+} {
+  return buildWidgetUpdatesFromSnapshots({
+    snapshots: [
+      {
+        environmentId: input.snapshot.coordinatorEnvironmentId,
+        environmentLabel: input.snapshot.coordinatorLabel,
+        activities: input.snapshot.activities,
+        providers: input.snapshot.providers,
+        ...(input.snapshot.usageLimitSources !== undefined
+          ? { usageLimitSources: input.snapshot.usageLimitSources }
+          : {}),
+        checkedAt: input.snapshot.checkedAt,
+      },
+    ],
+    ...(input.theme ? { theme: input.theme } : {}),
+    usageUrl: input.usageUrl,
+    nowMs: input.nowMs,
+    ...(input.resolve ? { resolve: input.resolve } : {}),
+  });
+}
+
 let lastSavedThemeJson: string | null = null;
 
 export async function saveWidgetThemeForBackground(theme: WidgetTheme): Promise<void> {
@@ -204,7 +241,11 @@ let keychainMigrated = false;
 async function migrateKeychainItemsForBackgroundRefresh(): Promise<void> {
   if (Platform.OS !== "ios" || keychainMigrated || !BACKGROUND_READABLE_KEYCHAIN_OPTIONS) return;
   keychainMigrated = true;
-  for (const key of [CONNECTION_CATALOG_KEY, DPOP_PROOF_KEY_STORAGE_KEY]) {
+  for (const key of [
+    CONNECTION_CATALOG_KEY,
+    DPOP_PROOF_KEY_STORAGE_KEY,
+    COORDINATOR_ENVIRONMENT_ID_STORAGE_KEY,
+  ]) {
     try {
       const value = await SecureStore.getItemAsync(key);
       if (value !== null) {
@@ -252,83 +293,110 @@ const persistRenewedCredential = Effect.fn("backgroundWidgetRefresh.persistRenew
   },
 );
 
+const sendAuthenticatedBackgroundGet = Effect.fn(
+  "backgroundWidgetRefresh.sendAuthenticatedBackgroundGet",
+)(function* <A, E, R>(input: {
+  readonly route: DirectWidgetRefreshRoute;
+  readonly requestUrl: string;
+  readonly request: (headers: {
+    readonly authorization: string;
+    readonly dpop?: string;
+  }) => Effect.Effect<A, E, R>;
+}) {
+  const { route, requestUrl } = input;
+  if (route.credential._tag === "BearerConnectionCredential") {
+    return yield* executeEnvironmentHttpRequest(
+      requestUrl,
+      PER_ROUTE_TIMEOUT_MS,
+      input.request({ authorization: `Bearer ${route.credential.token}` }),
+    );
+  }
+
+  const signer = yield* ManagedRelay.ManagedRelayDpopSigner;
+  let credential = route.credential;
+  const renew = Effect.gen(function* () {
+    const proof = yield* signer.createProof({
+      method: "POST",
+      url: environmentOauthTokenUrl(route.httpBaseUrl),
+    });
+    const access = yield* exchangeRemoteDpopAccessToken({
+      httpBaseUrl: route.httpBaseUrl,
+      credential: credential.accessToken,
+      credentialType: AuthAccessTokenType,
+      dpopProof: proof,
+    });
+    const renewed = new DpopConnectionCredential({
+      accessToken: access.access_token,
+      expiresAtEpochMs: (yield* Clock.currentTimeMillis) + access.expires_in * 1_000,
+    });
+    yield* persistRenewedCredential(route.connectionId, renewed);
+    return renewed;
+  });
+
+  const now = yield* Clock.currentTimeMillis;
+  if (credential.expiresAtEpochMs - DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS <= now) {
+    credential = yield* renew;
+  }
+
+  const sendWithDpop = Effect.fnUntraced(function* (cred: DpopConnectionCredential) {
+    const dpop = yield* signer.createProof({
+      method: "GET",
+      url: requestUrl,
+      accessToken: cred.accessToken,
+    });
+    return yield* executeEnvironmentHttpRequest(
+      requestUrl,
+      PER_ROUTE_TIMEOUT_MS,
+      input.request({
+        authorization: `DPoP ${cred.accessToken}`,
+        dpop,
+      }),
+    );
+  });
+
+  const first = yield* sendWithDpop(credential).pipe(Effect.result);
+  if (Result.isSuccess(first)) {
+    return first.success;
+  }
+  if (
+    first.failure._tag === "EnvironmentAuthInvalidError" &&
+    first.failure.reason === "invalid_credential"
+  ) {
+    const renewed = yield* renew;
+    return yield* sendWithDpop(renewed);
+  }
+  return yield* first.failure;
+});
+
 const fetchSnapshotFromRoute = Effect.fn("backgroundWidgetRefresh.fetchSnapshotFromRoute")(
   function* (route: DirectWidgetRefreshRoute) {
     const client = yield* makeEnvironmentHttpApiGroupClient(route.httpBaseUrl, "widget");
     const requestUrl = makeEnvironmentHttpApiUrlBuilder(route.httpBaseUrl).widget.snapshot({
       query: { refreshLimits: "1" },
     });
-
-    if (route.credential._tag === "BearerConnectionCredential") {
-      return yield* executeEnvironmentHttpRequest(
-        requestUrl,
-        PER_ROUTE_TIMEOUT_MS,
-        client.snapshot({
-          headers: { authorization: `Bearer ${route.credential.token}` },
-          query: { refreshLimits: "1" },
-        }),
-      );
-    }
-
-    const signer = yield* ManagedRelay.ManagedRelayDpopSigner;
-    let credential = route.credential;
-    const renew = Effect.gen(function* () {
-      const proof = yield* signer.createProof({
-        method: "POST",
-        url: environmentOauthTokenUrl(route.httpBaseUrl),
-      });
-      const access = yield* exchangeRemoteDpopAccessToken({
-        httpBaseUrl: route.httpBaseUrl,
-        credential: credential.accessToken,
-        credentialType: AuthAccessTokenType,
-        dpopProof: proof,
-      });
-      const renewed = new DpopConnectionCredential({
-        accessToken: access.access_token,
-        expiresAtEpochMs: (yield* Clock.currentTimeMillis) + access.expires_in * 1_000,
-      });
-      yield* persistRenewedCredential(route.connectionId, renewed);
-      return renewed;
+    return yield* sendAuthenticatedBackgroundGet({
+      route,
+      requestUrl,
+      request: (headers) => client.snapshot({ headers, query: { refreshLimits: "1" } }),
     });
-
-    const now = yield* Clock.currentTimeMillis;
-    if (credential.expiresAtEpochMs - DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS <= now) {
-      credential = yield* renew;
-    }
-
-    const sendWithDpop = Effect.fnUntraced(function* (cred: DpopConnectionCredential) {
-      const dpop = yield* signer.createProof({
-        method: "GET",
-        url: requestUrl,
-        accessToken: cred.accessToken,
-      });
-      return yield* executeEnvironmentHttpRequest(
-        requestUrl,
-        PER_ROUTE_TIMEOUT_MS,
-        client.snapshot({
-          headers: {
-            authorization: `DPoP ${cred.accessToken}`,
-            dpop,
-          },
-          query: { refreshLimits: "1" },
-        }),
-      );
-    });
-
-    const first = yield* sendWithDpop(credential).pipe(Effect.result);
-    if (Result.isSuccess(first)) {
-      return first.success;
-    }
-    if (
-      first.failure._tag === "EnvironmentAuthInvalidError" &&
-      first.failure.reason === "invalid_credential"
-    ) {
-      const renewed = yield* renew;
-      return yield* sendWithDpop(renewed);
-    }
-    return yield* first.failure;
   },
 );
+
+const fetchCoordinatorSnapshotFromRoute = Effect.fn(
+  "backgroundWidgetRefresh.fetchCoordinatorSnapshotFromRoute",
+)(function* (route: DirectWidgetRefreshRoute) {
+  const client = yield* makeEnvironmentHttpApiGroupClient(route.httpBaseUrl, "coordinator");
+  const requestUrl = makeEnvironmentHttpApiUrlBuilder(route.httpBaseUrl).coordinator.widgetSnapshot(
+    {
+      query: { refreshLimits: "1" },
+    },
+  );
+  return yield* sendAuthenticatedBackgroundGet({
+    route,
+    requestUrl,
+    request: (headers) => client.widgetSnapshot({ headers, query: { refreshLimits: "1" } }),
+  });
+});
 
 const fetchSnapshotForTarget = Effect.fn("backgroundWidgetRefresh.fetchSnapshotForTarget")(
   function* (target: DirectWidgetRefreshTarget) {
@@ -342,8 +410,20 @@ const fetchSnapshotForTarget = Effect.fn("backgroundWidgetRefresh.fetchSnapshotF
   },
 );
 
+const fetchCoordinatorSnapshotForTarget = Effect.fn(
+  "backgroundWidgetRefresh.fetchCoordinatorSnapshotForTarget",
+)(function* (target: DirectWidgetRefreshTarget) {
+  for (const route of target.routes) {
+    const result = yield* fetchCoordinatorSnapshotFromRoute(route).pipe(Effect.result);
+    if (Result.isSuccess(result)) {
+      return result.success;
+    }
+  }
+  return null;
+});
+
 const backgroundLayer = Layer.mergeAll(
-  layerRemoteHttpClient(fetch),
+  layerRemoteHttpClient((...args) => globalThis.fetch(...args)),
   DpopProof.layerSigner({
     keyStore: "expo-secure-store",
     loadOrCreateKey: Dpop.loadOrCreateProofKey(),
@@ -369,6 +449,38 @@ export async function runBackgroundWidgetRefresh(): Promise<BackgroundTask.Backg
       return BackgroundTask.BackgroundTaskResult.Success;
     }
 
+    const usageUrl = Linking.createURL("settings/usage", { queryParams: { tab: "limits" } });
+    const coordinatorEnvironmentId = await loadCoordinatorEnvironmentIdForBackground();
+    const coordinatorTarget =
+      coordinatorEnvironmentId === null
+        ? undefined
+        : targets.find((target) => target.environmentId === coordinatorEnvironmentId);
+
+    if (coordinatorTarget) {
+      const coordinatorSnapshot = await Effect.runPromise(
+        fetchCoordinatorSnapshotForTarget(coordinatorTarget).pipe(
+          Effect.timeoutOption(OVERALL_BACKGROUND_TIMEOUT_MS),
+          Effect.map((option) => (option._tag === "Some" ? option.value : null)),
+          Effect.provide(backgroundLayer),
+        ),
+      );
+      if (coordinatorSnapshot !== null) {
+        const theme = await loadWidgetThemeForBackground();
+        const { agentActivitySource, subscriptionUsageSnapshot } =
+          buildWidgetUpdatesFromCoordinatorSnapshot({
+            snapshot: coordinatorSnapshot,
+            ...(theme ? { theme } : {}),
+            usageUrl,
+            nowMs: Date.now(),
+          });
+        await Promise.allSettled([
+          publishAgentActivityWidget(agentActivitySource),
+          publishSubscriptionUsage(subscriptionUsageSnapshot),
+        ]);
+        return BackgroundTask.BackgroundTaskResult.Success;
+      }
+    }
+
     const snapshots = await Effect.runPromise(
       Effect.forEach(targets, fetchSnapshotForTarget, { concurrency: 4 }).pipe(
         Effect.map((results) =>
@@ -388,7 +500,7 @@ export async function runBackgroundWidgetRefresh(): Promise<BackgroundTask.Backg
     const { agentActivitySource, subscriptionUsageSnapshot } = buildWidgetUpdatesFromSnapshots({
       snapshots,
       ...(theme ? { theme } : {}),
-      usageUrl: Linking.createURL("settings/usage", { queryParams: { tab: "limits" } }),
+      usageUrl,
       nowMs: Date.now(),
     });
 

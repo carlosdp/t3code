@@ -160,6 +160,10 @@ export const EnvironmentInternalErrorReason = Schema.Literals([
   "orchestration_thread_bounded_snapshot_failed",
   "orchestration_thread_history_failed",
   "widget_snapshot_failed",
+  "coordinator_state_failed",
+  "coordinator_config_failed",
+  "coordinator_device_failed",
+  "coordinator_widget_failed",
   "internal_error",
 ]);
 export type EnvironmentInternalErrorReason = typeof EnvironmentInternalErrorReason.Type;
@@ -1134,6 +1138,285 @@ class EnvironmentWidgetHttpApi extends HttpApiGroup.make("widget").add(
   }).middleware(EnvironmentAuthenticatedAuth),
 ) {}
 
+export const CoordinatorRole = Schema.Literals(["standalone", "coordinator", "member"]);
+export type CoordinatorRole = typeof CoordinatorRole.Type;
+
+export const CoordinatorApsEnvironment = Schema.Literals(["sandbox", "production"]);
+export type CoordinatorApsEnvironment = typeof CoordinatorApsEnvironment.Type;
+
+export const CoordinatorUpstreamStatus = Schema.Literals([
+  "connected",
+  "unreachable",
+  "unauthorized",
+]);
+export type CoordinatorUpstreamStatus = typeof CoordinatorUpstreamStatus.Type;
+
+export const CoordinatorMemberSummary = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  addedAt: Schema.String,
+  lastSeenAt: Schema.NullOr(Schema.String),
+  activeThreadCount: Schema.Number,
+});
+export type CoordinatorMemberSummary = typeof CoordinatorMemberSummary.Type;
+
+export const CoordinatorUpstreamState = Schema.Struct({
+  coordinatorEnvironmentId: EnvironmentId,
+  coordinatorLabel: Schema.String,
+  coordinatorUrl: TrimmedNonEmptyString,
+  status: CoordinatorUpstreamStatus,
+  lastSyncedAt: Schema.NullOr(Schema.String),
+  lastError: Schema.NullOr(Schema.String),
+});
+export type CoordinatorUpstreamState = typeof CoordinatorUpstreamState.Type;
+
+export const CoordinatorStateResponse = Schema.Struct({
+  role: CoordinatorRole,
+  apnsConfigured: Schema.Boolean,
+  members: Schema.Array(CoordinatorMemberSummary),
+  registeredDeviceCount: Schema.Number,
+  upstream: Schema.NullOr(CoordinatorUpstreamState),
+});
+export type CoordinatorStateResponse = typeof CoordinatorStateResponse.Type;
+
+export const CoordinatorSetRoleRequest = Schema.Struct({
+  enabled: Schema.Boolean,
+});
+export type CoordinatorSetRoleRequest = typeof CoordinatorSetRoleRequest.Type;
+
+export const CoordinatorInviteMemberRequest = Schema.Struct({
+  memberEnvironmentId: EnvironmentId,
+  memberLabel: Schema.String,
+});
+export type CoordinatorInviteMemberRequest = typeof CoordinatorInviteMemberRequest.Type;
+
+export const CoordinatorInviteMemberResponse = Schema.Struct({
+  memberToken: TrimmedNonEmptyString,
+});
+export type CoordinatorInviteMemberResponse = typeof CoordinatorInviteMemberResponse.Type;
+
+export const CoordinatorMemberParams = Schema.Struct({
+  memberEnvironmentId: EnvironmentId,
+});
+export type CoordinatorMemberParams = typeof CoordinatorMemberParams.Type;
+
+export const CoordinatorSetUpstreamRequest = Schema.Struct({
+  coordinatorEnvironmentId: EnvironmentId,
+  coordinatorLabel: Schema.String,
+  coordinatorUrl: TrimmedNonEmptyString,
+  memberToken: TrimmedNonEmptyString,
+});
+export type CoordinatorSetUpstreamRequest = typeof CoordinatorSetUpstreamRequest.Type;
+
+export const CoordinatorSetUpstreamResponse = Schema.Struct({
+  ok: Schema.Boolean,
+  status: CoordinatorUpstreamStatus,
+  error: Schema.optionalKey(Schema.String),
+});
+export type CoordinatorSetUpstreamResponse = typeof CoordinatorSetUpstreamResponse.Type;
+
+export const CoordinatorPushPreferences = Schema.Struct({
+  notificationsEnabled: Schema.Boolean,
+  liveActivitiesEnabled: Schema.Boolean,
+  notifyOnApproval: Schema.Boolean,
+  notifyOnInput: Schema.Boolean,
+  notifyOnCompletion: Schema.Boolean,
+  notifyOnFailure: Schema.Boolean,
+});
+export type CoordinatorPushPreferences = typeof CoordinatorPushPreferences.Type;
+
+export const CoordinatorDeviceRegistrationRequest = Schema.Struct({
+  deviceId: TrimmedNonEmptyString,
+  label: Schema.String,
+  platform: Schema.Literal("ios"),
+  bundleId: TrimmedNonEmptyString,
+  apsEnvironment: CoordinatorApsEnvironment,
+  pushToken: Schema.NullOr(TrimmedNonEmptyString),
+  preferences: CoordinatorPushPreferences,
+});
+export type CoordinatorDeviceRegistrationRequest = typeof CoordinatorDeviceRegistrationRequest.Type;
+
+export const CoordinatorDeviceRegistrationResponse = Schema.Struct({
+  ok: Schema.Boolean,
+  configured: Schema.Boolean,
+});
+export type CoordinatorDeviceRegistrationResponse =
+  typeof CoordinatorDeviceRegistrationResponse.Type;
+
+export const CoordinatorDeviceParams = Schema.Struct({
+  deviceId: TrimmedNonEmptyString,
+});
+export type CoordinatorDeviceParams = typeof CoordinatorDeviceParams.Type;
+
+export const CoordinatorLiveActivityRegistrationRequest = Schema.Struct({
+  deviceId: TrimmedNonEmptyString,
+  activityPushToken: Schema.NullOr(TrimmedNonEmptyString),
+  bundleId: Schema.optionalKey(TrimmedNonEmptyString),
+  apsEnvironment: Schema.optionalKey(CoordinatorApsEnvironment),
+});
+export type CoordinatorLiveActivityRegistrationRequest =
+  typeof CoordinatorLiveActivityRegistrationRequest.Type;
+
+export const CoordinatorMemberActivityRequest = Schema.Struct({
+  threadId: ThreadId,
+  state: Schema.NullOr(RelayAgentActivityState),
+  requestKey: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type CoordinatorMemberActivityRequest = typeof CoordinatorMemberActivityRequest.Type;
+
+export const CoordinatorMemberSyncRequest = Schema.Struct({
+  activities: Schema.Array(RelayAgentActivityState),
+  providers: Schema.optionalKey(Schema.Array(ServerProvider)),
+  usageLimitSources: Schema.optionalKey(UsageLimitSourceSnapshots),
+});
+export type CoordinatorMemberSyncRequest = typeof CoordinatorMemberSyncRequest.Type;
+
+export const CoordinatorMemberUsageRequest = Schema.Struct({
+  providers: Schema.Array(ServerProvider),
+  usageLimitSources: Schema.optionalKey(UsageLimitSourceSnapshots),
+});
+export type CoordinatorMemberUsageRequest = typeof CoordinatorMemberUsageRequest.Type;
+
+export const CoordinatorWidgetMemberInfo = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  lastSeenAt: Schema.NullOr(Schema.String),
+});
+export type CoordinatorWidgetMemberInfo = typeof CoordinatorWidgetMemberInfo.Type;
+
+export const CoordinatorWidgetSnapshot = Schema.Struct({
+  coordinatorEnvironmentId: EnvironmentId,
+  coordinatorLabel: Schema.String,
+  activities: Schema.Array(RelayAgentActivityState),
+  providers: Schema.Array(ServerProvider),
+  usageLimitSources: Schema.optionalKey(UsageLimitSourceSnapshots),
+  members: Schema.Array(CoordinatorWidgetMemberInfo),
+  checkedAt: TrimmedNonEmptyString,
+});
+export type CoordinatorWidgetSnapshot = typeof CoordinatorWidgetSnapshot.Type;
+
+export const CoordinatorOkResponse = Schema.Struct({
+  ok: Schema.Boolean,
+});
+export type CoordinatorOkResponse = typeof CoordinatorOkResponse.Type;
+
+const CoordinatorClientWriteErrors = [
+  EnvironmentRequestInvalidError,
+  EnvironmentScopeRequiredError,
+  EnvironmentInternalError,
+] as const;
+
+const CoordinatorMemberAuthErrors = [
+  EnvironmentHttpUnauthorizedError,
+  EnvironmentHttpForbiddenError,
+  EnvironmentHttpInternalServerError,
+] as const;
+
+class EnvironmentCoordinatorHttpApi extends HttpApiGroup.make("coordinator")
+  .add(
+    HttpApiEndpoint.get("state", "/api/coordinator/state", {
+      headers: OptionalBearerHeaders,
+      success: CoordinatorStateResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.put("setRole", "/api/coordinator/role", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorSetRoleRequest,
+      success: CoordinatorStateResponse,
+      error: CoordinatorClientWriteErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("inviteMember", "/api/coordinator/members/invite", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorInviteMemberRequest,
+      success: CoordinatorInviteMemberResponse,
+      error: CoordinatorClientWriteErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.delete("revokeMember", "/api/coordinator/members/:memberEnvironmentId", {
+      headers: OptionalBearerHeaders,
+      params: CoordinatorMemberParams,
+      success: CoordinatorOkResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.put("setUpstream", "/api/coordinator/upstream", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorSetUpstreamRequest,
+      success: CoordinatorSetUpstreamResponse,
+      error: CoordinatorClientWriteErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.delete("clearUpstream", "/api/coordinator/upstream", {
+      headers: OptionalBearerHeaders,
+      success: CoordinatorOkResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.put("registerDevice", "/api/coordinator/devices", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorDeviceRegistrationRequest,
+      success: CoordinatorDeviceRegistrationResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.delete("unregisterDevice", "/api/coordinator/devices/:deviceId", {
+      headers: OptionalBearerHeaders,
+      params: CoordinatorDeviceParams,
+      success: CoordinatorOkResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.put("registerLiveActivity", "/api/coordinator/live-activities", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorLiveActivityRegistrationRequest,
+      success: CoordinatorDeviceRegistrationResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("widgetSnapshot", "/api/coordinator/widget/snapshot", {
+      headers: OptionalBearerHeaders,
+      query: EnvironmentWidgetSnapshotQuery,
+      success: CoordinatorWidgetSnapshot,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  // Member-to-Coordinator ingestion routes authenticated by scoped member bearer token.
+  .add(
+    HttpApiEndpoint.post("publishMemberActivity", "/api/coordinator/members/activity", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorMemberActivityRequest,
+      success: CoordinatorOkResponse,
+      error: CoordinatorMemberAuthErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("syncMemberState", "/api/coordinator/members/sync", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorMemberSyncRequest,
+      success: CoordinatorOkResponse,
+      error: CoordinatorMemberAuthErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("publishMemberUsage", "/api/coordinator/members/usage", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorMemberUsageRequest,
+      success: CoordinatorOkResponse,
+      error: CoordinatorMemberAuthErrors,
+    }),
+  ) {}
+
 export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
@@ -1145,4 +1428,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
   .add(EnvironmentPeerLinkHttpApi)
-  .add(EnvironmentWidgetHttpApi) {}
+  .add(EnvironmentWidgetHttpApi)
+  .add(EnvironmentCoordinatorHttpApi) {}

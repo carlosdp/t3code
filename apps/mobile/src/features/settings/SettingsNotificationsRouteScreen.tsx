@@ -20,7 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m as resolveMessage } from "../../i18n/messages";
@@ -50,6 +50,14 @@ import {
   refreshAgentAwarenessRegistration,
   subscribeAgentAwarenessRegistrationStatus,
 } from "../agent-awareness/remoteRegistration";
+import { fetchCoordinatorStateCommand } from "../agent-awareness/coordinatorClient";
+import {
+  canUseCoordinatorIosPush,
+  getCoordinatorRegistrationSnapshot,
+  resolveCoordinatorPushPreferences,
+  subscribeCoordinatorRegistrationStatus,
+  syncCoordinatorRegistration,
+} from "../agent-awareness/coordinatorRegistration";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import {
   CloudEnvironmentLinkError,
@@ -61,6 +69,7 @@ import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/pu
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { environmentPresentations } from "../../state/presentation";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
@@ -187,9 +196,304 @@ function useNotificationsReady(): boolean {
   );
 }
 
+function useCoordinatorRegistration() {
+  return useSyncExternalStore(
+    subscribeCoordinatorRegistrationStatus,
+    getCoordinatorRegistrationSnapshot,
+    getCoordinatorRegistrationSnapshot,
+  );
+}
+
+function CoordinatorNotificationsRouteScreen() {
+  const gt = useGT();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const notificationStatus = useAtomValue(notificationStatusAtom);
+  const setNotificationStatus = useAtomSet(notificationStatusAtom);
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const { savedConnectionsById } = useSavedRemoteConnections();
+  const registration = useCoordinatorRegistration();
+  const coordinatorPushAvailable = canUseCoordinatorIosPush();
+
+  const [serverApnsState, setServerApnsState] = useState<
+    "unknown" | "ready" | "unconfigured" | "unsupported"
+  >("unknown");
+
+  const storedPreferences = AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value : {};
+  const coordinatorId = storedPreferences.coordinatorEnvironmentId ?? null;
+  const coordinatorPrefs = resolveCoordinatorPushPreferences(storedPreferences);
+  const coordinatorConnection = coordinatorId ? savedConnectionsById[coordinatorId] : undefined;
+  const coordinatorLabel = coordinatorConnection?.environmentLabel ?? coordinatorId ?? "";
+  const coordinatorConnected =
+    coordinatorId !== null && presentations.get(coordinatorId)?.connection.phase === "connected";
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads Coordinator APNs readiness so the status row reflects server configuration even before push is enabled
+  useEffect(() => {
+    if (coordinatorId === null || !coordinatorConnected) return;
+    let cancelled = false;
+    void settleAsyncResult(() =>
+      runtime.runPromiseExit(
+        fetchCoordinatorStateCommand.run(appAtomRegistry, {
+          environmentId: coordinatorId,
+          input: undefined,
+        }),
+      ),
+    ).then((result) => {
+      if (cancelled || result._tag === "Failure") return;
+      if (result.value.kind === "unsupported") {
+        setServerApnsState("unsupported");
+      } else if (result.value.kind === "ok") {
+        setServerApnsState(result.value.state.apnsConfigured ? "ready" : "unconfigured");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [coordinatorId, coordinatorConnected]);
+
+  if (coordinatorId === null) {
+    return (
+      <SettingsScreen title={gt`Notifications`}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          showsVerticalScrollIndicator={false}
+          className="flex-1"
+          contentContainerClassName="gap-6 px-5 pt-4"
+          contentContainerStyle={{
+            paddingBottom: Math.max(insets.bottom, 18) + 18,
+          }}
+        >
+          <SettingsSection title={gt`Coordinator`}>
+            <SettingsRow
+              icon="server.rack"
+              label={gt`Choose Coordinator in Environments`}
+              onPress={() => navigation.navigate("Connections")}
+            />
+          </SettingsSection>
+          <Text className="px-2 text-sm text-foreground-muted">
+            {gt`Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.`}
+          </Text>
+        </ScrollView>
+      </SettingsScreen>
+    );
+  }
+
+  const pushEnabled = coordinatorPushAvailable && coordinatorPrefs.notificationsEnabled;
+  const liveActivitiesEnabled = coordinatorPushAvailable && coordinatorPrefs.liveActivitiesEnabled;
+  const anyEnabled = (pushEnabled && notificationStatus === "enabled") || liveActivitiesEnabled;
+
+  const registrationMatches = registration.coordinatorEnvironmentId === coordinatorId;
+  const apnsUnconfigured =
+    (registrationMatches && registration.status === "server-unconfigured") ||
+    serverApnsState === "unconfigured";
+  const serverUnsupported =
+    (registrationMatches && registration.status === "unsupported") ||
+    serverApnsState === "unsupported";
+  const apnsReady =
+    (registrationMatches && registration.apnsConfigured) || serverApnsState === "ready";
+
+  const pushSubtitle = !coordinatorPushAvailable
+    ? gt`Unavailable in this app build`
+    : pushEnabled && notificationStatus === "disabled"
+      ? gt`Enable notifications in system Settings to receive alerts`
+      : !coordinatorConnected
+        ? gt`${{ environment: coordinatorLabel }} offline`
+        : serverUnsupported
+          ? gt`Update ${{ environment: coordinatorLabel }} to enable notifications`
+          : apnsUnconfigured
+            ? gt`Configure ${{ envVar: "T3CODE_APNS_*" }} on ${{ environment: coordinatorLabel }}`
+            : pushEnabled && registrationMatches && registration.status === "registered"
+              ? gt`Active via ${{ environment: coordinatorLabel }}`
+              : pushEnabled && registrationMatches && registration.status === "syncing"
+                ? gt`Syncing with ${{ environment: coordinatorLabel }}…`
+                : pushEnabled && registrationMatches && registration.status === "failed"
+                  ? gt`Registration failed on ${{ environment: coordinatorLabel }}`
+                  : gt`Alert when threads need approval, input, or fail`;
+
+  const liveActivitySubtitle = !coordinatorPushAvailable
+    ? gt`Unavailable in this app build`
+    : !coordinatorConnected
+      ? gt`${{ environment: coordinatorLabel }} offline`
+      : serverUnsupported
+        ? gt`Update ${{ environment: coordinatorLabel }} to enable Live Activities`
+        : apnsUnconfigured
+          ? gt`Configure ${{ envVar: "T3CODE_APNS_*" }} on ${{ environment: coordinatorLabel }}`
+          : liveActivitiesEnabled && registrationMatches && registration.liveActivityActive
+            ? gt`Active via ${{ environment: coordinatorLabel }}`
+            : gt`Show live agent status on your Lock Screen and Dynamic Island`;
+
+  const coordinatorStatusValue = !coordinatorConnected
+    ? gt`Offline`
+    : serverUnsupported
+      ? gt`Update server`
+      : apnsReady
+        ? gt`APNs ready`
+        : apnsUnconfigured
+          ? gt`APNs not configured`
+          : gt`Connected`;
+
+  const saveAndSync = async (
+    patch: Parameters<typeof saveMobilePreferences.run>[1],
+    options?: { readonly primeLiveActivity?: boolean },
+  ) => {
+    const nextPreferences = { ...storedPreferences, ...patch };
+    await settleAsyncResult(() =>
+      runtime.runPromiseExit(saveMobilePreferences.run(appAtomRegistry, patch)),
+    );
+    await syncCoordinatorRegistration({
+      coordinatorEnvironmentId: coordinatorId,
+      preferencesOverride: nextPreferences,
+      force: true,
+      ...(options?.primeLiveActivity ? { primeLiveActivity: true } : {}),
+    });
+  };
+
+  const handleTogglePush = async (enabled: boolean) => {
+    if (!enabled) {
+      await saveAndSync({ coordinatorPushEnabled: false });
+      return;
+    }
+
+    const result = await settleAsyncResult(() =>
+      runtime.runPromiseExit(requestAgentNotificationPermission),
+    );
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        Dialog.alert(
+          gt`Notifications unavailable`,
+          error instanceof Error
+            ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+            : gt`Could not request notification permission.`,
+        );
+      }
+      return;
+    }
+
+    if (result.value.type === "granted") {
+      setNotificationStatus("enabled");
+      await saveAndSync({ coordinatorPushEnabled: true });
+      return;
+    }
+
+    if (result.value.type === "unsupported") {
+      setNotificationStatus("unsupported");
+      Dialog.alert(
+        gt`Notifications unavailable`,
+        gt`Agent notifications are unavailable on this platform.`,
+      );
+      return;
+    }
+
+    setNotificationStatus("disabled");
+    if (result.value.canAskAgain) {
+      Dialog.alert(gt`Notifications disabled`, gt`Notifications were not enabled.`);
+      return;
+    }
+    Dialog.alert(
+      gt`Notifications disabled`,
+      gt`Notifications were denied for this app. Open Settings to enable them.`,
+      [
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
+      ],
+    );
+  };
+
+  const handleToggleLiveActivities = async (enabled: boolean) => {
+    await saveAndSync(
+      { coordinatorLiveActivitiesEnabled: enabled },
+      { primeLiveActivity: enabled },
+    );
+  };
+
+  return (
+    <SettingsScreen title={gt`Notifications`}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        className="flex-1"
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom, 18) + 18,
+        }}
+      >
+        <SettingsSection title={gt`Notifications`}>
+          <SettingsSwitchRow
+            icon="bell.badge"
+            label={gt`Push Notifications`}
+            subtitle={pushSubtitle}
+            disabled={!coordinatorPushAvailable || notificationStatus === "checking"}
+            value={pushEnabled && notificationStatus === "enabled"}
+            onValueChange={(enabled) => void handleTogglePush(enabled)}
+          />
+          {pushEnabled && notificationStatus === "disabled" ? (
+            <SettingsRow
+              icon="bell.badge"
+              label={gt`Open System Settings`}
+              onPress={() => void Linking.openSettings()}
+            />
+          ) : null}
+          <SettingsSwitchRow
+            icon="bolt.circle"
+            label={gt`Live Activity Updates`}
+            subtitle={liveActivitySubtitle}
+            disabled={!coordinatorPushAvailable}
+            value={liveActivitiesEnabled}
+            onValueChange={(enabled) => void handleToggleLiveActivities(enabled)}
+          />
+        </SettingsSection>
+
+        {anyEnabled ? (
+          <SettingsSection title={gt`Notify when`}>
+            <SettingsSwitchRow
+              icon="exclamationmark.shield"
+              label={gt`Approval needed`}
+              value={coordinatorPrefs.notifyOnApproval}
+              onValueChange={(value) => void saveAndSync({ coordinatorNotifyOnApproval: value })}
+            />
+            <SettingsSwitchRow
+              icon="questionmark.bubble"
+              label={gt`Input needed`}
+              value={coordinatorPrefs.notifyOnInput}
+              onValueChange={(value) => void saveAndSync({ coordinatorNotifyOnInput: value })}
+            />
+            <SettingsSwitchRow
+              icon="exclamationmark.triangle"
+              label={gt`Run fails`}
+              value={coordinatorPrefs.notifyOnFailure}
+              onValueChange={(value) => void saveAndSync({ coordinatorNotifyOnFailure: value })}
+            />
+            <SettingsSwitchRow
+              icon="checkmark.circle"
+              label={gt`Run finishes`}
+              value={coordinatorPrefs.notifyOnCompletion}
+              onValueChange={(value) => void saveAndSync({ coordinatorNotifyOnCompletion: value })}
+            />
+          </SettingsSection>
+        ) : null}
+
+        <SettingsSection title={gt`Coordinator`}>
+          <SettingsRow
+            icon="server.rack"
+            label={coordinatorLabel}
+            value={coordinatorStatusValue}
+            valuePosition="trailing"
+            onPress={() => navigation.navigate("Connections")}
+          />
+        </SettingsSection>
+      </ScrollView>
+    </SettingsScreen>
+  );
+}
+
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
   if (!hasCloudPublicConfig()) {
+    if (Platform.OS === "ios") {
+      return <CoordinatorNotificationsRouteScreen />;
+    }
     return (
       <SettingsScreen title={gt`Notifications`}>
         <ScrollView

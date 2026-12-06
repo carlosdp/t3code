@@ -10,6 +10,7 @@ import { Platform } from "react-native";
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "../state/presentation";
 import { environmentShell } from "../state/shell";
+import { coordinatorWidgetSourceAtom } from "./agentActivityCoordinatorState";
 import {
   relayAgentActivitySourceAtom,
   setAgentActivityWidgetCoordinatorActive,
@@ -57,6 +58,7 @@ const agentActivityWidgetSourceAtom = Atom.make<AgentActivityWidgetSource | null
   const localAggregate =
     liveEnvironments.length > 0 ? buildLocalAgentActivityAggregate(liveEnvironments, nowMs) : null;
   const relaySource = get(relayAgentActivitySourceAtom);
+  const coordinatorSource = get(coordinatorWidgetSourceAtom);
 
   return resolveAgentActivityWidgetSource({
     hasEnabledEnvironments: enabledIds.length > 0,
@@ -64,7 +66,7 @@ const agentActivityWidgetSourceAtom = Atom.make<AgentActivityWidgetSource | null
     isConnecting,
     localAggregate,
     localEnvironmentIds: liveEnvironmentIds,
-    relaySource,
+    relaySource: relaySource ?? coordinatorSource,
   });
 }).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));
 

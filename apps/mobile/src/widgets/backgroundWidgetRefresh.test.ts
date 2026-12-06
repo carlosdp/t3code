@@ -11,9 +11,11 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
+  type CoordinatorWidgetSnapshot,
   type EnvironmentWidgetSnapshot,
 } from "@t3tools/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import * as Schema from "effect/Schema";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("expo", () => ({
   requireOptionalNativeModule: () => null,
@@ -44,10 +46,28 @@ vi.mock("expo-task-manager", () => ({
 vi.mock("expo-linking", () => ({
   createURL: (path: string) => `wade://${path}`,
 }));
+const secureStoreMock = vi.hoisted(() => ({
+  items: new Map<string, string>(),
+}));
+const publishSpies = vi.hoisted(() => ({
+  agentActivity: vi.fn(async () => {}),
+  subscriptionUsage: vi.fn(async () => {}),
+}));
+
 vi.mock("expo-secure-store", () => ({
-  getItemAsync: vi.fn(),
-  setItemAsync: vi.fn(),
-  deleteItemAsync: vi.fn(),
+  getItemAsync: vi.fn(async (key: string) => secureStoreMock.items.get(key) ?? null),
+  setItemAsync: vi.fn(async (key: string, value: string) => {
+    secureStoreMock.items.set(key, value);
+  }),
+  deleteItemAsync: vi.fn(async (key: string) => {
+    secureStoreMock.items.delete(key);
+  }),
+}));
+vi.mock("./publishAgentActivityWidget", () => ({
+  publishAgentActivityWidget: publishSpies.agentActivity,
+}));
+vi.mock("./publishSubscriptionUsage", () => ({
+  publishSubscriptionUsage: publishSpies.subscriptionUsage,
 }));
 vi.mock("../connection/catalog", () => ({
   environmentCatalog: { catalogValueAtom: {} },
@@ -61,16 +81,36 @@ vi.mock("react-native", () => ({
   AppState: { currentState: "active", addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
 }));
 
+import { ConnectionCatalogDocument as ConnectionCatalogDocumentSchema } from "@t3tools/client-runtime/platform";
+import * as BackgroundTask from "expo-background-task";
+import { CONNECTION_CATALOG_KEY } from "../connection/catalog-store";
 import {
+  COORDINATOR_ENVIRONMENT_ID_STORAGE_KEY,
+  buildWidgetUpdatesFromCoordinatorSnapshot,
   buildWidgetUpdatesFromSnapshots,
   extractDirectWidgetRefreshTargets,
+  runBackgroundWidgetRefresh,
 } from "./backgroundWidgetRefresh";
 
 const envTailscale = EnvironmentId.make("env-ts");
+const envMember = EnvironmentId.make("env-member");
 const envDisabled = EnvironmentId.make("env-disabled");
 const envRelayOnly = EnvironmentId.make("env-relay");
 
+const encodeCatalogDocument = Schema.encodeSync(
+  Schema.fromJsonString(ConnectionCatalogDocumentSchema),
+);
+
 describe("backgroundWidgetRefresh", () => {
+  beforeEach(() => {
+    secureStoreMock.items.clear();
+    publishSpies.agentActivity.mockClear();
+    publishSpies.subscriptionUsage.mockClear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it("extracts enabled direct/Tailscale routes, skips disabled and T3 Connect routes, and prioritizes Tailscale", () => {
     const document: ConnectionCatalogDocument = {
       schemaVersion: 1,
@@ -225,5 +265,223 @@ describe("backgroundWidgetRefresh", () => {
       name: "Codex",
       windows: [{ remaining: 75 }],
     });
+  });
+
+  it("uses a single Coordinator snapshot fetch when a Coordinator is configured and skips per-host fan-out", async () => {
+    const checkedAt = "2026-10-18T10:00:00.000Z";
+    const document: ConnectionCatalogDocument = {
+      schemaVersion: 1,
+      targets: [
+        new BearerConnectionTarget({
+          connectionId: "conn-coord",
+          environmentId: envTailscale,
+          label: "Mac Mini",
+        }),
+        new BearerConnectionTarget({
+          connectionId: "conn-member",
+          environmentId: envMember,
+          label: "Linux Box",
+        }),
+      ],
+      profiles: [
+        new BearerConnectionProfile({
+          connectionId: "conn-coord",
+          environmentId: envTailscale,
+          label: "Mac Mini",
+          httpBaseUrl: "https://mac-mini.tail1234.ts.net",
+          wsBaseUrl: "wss://mac-mini.tail1234.ts.net",
+          network: "tailscale",
+        }),
+        new BearerConnectionProfile({
+          connectionId: "conn-member",
+          environmentId: envMember,
+          label: "Linux Box",
+          httpBaseUrl: "https://linux-box.tail1234.ts.net",
+          wsBaseUrl: "wss://linux-box.tail1234.ts.net",
+          network: "tailscale",
+        }),
+      ],
+      credentials: [
+        {
+          connectionId: "conn-coord",
+          credential: new BearerConnectionCredential({ token: "tok-coord" }),
+        },
+        {
+          connectionId: "conn-member",
+          credential: new BearerConnectionCredential({ token: "tok-member" }),
+        },
+      ],
+      remoteDpopTokens: [],
+      disabledEnvironmentIds: [],
+    };
+
+    secureStoreMock.items.set(CONNECTION_CATALOG_KEY, encodeCatalogDocument(document));
+    secureStoreMock.items.set(COORDINATOR_ENVIRONMENT_ID_STORAGE_KEY, envTailscale);
+
+    const coordinatorSnapshot: CoordinatorWidgetSnapshot = {
+      coordinatorEnvironmentId: envTailscale,
+      coordinatorLabel: "Mac Mini",
+      checkedAt,
+      members: [{ environmentId: envMember, label: "Linux Box", lastSeenAt: checkedAt }],
+      activities: [
+        {
+          environmentId: envMember,
+          threadId: ThreadId.make("t-member"),
+          projectTitle: "backend",
+          threadTitle: "Migrate API",
+          phase: "running",
+          headline: "Working",
+          modelTitle: "gpt-5.4",
+          updatedAt: checkedAt,
+          deepLink: `/threads/${envMember}/t-member`,
+        },
+      ],
+      providers: [
+        {
+          instanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          installed: true,
+          version: null,
+          status: "ready",
+          auth: { status: "authenticated", email: "carlos@example.com" },
+          checkedAt,
+          models: [],
+          slashCommands: [],
+          skills: [],
+          usageLimits: {
+            checkedAt,
+            windows: [
+              {
+                id: "session",
+                kind: "session",
+                label: "5 hours",
+                usedPercent: 40,
+                resetsAt: "2026-10-18T12:00:00.000Z",
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      requestedUrls.push(url);
+      return new Response(JSON.stringify(coordinatorSnapshot), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    const result = await runBackgroundWidgetRefresh();
+
+    expect(result).toBe(BackgroundTask.BackgroundTaskResult.Success);
+    expect(requestedUrls).toEqual([
+      "https://mac-mini.tail1234.ts.net/api/coordinator/widget/snapshot?refreshLimits=1",
+    ]);
+    expect(publishSpies.agentActivity).toHaveBeenCalledTimes(1);
+    expect(publishSpies.subscriptionUsage).toHaveBeenCalledTimes(1);
+
+    const directUpdates = buildWidgetUpdatesFromCoordinatorSnapshot({
+      snapshot: coordinatorSnapshot,
+      usageUrl: "wade://settings/usage?tab=limits",
+      nowMs: Date.parse(checkedAt),
+    });
+    expect(directUpdates.agentActivitySource).toMatchObject({
+      kind: "snapshot",
+      aggregate: { activeCount: 1 },
+    });
+    expect(directUpdates.subscriptionUsageSnapshot.providers[0]).toMatchObject({
+      name: "Codex",
+      windows: [{ remaining: 60 }],
+    });
+  });
+
+  it("falls back to direct per-host /api/widget/snapshot fan-out when the Coordinator returns 404", async () => {
+    const checkedAt = "2026-10-18T10:00:00.000Z";
+    const document: ConnectionCatalogDocument = {
+      schemaVersion: 1,
+      targets: [
+        new BearerConnectionTarget({
+          connectionId: "conn-coord",
+          environmentId: envTailscale,
+          label: "Mac Mini",
+        }),
+        new BearerConnectionTarget({
+          connectionId: "conn-member",
+          environmentId: envMember,
+          label: "Linux Box",
+        }),
+      ],
+      profiles: [
+        new BearerConnectionProfile({
+          connectionId: "conn-coord",
+          environmentId: envTailscale,
+          label: "Mac Mini",
+          httpBaseUrl: "https://mac-mini.tail1234.ts.net",
+          wsBaseUrl: "wss://mac-mini.tail1234.ts.net",
+          network: "tailscale",
+        }),
+        new BearerConnectionProfile({
+          connectionId: "conn-member",
+          environmentId: envMember,
+          label: "Linux Box",
+          httpBaseUrl: "https://linux-box.tail1234.ts.net",
+          wsBaseUrl: "wss://linux-box.tail1234.ts.net",
+          network: "tailscale",
+        }),
+      ],
+      credentials: [
+        {
+          connectionId: "conn-coord",
+          credential: new BearerConnectionCredential({ token: "tok-coord" }),
+        },
+        {
+          connectionId: "conn-member",
+          credential: new BearerConnectionCredential({ token: "tok-member" }),
+        },
+      ],
+      remoteDpopTokens: [],
+      disabledEnvironmentIds: [],
+    };
+
+    secureStoreMock.items.set(CONNECTION_CATALOG_KEY, encodeCatalogDocument(document));
+    secureStoreMock.items.set(COORDINATOR_ENVIRONMENT_ID_STORAGE_KEY, envTailscale);
+
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      requestedUrls.push(url);
+      if (url.includes("/api/coordinator/widget/snapshot")) {
+        return new Response("Not Found", { status: 404 });
+      }
+      const isMember = url.includes("linux-box");
+      const snapshot: EnvironmentWidgetSnapshot = {
+        environmentId: isMember ? envMember : envTailscale,
+        environmentLabel: isMember ? "Linux Box" : "Mac Mini",
+        checkedAt,
+        activities: [],
+        providers: [],
+      };
+      return new Response(JSON.stringify(snapshot), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    const result = await runBackgroundWidgetRefresh();
+
+    expect(result).toBe(BackgroundTask.BackgroundTaskResult.Success);
+    expect(requestedUrls).toEqual([
+      "https://mac-mini.tail1234.ts.net/api/coordinator/widget/snapshot?refreshLimits=1",
+      "https://mac-mini.tail1234.ts.net/api/widget/snapshot?refreshLimits=1",
+      "https://linux-box.tail1234.ts.net/api/widget/snapshot?refreshLimits=1",
+    ]);
+    expect(publishSpies.agentActivity).toHaveBeenCalledTimes(1);
+    expect(publishSpies.subscriptionUsage).toHaveBeenCalledTimes(1);
   });
 });

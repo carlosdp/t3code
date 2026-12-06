@@ -183,6 +183,10 @@ import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts"
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
 import * as WidgetHttp from "./widget/http.ts";
 import * as WidgetSnapshotService from "./widget/WidgetSnapshotService.ts";
+import * as CoordinatorApnsClient from "./coordinator/CoordinatorApnsClient.ts";
+import * as CoordinatorHttp from "./coordinator/http.ts";
+import * as CoordinatorService from "./coordinator/CoordinatorService.ts";
+import * as CoordinatorStore from "./coordinator/CoordinatorStore.ts";
 import * as RelayDeliveryProof from "./scheduledTasks/RelayDeliveryProof.ts";
 import * as HeldHooksWaker from "./relay/HeldHooksWaker.ts";
 import * as McpOAuth from "./auth/McpOAuth.ts";
@@ -747,6 +751,10 @@ const layerServerRestart = Layer.effect(
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
+  CoordinatorService.layer.pipe(
+    Layer.provide(CoordinatorApnsClient.layer),
+    Layer.provide(CoordinatorStore.layer),
+  ),
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
   layerThreadSettlementWorker,
@@ -926,6 +934,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(speechHttpApiLayer),
       Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
       Layer.provide(WidgetHttp.layer.pipe(Layer.provide(WidgetSnapshotService.layer))),
+      Layer.provide(CoordinatorHttp.layer),
       Layer.provide(WebhookRoute.layer.pipe(Layer.provide(RelayDeliveryProof.layer))),
       Layer.provide(AuthHttp.layerAuthenticatedAuth),
       Layer.provide(ServerHttp.layerApiBodyLimit),

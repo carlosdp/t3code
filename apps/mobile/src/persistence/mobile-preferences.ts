@@ -129,6 +129,7 @@ const PullRequestActivityVisibility = Schema.Struct({
 });
 export type PullRequestActivityVisibility = typeof PullRequestActivityVisibility.Type;
 
+const isEnvironmentId = Schema.is(EnvironmentId);
 const isThreadListFilters = Schema.is(ThreadListFilters);
 const isPullRequestActivityVisibility = Schema.is(PullRequestActivityVisibility);
 const isWorkspaceSelections = Schema.is(WorkspaceSelections);
@@ -150,6 +151,13 @@ export interface Preferences {
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
+  readonly coordinatorEnvironmentId?: EnvironmentId | null;
+  readonly coordinatorPushEnabled?: boolean;
+  readonly coordinatorLiveActivitiesEnabled?: boolean;
+  readonly coordinatorNotifyOnApproval?: boolean;
+  readonly coordinatorNotifyOnInput?: boolean;
+  readonly coordinatorNotifyOnCompletion?: boolean;
+  readonly coordinatorNotifyOnFailure?: boolean;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -255,6 +263,13 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
+    coordinatorEnvironmentId?: EnvironmentId | null;
+    coordinatorPushEnabled?: boolean;
+    coordinatorLiveActivitiesEnabled?: boolean;
+    coordinatorNotifyOnApproval?: boolean;
+    coordinatorNotifyOnInput?: boolean;
+    coordinatorNotifyOnCompletion?: boolean;
+    coordinatorNotifyOnFailure?: boolean;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -332,6 +347,30 @@ function sanitizePreferences(parsed: Preferences): Preferences {
 
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
+  }
+  if (
+    parsed.coordinatorEnvironmentId === null ||
+    isEnvironmentId(parsed.coordinatorEnvironmentId)
+  ) {
+    preferences.coordinatorEnvironmentId = parsed.coordinatorEnvironmentId;
+  }
+  if (typeof parsed.coordinatorPushEnabled === "boolean") {
+    preferences.coordinatorPushEnabled = parsed.coordinatorPushEnabled;
+  }
+  if (typeof parsed.coordinatorLiveActivitiesEnabled === "boolean") {
+    preferences.coordinatorLiveActivitiesEnabled = parsed.coordinatorLiveActivitiesEnabled;
+  }
+  if (typeof parsed.coordinatorNotifyOnApproval === "boolean") {
+    preferences.coordinatorNotifyOnApproval = parsed.coordinatorNotifyOnApproval;
+  }
+  if (typeof parsed.coordinatorNotifyOnInput === "boolean") {
+    preferences.coordinatorNotifyOnInput = parsed.coordinatorNotifyOnInput;
+  }
+  if (typeof parsed.coordinatorNotifyOnCompletion === "boolean") {
+    preferences.coordinatorNotifyOnCompletion = parsed.coordinatorNotifyOnCompletion;
+  }
+  if (typeof parsed.coordinatorNotifyOnFailure === "boolean") {
+    preferences.coordinatorNotifyOnFailure = parsed.coordinatorNotifyOnFailure;
   }
   if (
     typeof parsed.themeId === "string" &&

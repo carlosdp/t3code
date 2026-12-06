@@ -6624,6 +6624,82 @@
   "5aecefdf7630f733": "タップしてスキャン",
   "230a7de3117292db": "または管理対象のリレーを使用",
   "5883004554464d02": "環境を閉じる",
+  "252aed6a2c96d8a8": "Update server",
+  "63017a5a1c6eb4e8": "オフライン",
+  "2ea7263881048753": "Connected",
+  "db330a304b3c7a17": "未接続",
+  "0825f1062a467365": "Could not disable Coordinator",
+  "8e538c1ba7c82765": "Could not update the Coordinator role on the server.",
+  "d7295f3ce66cdc1f": "Could not enable Coordinator",
+  "6298afb7c2fb7fea": "Could not enable the Coordinator role on this server.",
+  "48d819eee122a20e": "Server update required",
+  "fb7faef42df90dc3": "Update this server to a newer version to use it as a Coordinator.",
+  "9d42c3bad0bde9c8": "Server offline",
+  "ef27f615141c49af": "Connect to this server first to make it the Coordinator.",
+  "5746dd059d8ca023": [
+    ["environment"],
+    " only has a local loopback address. Pair it over Tailscale or LAN so other servers can reach it."
+  ],
+  "7a4dfb9a81d5c4a5": ["Could not create an invite token on ", ["environment"], "."],
+  "9b89e202caf914d7": [["environment"], " is offline."],
+  "b694a0df0a62d02a": [["environment"], " needs a server update."],
+  "93d518cf2e4eb54a": ["Could not connect ", ["environment"], " to ", ["environment"], "."],
+  "479cfca7b9923261": [["environment"], " could not reach ", ["environment"], "."],
+  "a3ae0e3637ed4ea9": "Could not connect server",
+  "491887c4084c9d9a": "Could not disconnect server",
+  "935f9e5cbee26e46": ["Could not remove ", ["environment"], " from ", ["environment"], "."],
+  "580129fff32be602": "Some servers could not connect",
+  "acd76065828bd3c0": "Pick one always-on server for notifications and widgets",
+  "43597c35cbb698e7": [
+    "APNs ready · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " member"],
+        "other": [["count"], " members"]
+      }
+    ]
+  ],
+  "a2aeef4af71e874c": [
+    "APNs not configured · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " member"],
+        "other": [["count"], " members"]
+      }
+    ]
+  ],
+  "66abf439e868d11f": "Checking Coordinator status…",
+  "22e18a62399d020f": "Coordinator",
+  "0cd46d975bae1962": "Coordinator server",
+  "fd938010ad0a0b9a": "None",
+  "1cfe706f9e4e9a89": "Disable Coordinator aggregation and push routing",
+  "923433741e1c10a2": "Connected",
+  "2c1f102deb81a77a": "Member servers",
+  "9bb3ff73ef446a12": ["Connect ", ["environment"], " to Coordinator"],
+  "847083a597d11acd": "Connect all",
+  "9f4e27050910a963": "One always-on server aggregates agent status, widgets, and iOS notifications across your tailnet.",
   "8d43a9845a4ebde2": [["environment"], " がこのデバイスを承認するのを待っています"],
   "710b4429b8e77959": "オフラインです",
   "cb9df5ba8a245f8d": [["environment"], " に接続しています..."],
@@ -7124,7 +7200,6 @@
       }
     ]
   ],
-  "db330a304b3c7a17": "未接続",
   "bc34dd4771eb7472": "担当者を変更できませんでした",
   "d37430d49c7b81e2": "担当者",
   "6c153c606975ca7d": "担当者の変更には、このトラッカーのトリアージのアクセス権が必要です。",
@@ -8961,20 +9036,43 @@
   "93e4cb5e21ff0d3c": [["tab"], " を上へ移動"],
   "4f64e3b547e31a00": [["tab"], " を下へ移動"],
   "efc1c9bd6297535c": "タブをリセット",
-  "2e6a07a7d9171845": ["このアプリのビルドで通知を使うには ", ["product"], " が必要です。"],
-  "ef321515d35aa916": "通知を有効にするには新しいアプリのビルドをインストールしてください",
+  "e22354bd4b5a41a4": "Choose Coordinator in Environments",
+  "3cbde78bdcfad981": "Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.",
+  "f28c744713a0d9ae": "Unavailable in this app build",
+  "753c273c83458494": "Enable notifications in system Settings to receive alerts",
+  "1ad0dc957b02e2fa": [["environment"], " offline"],
+  "fafa819191db8510": ["Update ", ["environment"], " to enable notifications"],
+  "aeedcc0266b5bdfa": ["Configure ", ["envVar"], " on ", ["environment"]],
+  "e5d8f60109ece94d": ["Active via ", ["environment"]],
+  "fb1ede4ac87eee7c": ["Syncing with ", ["environment"], "…"],
+  "866365db56baa865": ["Registration failed on ", ["environment"]],
+  "c43122d8fc396271": "Alert when threads need approval, input, or fail",
+  "a69a9893a3f6214d": ["Update ", ["environment"], " to enable Live Activities"],
+  "f7cd3661f9ef1182": "Show live agent status on your Lock Screen and Dynamic Island",
+  "72563bd7f17e3aa7": "APNs ready",
+  "2c20688ae76942f6": "APNs not configured",
   "b06180a9433ec7bc": "通知を利用できません",
   "a38154647e6810ab": "通知の権限をリクエストできませんでした。",
+  "a4003c18149ab034": "このプラットフォームではエージェントの通知を利用できません。",
+  "3b3b00b87a721ef5": "通知は無効です",
+  "c32e8b907cbdc263": "通知は有効になりませんでした。",
+  "dfe4a75c3fdd310a": "このアプリの通知は拒否されています。有効にするには設定を開いてください。",
+  "61409d9bfc2789b6": "Push Notifications",
+  "3d5a5aa2b4771c21": "Open System Settings",
+  "776b65760a83bf16": "ライブアクティビティの更新",
+  "dfa68dcab8f9bf09": "Notify when",
+  "641b628eee739c41": "Approval needed",
+  "fdfb7966ab932a7c": "Input needed",
+  "42436899fb7689f1": "Run fails",
+  "684f2f65bd7ba75c": "Run finishes",
+  "2e6a07a7d9171845": ["このアプリのビルドで通知を使うには ", ["product"], " が必要です。"],
+  "ef321515d35aa916": "通知を有効にするには新しいアプリのビルドをインストールしてください",
   "20c5f881388e0d08": "通知の有効化を完了できませんでした",
   "ba8ca8505f83237b": [
     "通知へのアクセスは許可されましたが、このデバイスを ",
     ["product"],
     " に登録できませんでした。登録が成功すると通知が始まります。"
   ],
-  "a4003c18149ab034": "このプラットフォームではエージェントの通知を利用できません。",
-  "3b3b00b87a721ef5": "通知は無効です",
-  "c32e8b907cbdc263": "通知は有効になりませんでした。",
-  "dfe4a75c3fdd310a": "このアプリの通知は拒否されています。有効にするには設定を開いてください。",
   "5489739014bd2a51": [
     "ライブアクティビティの更新には、リレーがこのデバイスに更新を届けるために ",
     ["product"],
@@ -9010,7 +9108,6 @@
   "4bc673fc6e560b1e": "デバイスの通知",
   "8550992440d452e9": "エージェントのライブアップデート",
   "6d63f6013a39f986": "進行中のエージェントのアクティビティ",
-  "776b65760a83bf16": "ライブアクティビティの更新",
   "e23d70029f516309": "ライブアクティビティの設定をオフにする",
   "3282ec1a1be28f04": "ライブアップデートの設定",
   "e9d767f444ae7a87": "設定を開けませんでした",
@@ -10145,7 +10242,6 @@
   "292cccd1075abd6e": "この呼び出しで開始されたサブエージェントの記録がプロバイダーにありません。",
   "9c1ae7fa9c9b2d0d": "以前のステップは表示されていません。",
   "19074843c7d134dc": "トランスクリプトはまだありません。",
-  "63017a5a1c6eb4e8": "オフライン",
   "49c9b8a07b7e7cf2": [["title"], " の接続の詳細を非表示"],
   "c13537d20c3ff6a9": [["title"], " の接続の詳細を表示"],
   "25182e5ca205e3b4": "今すぐ再接続",

@@ -7070,6 +7070,82 @@
   "5aecefdf7630f733": "Toca para escanear",
   "230a7de3117292db": "O usa el relay gestionado",
   "5883004554464d02": "Cerrar entornos",
+  "252aed6a2c96d8a8": "Update server",
+  "63017a5a1c6eb4e8": "Sin conexión",
+  "2ea7263881048753": "Connected",
+  "db330a304b3c7a17": "Sin conexión",
+  "0825f1062a467365": "Could not disable Coordinator",
+  "8e538c1ba7c82765": "Could not update the Coordinator role on the server.",
+  "d7295f3ce66cdc1f": "Could not enable Coordinator",
+  "6298afb7c2fb7fea": "Could not enable the Coordinator role on this server.",
+  "48d819eee122a20e": "Server update required",
+  "fb7faef42df90dc3": "Update this server to a newer version to use it as a Coordinator.",
+  "9d42c3bad0bde9c8": "Server offline",
+  "ef27f615141c49af": "Connect to this server first to make it the Coordinator.",
+  "5746dd059d8ca023": [
+    ["environment"],
+    " only has a local loopback address. Pair it over Tailscale or LAN so other servers can reach it."
+  ],
+  "7a4dfb9a81d5c4a5": ["Could not create an invite token on ", ["environment"], "."],
+  "9b89e202caf914d7": [["environment"], " is offline."],
+  "b694a0df0a62d02a": [["environment"], " needs a server update."],
+  "93d518cf2e4eb54a": ["Could not connect ", ["environment"], " to ", ["environment"], "."],
+  "479cfca7b9923261": [["environment"], " could not reach ", ["environment"], "."],
+  "a3ae0e3637ed4ea9": "Could not connect server",
+  "491887c4084c9d9a": "Could not disconnect server",
+  "935f9e5cbee26e46": ["Could not remove ", ["environment"], " from ", ["environment"], "."],
+  "580129fff32be602": "Some servers could not connect",
+  "acd76065828bd3c0": "Pick one always-on server for notifications and widgets",
+  "43597c35cbb698e7": [
+    "APNs ready · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " member"],
+        "other": [["count"], " members"]
+      }
+    ]
+  ],
+  "a2aeef4af71e874c": [
+    "APNs not configured · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " member"],
+        "other": [["count"], " members"]
+      }
+    ]
+  ],
+  "66abf439e868d11f": "Checking Coordinator status…",
+  "22e18a62399d020f": "Coordinator",
+  "0cd46d975bae1962": "Coordinator server",
+  "fd938010ad0a0b9a": "None",
+  "1cfe706f9e4e9a89": "Disable Coordinator aggregation and push routing",
+  "923433741e1c10a2": "Connected",
+  "2c1f102deb81a77a": "Member servers",
+  "9bb3ff73ef446a12": ["Connect ", ["environment"], " to Coordinator"],
+  "847083a597d11acd": "Connect all",
+  "9f4e27050910a963": "One always-on server aggregates agent status, widgets, and iOS notifications across your tailnet.",
   "8d43a9845a4ebde2": ["Esperando a que ", ["environment"], " apruebe este dispositivo"],
   "710b4429b8e77959": "Estás sin conexión",
   "cb9df5ba8a245f8d": ["Conectando con ", ["environment"], "..."],
@@ -7590,7 +7666,6 @@
       }
     ]
   ],
-  "db330a304b3c7a17": "Sin conexión",
   "bc34dd4771eb7472": "No se pudieron cambiar los asignados",
   "d37430d49c7b81e2": "Asignados",
   "6c153c606975ca7d": "Para cambiar asignados se necesita acceso de triaje en este gestor de issues.",
@@ -9573,24 +9648,47 @@
   "93e4cb5e21ff0d3c": ["Subir ", ["tab"]],
   "4f64e3b547e31a00": ["Bajar ", ["tab"]],
   "efc1c9bd6297535c": "Restablecer pestañas",
+  "e22354bd4b5a41a4": "Choose Coordinator in Environments",
+  "3cbde78bdcfad981": "Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.",
+  "f28c744713a0d9ae": "Unavailable in this app build",
+  "753c273c83458494": "Enable notifications in system Settings to receive alerts",
+  "1ad0dc957b02e2fa": [["environment"], " offline"],
+  "fafa819191db8510": ["Update ", ["environment"], " to enable notifications"],
+  "aeedcc0266b5bdfa": ["Configure ", ["envVar"], " on ", ["environment"]],
+  "e5d8f60109ece94d": ["Active via ", ["environment"]],
+  "fb1ede4ac87eee7c": ["Syncing with ", ["environment"], "…"],
+  "866365db56baa865": ["Registration failed on ", ["environment"]],
+  "c43122d8fc396271": "Alert when threads need approval, input, or fail",
+  "a69a9893a3f6214d": ["Update ", ["environment"], " to enable Live Activities"],
+  "f7cd3661f9ef1182": "Show live agent status on your Lock Screen and Dynamic Island",
+  "72563bd7f17e3aa7": "APNs ready",
+  "2c20688ae76942f6": "APNs not configured",
+  "b06180a9433ec7bc": "Notificaciones no disponibles",
+  "a38154647e6810ab": "No se pudo solicitar el permiso de notificaciones.",
+  "a4003c18149ab034": "Las notificaciones de agentes no están disponibles en esta plataforma.",
+  "3b3b00b87a721ef5": "Notificaciones desactivadas",
+  "c32e8b907cbdc263": "No se activaron las notificaciones.",
+  "dfe4a75c3fdd310a": "Se denegaron las notificaciones para esta app. Abre Ajustes para activarlas.",
+  "61409d9bfc2789b6": "Push Notifications",
+  "3d5a5aa2b4771c21": "Open System Settings",
+  "776b65760a83bf16": "Actualizaciones de Actividad en directo",
+  "dfa68dcab8f9bf09": "Notify when",
+  "641b628eee739c41": "Approval needed",
+  "fdfb7966ab932a7c": "Input needed",
+  "42436899fb7689f1": "Run fails",
+  "684f2f65bd7ba75c": "Run finishes",
   "2e6a07a7d9171845": [
     "Las notificaciones requieren ",
     ["product"],
     " en esta compilación de la app."
   ],
   "ef321515d35aa916": "Instala una compilación más reciente de la app para activar las notificaciones",
-  "b06180a9433ec7bc": "Notificaciones no disponibles",
-  "a38154647e6810ab": "No se pudo solicitar el permiso de notificaciones.",
   "20c5f881388e0d08": "No se pudo terminar de activar las notificaciones",
   "ba8ca8505f83237b": [
     "Se concedió el acceso a las notificaciones, pero no se pudo registrar este dispositivo en ",
     ["product"],
     ". Las notificaciones empezarán cuando el registro se complete."
   ],
-  "a4003c18149ab034": "Las notificaciones de agentes no están disponibles en esta plataforma.",
-  "3b3b00b87a721ef5": "Notificaciones desactivadas",
-  "c32e8b907cbdc263": "No se activaron las notificaciones.",
-  "dfe4a75c3fdd310a": "Se denegaron las notificaciones para esta app. Abre Ajustes para activarlas.",
   "5489739014bd2a51": [
     "Las actualizaciones de Actividad en directo requieren ",
     ["product"],
@@ -9630,7 +9728,6 @@
   "4bc673fc6e560b1e": "Notificaciones del dispositivo",
   "8550992440d452e9": "Actualizaciones en directo de agentes",
   "6d63f6013a39f986": "Actividad de agentes en curso",
-  "776b65760a83bf16": "Actualizaciones de Actividad en directo",
   "e23d70029f516309": "Desactivar la preferencia de Actividad en directo",
   "3282ec1a1be28f04": "Ajustes de actualizaciones en directo",
   "e9d767f444ae7a87": "No se pudo abrir Ajustes",
@@ -10775,7 +10872,6 @@
   "292cccd1075abd6e": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
   "9c1ae7fa9c9b2d0d": "No se muestran los pasos anteriores.",
   "19074843c7d134dc": "Aún no hay transcripción.",
-  "63017a5a1c6eb4e8": "Sin conexión",
   "49c9b8a07b7e7cf2": ["Ocultar los detalles de conexión de ", ["title"]],
   "c13537d20c3ff6a9": ["Mostrar los detalles de conexión de ", ["title"]],
   "25182e5ca205e3b4": "Reconectar ahora",

@@ -79,6 +79,7 @@ import {
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { AgentActivityWidgetCoordinator } from "./widgets/AgentActivityWidgetCoordinator";
+import { CoordinatorSyncProvider } from "./features/agent-awareness/CoordinatorSyncProvider";
 import { installBackgroundWidgetRefresh } from "./widgets/backgroundWidgetRefresh";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "./features/connection/ConnectDeviceApprovalCoordinator";
@@ -306,6 +307,7 @@ function AppContent() {
       <SplashScreenCoordinator />
       <QuickActionsLanguage />
       <AgentActivityWidgetCoordinator />
+      <CoordinatorSyncProvider />
       <SubscriptionUsageCoordinator />
       <ConnectDeviceApprovalCoordinator />
       <GestureHandlerRootView
