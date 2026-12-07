@@ -52,9 +52,16 @@ export class CoordinatorHttpError extends Schema.TaggedError<CoordinatorHttpErro
   },
 ) {
   override get message(): string {
-    return this.status === null
-      ? `Coordinator ${this.operation} request failed.`
-      : `Coordinator ${this.operation} returned HTTP ${this.status}.`;
+    if (this.status !== null) {
+      return `Coordinator ${this.operation} returned HTTP ${this.status}.`;
+    }
+    const detail =
+      this.cause instanceof Error && this.cause.message.trim().length > 0
+        ? this.cause.message.trim()
+        : null;
+    return detail !== null
+      ? `Coordinator ${this.operation} request failed: ${detail}`
+      : `Coordinator ${this.operation} request failed.`;
   }
 }
 

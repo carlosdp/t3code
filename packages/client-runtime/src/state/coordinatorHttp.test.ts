@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isLoopbackUrl, selectShareableCoordinatorUrl } from "./coordinatorHttp.ts";
+import {
+  CoordinatorHttpError,
+  isLoopbackUrl,
+  selectShareableCoordinatorUrl,
+} from "./coordinatorHttp.ts";
 
 describe("coordinatorHttp URL helpers", () => {
   it("identifies loopback and invalid URLs", () => {
@@ -39,5 +43,21 @@ describe("coordinatorHttp URL helpers", () => {
         { httpBaseUrl: "http://100.64.1.10:3773/", network: "tailscale", learned: true },
       ]),
     ).toBe("http://100.64.1.10:3773");
+  });
+
+  it("includes error cause detail in CoordinatorHttpError when no HTTP status is present", () => {
+    expect(
+      new CoordinatorHttpError({
+        operation: "setRole",
+        status: null,
+        cause: new Error("Failed to fetch"),
+      }).message,
+    ).toBe("Coordinator setRole request failed: Failed to fetch");
+    expect(new CoordinatorHttpError({ operation: "setRole", status: null }).message).toBe(
+      "Coordinator setRole request failed.",
+    );
+    expect(new CoordinatorHttpError({ operation: "setRole", status: 403 }).message).toBe(
+      "Coordinator setRole returned HTTP 403.",
+    );
   });
 });

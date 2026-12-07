@@ -195,6 +195,26 @@ describe("browser API CORS", () => {
       expect(allowedHeaders.has(ORCHESTRATION_PROTOCOL_HEADER)).toBe(true);
       expect(allowedHeaders.has("authorization")).toBe(true);
       expect(allowedHeaders.has("dpop")).toBe(true);
+
+      for (const method of ["PUT", "DELETE"] as const) {
+        const preflight = await handler(
+          new Request("https://backend.example/api/coordinator/role", {
+            method: "OPTIONS",
+            headers: {
+              origin: "t3code://app",
+              "access-control-request-method": method,
+              "access-control-request-headers": "authorization, content-type",
+            },
+          }),
+        );
+        expect(preflight.status).toBe(204);
+        const allowedMethods = new Set(
+          (preflight.headers.get("access-control-allow-methods") ?? "")
+            .split(",")
+            .map((value) => value.trim().toUpperCase()),
+        );
+        expect(allowedMethods.has(method)).toBe(true);
+      }
     } finally {
       await dispose();
     }
