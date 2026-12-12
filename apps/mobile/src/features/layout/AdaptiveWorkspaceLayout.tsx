@@ -316,20 +316,23 @@ function AdaptiveWorkspaceLayoutContent(
     () => deriveLayout({ width: viewportWidth, height, nativeMetrics, nativeWorkspace }),
     [height, viewportWidth, nativeMetrics, nativeWorkspace],
   );
-  // The overlay sidebar closes when a page opens from it, and stays open on a list or on the
-  // page a tab switch opened (`keepOpenFor`, set by that switch).
+  // On iOS split view and Android medium windows, detail screens stay full-width while the
+  // sidebar opens as a drawer (displacing content on iOS, overlaying on Android medium) and
+  // closes when a page opens from it. It stays open on a list or after a tab switch (`keepOpenFor`).
+  const usesDrawerSidebar =
+    baseLayout.variant === "medium" || (Platform.OS === "ios" && baseLayout.usesSplitView);
   const [overlaySidebar, setOverlaySidebar] = useState({
-    active: baseLayout.variant === "medium",
+    active: usesDrawerSidebar,
     pathname,
     visible: isWorkspaceListPath(pathname),
     keepOpenFor: null as string | null,
   });
   if (
-    overlaySidebar.active !== (baseLayout.variant === "medium") ||
+    overlaySidebar.active !== usesDrawerSidebar ||
     (overlaySidebar.active && overlaySidebar.pathname !== pathname)
   ) {
     setOverlaySidebar({
-      active: baseLayout.variant === "medium",
+      active: usesDrawerSidebar,
       pathname,
       visible:
         isWorkspaceListPath(pathname) ||
@@ -338,18 +341,18 @@ function AdaptiveWorkspaceLayoutContent(
       keepOpenFor: null,
     });
   }
-  const preferredSidebarVisible =
-    baseLayout.variant === "medium" ? overlaySidebar.visible : primarySidebarPreferredVisible;
+  const preferredSidebarVisible = usesDrawerSidebar
+    ? overlaySidebar.visible
+    : primarySidebarPreferredVisible;
   const primarySidebarPinned = isPrimarySidebarPinned({
     pathname,
     nativeWorkspace,
     usesSplitView: baseLayout.usesSplitView,
   });
   const showPrimarySidebar = !workspacePage && (primarySidebarPinned || preferredSidebarVisible);
-  // Medium windows float the sidebar over a page; beside a list it keeps its room.
+  // Drawer sidebars keep the detail pane at full viewport width instead of shrinking it.
   const sidebarFloats =
-    baseLayout.variant === "medium" &&
-    (nativeWorkspace || (!primarySidebarPinned && !workspacePage));
+    usesDrawerSidebar && (nativeWorkspace || (!primarySidebarPinned && !workspacePage));
   const shouldRenderNavigationRail =
     Platform.OS === "android" && baseLayout.usesSplitView && !floatingTabsEnabled;
   const enabledTabs = useEnabledNavigationTabs();
@@ -487,7 +490,7 @@ function AdaptiveWorkspaceLayoutContent(
     setWorkspaceInspector((current) => (current !== null && !current.active ? null : current));
   };
   const setPrimarySidebarVisible = (visible: boolean) => {
-    if (layout.variant === "medium") {
+    if (usesDrawerSidebar) {
       setOverlaySidebar((current) => ({ ...current, visible }));
     } else {
       setPrimarySidebarPreferredVisible(visible);
@@ -574,7 +577,7 @@ function AdaptiveWorkspaceLayoutContent(
         seedPullRequest: withKnownPullRequestSummary,
       },
     );
-    if (layout.variant === "medium") {
+    if (usesDrawerSidebar) {
       const opened = next.routes.at(-1 - overlays.length)?.key ?? null;
       setOverlaySidebar((current) => ({ ...current, visible: true, keepOpenFor: opened }));
     }
@@ -588,7 +591,7 @@ function AdaptiveWorkspaceLayoutContent(
       if (Platform.OS === "android") Keyboard.dismiss();
       setFileInspectorPreferredVisible(false);
       setInspectorSheetRoute(null);
-      if (layout.variant === "medium") setPrimarySidebarVisible(false);
+      if (usesDrawerSidebar) setPrimarySidebarVisible(false);
       workspace?.dispatch({ type: "select", tab: workspaceTabOf(detail.name) });
       startOpeningDetail(detail);
       navigation.dispatch(selectWorkspaceDetail(detail, sheet));

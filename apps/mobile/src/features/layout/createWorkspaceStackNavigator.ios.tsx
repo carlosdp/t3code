@@ -27,27 +27,23 @@ import {
   workspaceSelectionCheck,
 } from "./workspace/workspace-selection-store";
 import { workspaceTabColumns, workspaceTabPage } from "./workspace/workspace-tab-navigation";
-import { Platform, StyleSheet, View } from "react-native";
-import { Split, Stack, type SplitHostCommands } from "react-native-screens";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { Platform, View, useWindowDimensions } from "react-native";
+import { Stack } from "react-native-screens";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { INSPECTOR_MIN_MAIN_WIDTH, nativeSidebarColumnWidth } from "../../lib/layout";
+import { nativeSidebarColumnWidth } from "../../lib/layout";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
-import { NAVIGATION_TAB_ORDER } from "./workspace/navigation-tab-order";
 import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
-import { workspaceRoutesOf } from "./workspace-overlay-routes";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
-import { useCollapsedSplitColumn } from "./useCollapsedSplitColumn";
 import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
+import { DisplaceWorkspaceDrawer } from "./DisplaceWorkspaceDrawer.ios";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
 import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnContent.ios";
@@ -61,7 +57,7 @@ import {
   useNativeWorkspaceColumnsSupported,
 } from "../../native/NativeWorkspaceColumns";
 import { V5StackHeader } from "../../native/V5StackHeader.ios";
-import { InspectorColumnScreens } from "./inspector-host";
+import { InspectorPanes } from "./inspector-host";
 import { PaneContext } from "../../components/ui/Pane";
 import { useWorkspaceSidebarHeaderItem } from "./useWorkspaceSidebarHeaderItem";
 import type { AppNativeStackNavigationOptions } from "../../native/StackHeader";
@@ -105,16 +101,13 @@ function ColumnScreen(props: {
   readonly descriptor: Descriptor;
   readonly screenKey?: string;
   readonly primary?: boolean;
+  readonly sidebarVisible?: boolean;
   readonly attached?: boolean;
   readonly animatesPush?: boolean;
   readonly selectedThreadKey?: string | null;
   readonly selectedPullRequestKey?: string | null;
   readonly selectedIssueKey?: string | null;
   readonly onDismiss: (routeKey: string, native: boolean) => void;
-  readonly onAppearance: (
-    type: "willAppear" | "didAppear" | "willDisappear" | "didDisappear",
-    key: string,
-  ) => void;
   readonly onCompose?: () => void;
   readonly navigation: ViewProps["navigation"];
   readonly footer?: ReactNode;
@@ -132,7 +125,7 @@ function ColumnScreen(props: {
   const [presented, setPresented] = useState(false);
   const primaryColumn = props.primary
     ? {
-        presented,
+        presented: props.sidebarVisible ?? presented,
         selectedThreadKey: props.selectedThreadKey ?? null,
         selectedPullRequestKey: props.selectedPullRequestKey ?? null,
         selectedIssueKey: props.selectedIssueKey ?? null,
@@ -147,21 +140,17 @@ function ColumnScreen(props: {
       onDismiss={() => props.onDismiss(key, false)}
       onNativeDismiss={() => props.onDismiss(key, true)}
       onWillAppear={() => {
-        props.onAppearance("willAppear", key);
         props.navigation.emit({ type: "transitionStart", target: key, data: { closing: false } });
       }}
       onDidAppear={() => {
         setPresented(true);
-        props.onAppearance("didAppear", key);
         props.navigation.emit({ type: "transitionEnd", target: key, data: { closing: false } });
       }}
       onWillDisappear={() => {
         setPresented(false);
-        props.onAppearance("willDisappear", key);
         props.navigation.emit({ type: "transitionStart", target: key, data: { closing: true } });
       }}
       onDidDisappear={() => {
-        props.onAppearance("didDisappear", key);
         props.navigation.emit({ type: "transitionEnd", target: key, data: { closing: true } });
       }}
     >
@@ -219,12 +208,15 @@ function WorkspaceColumns(
     setPrimarySidebarVisible,
     toggleAuxiliaryPane,
     startNewTask,
-    openWorkspaceTab,
     nativeInspectorWidth,
     setNativeInspectorWidth,
   } = useAdaptiveWorkspaceLayout();
-  const { panes, sidebarByOrientation } = useWorkspacePaneState();
+  const { panes } = useWorkspacePaneState();
   const deviceType = useDeviceType();
+  const nativeMetrics = useNativeLayoutMetrics();
+  const windowDimensions = useWindowDimensions();
+  const viewportWidth = nativeMetrics?.width ?? windowDimensions.width;
+  const safeAreaLeft = nativeMetrics?.safeArea.left ?? 0;
   const inspectorWidth = nativeInspectorWidth;
   const resizeStartWidth = useRef(inspectorWidth);
   const settingsDetailIn = (detail: readonly Route[]) =>
@@ -282,15 +274,6 @@ function WorkspaceColumns(
     if (inspector.visible) toggleAuxiliaryPane();
   };
   const activeDetailKey = props.detail.at(-1)?.key;
-  const compactColumn = activeDetailKey ? "secondary" : "primary";
-  const hostRef = useRef<SplitHostCommands>(null);
-  const { followAppearance, onCollapse, onExpand } = useCollapsedSplitColumn({
-    hostRef,
-    usesSplitView: layout.usesSplitView,
-    compactColumn,
-    primaryKey: props.primary.key,
-    navigation: props.navigation,
-  });
   const threadParams = props.detail.findLast((route) => route.name === "Thread")?.params;
   const pullRequestParams = props.detail.findLast(isPullRequestRoute)?.params;
   const selectedPullRequestKey =
@@ -334,154 +317,88 @@ function WorkspaceColumns(
   if (!primary) return null;
   const primaryColumnWidth = nativeSidebarColumnWidth(layout);
   return (
-    <Split.Host
-      ref={hostRef}
+    <DisplaceWorkspaceDrawer
       testID="adaptive-workspace-layout"
-      preferredSplitBehavior={
-        !sidebarByOrientation && layout.variant === "medium" ? "overlay" : "tile"
-      }
-      portraitPreferredSplitBehavior={sidebarByOrientation ? "overlay" : undefined}
-      portraitPreferredDisplayMode={
-        sidebarByOrientation ? sidebarDisplayMode(sidebarByOrientation.portrait, true) : undefined
-      }
-      primaryBackgroundStyle={deviceType === "pad" ? "none" : "default"}
-      topColumnForCollapsing={compactColumn}
-      onCollapse={onCollapse}
-      onExpand={() => {
-        onExpand();
-        // Native callbacks can outlive the render that created them, so decide from the live
-        // router state. An expanded split has columns, so its tab gets a page beside the list.
-        const live = props.navigation.getState();
-        const { workspace } = workspaceRoutesOf(live.routes.slice(0, live.index + 1));
-        if (workspace.some((route) => route.name !== "Home" && route.name !== "Settings")) return;
-        const tab = workspace.some((route) => route.name === "Settings")
-          ? "settings"
-          : NAVIGATION_TAB_ORDER.find((candidate) => workspaceTabs?.isTabActive(candidate));
-        openWorkspaceTab(tab ?? "threads", { columns: true });
-      }}
-      preferredDisplayMode={
-        sidebarByOrientation
-          ? sidebarDisplayMode(sidebarByOrientation.landscape, false)
-          : sidebarDisplayMode(
-              // UIKit applies the mode as a collapsed split expands, before the new width reaches
-              // JS, so a collapsed split already carries the sidebar the expanded one will show.
-              (layout.usesSplitView
-                ? panes.primarySidebarVisible
-                : panes.primarySidebarWhenExpanded) ||
-                (!layout.usesSplitView && !activeDetailKey),
-              layout.variant === "medium",
-            )
-      }
-      onDisplayModeWillChange={({ nativeEvent }) => {
-        if (layout.variant !== "medium") return;
-        if (nativeEvent.nextDisplayMode === "oneOverSecondary") setPrimarySidebarVisible(true);
-        else if (nativeEvent.nextDisplayMode === "secondaryOnly") setPrimarySidebarVisible(false);
-      }}
-      displayModeButtonVisibility="never"
-      presentsWithGesture
-      showInspector={inspector.visible}
-      onInspectorHide={hideInspector}
-      columnMetrics={{
-        minimumPrimaryColumnWidth: layout.variant === "medium" ? primaryColumnWidth : 280,
-        maximumPrimaryColumnWidth:
-          layout.variant === "medium" ? primaryColumnWidth : Math.max(380, primaryColumnWidth),
-        preferredPrimaryColumnWidthOrFraction: primaryColumnWidth,
-        minimumSecondaryColumnWidth: INSPECTOR_MIN_MAIN_WIDTH,
-        // UIKit can retain its automatic width despite a new preference; constrain both edges.
-        minimumInspectorColumnWidth: inspectorWidth,
-        maximumInspectorColumnWidth: inspectorWidth,
-        preferredInspectorColumnWidthOrFraction: inspectorWidth,
-      }}
-    >
-      <Split.Column>
+      open={panes.primarySidebarVisible}
+      onOpenChange={setPrimarySidebarVisible}
+      sidebarWidth={primaryColumnWidth}
+      viewportWidth={viewportWidth}
+      safeAreaLeft={safeAreaLeft}
+      canSwipeOpen={props.detail.length <= 1}
+      sidebar={
         <Stack.Host>
           <ColumnScreen
             descriptor={primary}
             primary
+            sidebarVisible={panes.primarySidebarVisible}
             footer={deviceType === "pad" ? <WorkspaceTabDock placement="column" /> : undefined}
             selectedThreadKey={selectedThreadKey}
             selectedPullRequestKey={selectedPullRequestKey}
             selectedIssueKey={selectedIssueKey}
             onDismiss={handleNativeDismiss}
-            onAppearance={followAppearance}
             navigation={props.navigation}
           />
         </Stack.Host>
-      </Split.Column>
-      <Split.Column>
-        <Stack.Host>
-          <Stack.Screen
-            screenKey="workspace-empty"
-            activityMode={layout.usesSplitView && !activeDetailKey ? "attached" : "detached"}
-          >
-            <PaneContext value="content">
-              <EmptyDetailHeader onCompose={detailCompose} />
-            </PaneContext>
-            <ColumnContent column="empty-detail">
-              <WorkspaceEmptyDetail
-                tab={settingsOpen ? "settings" : selectedTab}
-                onStartNewTask={
-                  // Duo provides compose in the detail bar; iPad uses the empty-state action.
-                  detailCompose ? undefined : openNewTask
-                }
+      }
+      content={
+        <>
+          <View className="flex-1">
+            <Stack.Host>
+              <Stack.Screen
+                screenKey="workspace-empty"
+                activityMode={layout.usesSplitView && !activeDetailKey ? "attached" : "detached"}
+              >
+                <PaneContext value="content">
+                  <EmptyDetailHeader onCompose={detailCompose} />
+                </PaneContext>
+                <ColumnContent column="empty-detail">
+                  <WorkspaceEmptyDetail
+                    tab={settingsOpen ? "settings" : selectedTab}
+                    onStartNewTask={
+                      // Duo provides compose in the detail bar; iPad uses the empty-state action.
+                      detailCompose ? undefined : openNewTask
+                    }
+                  />
+                </ColumnContent>
+              </Stack.Screen>
+              {screens.routes.map((route) => {
+                const descriptor = props.descriptors[route.key] ?? screens.descriptors[route.key];
+                const inSettingsSlot = settingsDetailIn(props.detail)?.key === route.key;
+                const screenKey = inSettingsSlot ? SETTINGS_DETAIL_SCREEN : route.key;
+                return descriptor ? (
+                  <ColumnScreen
+                    key={screenKey}
+                    screenKey={screenKey}
+                    descriptor={descriptor}
+                    attached={props.detail.some((current) => current.key === route.key)}
+                    animatesPush={!shownPages.keys.has(route.key)}
+                    onDismiss={handleNativeDismiss}
+                    onCompose={isPullRequestRoute(route) ? undefined : detailCompose}
+                    navigation={props.navigation}
+                  />
+                ) : null;
+              })}
+            </Stack.Host>
+          </View>
+          {inspector.visible && inspector.content ? (
+            <>
+              <WorkspacePaneDivider
+                accessibilityLabel={gt`Resize inspector`}
+                currentWidth={inspectorWidth}
+                resizeDirection={-1}
+                onResizeStart={() => {
+                  resizeStartWidth.current = inspectorWidth;
+                }}
+                onResizeBy={(delta) => setNativeInspectorWidth(resizeStartWidth.current + delta)}
               />
-            </ColumnContent>
-          </Stack.Screen>
-          {screens.routes.map((route) => {
-            const descriptor = props.descriptors[route.key] ?? screens.descriptors[route.key];
-            const inSettingsSlot = settingsDetailIn(props.detail)?.key === route.key;
-            const screenKey = inSettingsSlot ? SETTINGS_DETAIL_SCREEN : route.key;
-            return descriptor ? (
-              <ColumnScreen
-                key={screenKey}
-                screenKey={screenKey}
-                descriptor={descriptor}
-                attached={props.detail.some((current) => current.key === route.key)}
-                animatesPush={!shownPages.keys.has(route.key)}
-                onDismiss={handleNativeDismiss}
-                onAppearance={followAppearance}
-                onCompose={isPullRequestRoute(route) ? undefined : detailCompose}
-                navigation={props.navigation}
-              />
-            ) : null;
-          })}
-        </Stack.Host>
-      </Split.Column>
-      <InspectorColumnScreens
-        content={inspector.content}
-        onClose={hideInspector}
-        overlay={
-          inspector.visible ? (
-            <GestureHandlerRootView
-              style={[StyleSheet.absoluteFill, { zIndex: 100 }]}
-              pointerEvents="box-none"
-              collapsable={false}
-            >
-              <SafeAreaView style={{ flex: 1 }} edges={["left", "right"]} pointerEvents="box-none">
-                <View className="flex-1" pointerEvents="box-none">
-                  <View
-                    className="absolute inset-y-0 left-0 w-[22px] flex-row"
-                    pointerEvents="box-none"
-                  >
-                    <WorkspacePaneDivider
-                      accessibilityLabel={gt`Resize inspector`}
-                      currentWidth={inspectorWidth}
-                      resizeDirection={-1}
-                      onResizeStart={() => {
-                        resizeStartWidth.current = inspectorWidth;
-                      }}
-                      onResizeBy={(delta) =>
-                        setNativeInspectorWidth(resizeStartWidth.current + delta)
-                      }
-                    />
-                  </View>
-                </View>
-              </SafeAreaView>
-            </GestureHandlerRootView>
-          ) : null
-        }
-      />
-    </Split.Host>
+              <View style={{ width: inspectorWidth }} className="shrink-0 overflow-hidden">
+                <InspectorPanes content={inspector.content} onClose={hideInspector} />
+              </View>
+            </>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -521,7 +438,9 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
     render: () => (
       <WorkspaceNativeTabs
-        tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
+        tabsInSidebarColumn={
+          props.nativeColumns && layout.usesSplitView && !workspacePage && deviceType === "pad"
+        }
         hidden={
           projection.detail.length > 0 &&
           !primaryVisible &&
@@ -546,6 +465,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
           return props.nativeColumns &&
+            layout.usesSplitView &&
             workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
             <WorkspaceColumns
               {...props}
@@ -686,9 +606,4 @@ export function createWorkspaceStackNavigator<
   const Config extends StaticConfig<TypeBag> = StaticConfig<TypeBag>,
 >(config?: Config): TypedNavigator<TypeBag, Config> {
   return createNavigatorFactory(WorkspaceStackNavigator)(config);
-}
-
-function sidebarDisplayMode(visible: boolean, overlay: boolean) {
-  if (!visible) return "secondaryOnly";
-  return overlay ? "oneOverSecondary" : "oneBesideSecondary";
 }

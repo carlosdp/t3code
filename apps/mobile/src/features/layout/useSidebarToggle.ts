@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { useGT } from "gt-react-native";
 
 import { usePaneRole } from "../../components/ui/Pane";
@@ -10,7 +11,8 @@ export function useSidebarToggle() {
   const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
   const { panes, sidebarToggleable } = useWorkspacePaneState();
   if (role !== "content" || !sidebarToggleable) return null;
-  const maximizes = panes.primarySidebarVisible && layout.variant !== "medium";
+  const maximizes =
+    Platform.OS !== "ios" && panes.primarySidebarVisible && layout.variant !== "medium";
   return {
     visible: panes.primarySidebarVisible,
     accessibilityLabel: panes.primarySidebarVisible
