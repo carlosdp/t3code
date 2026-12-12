@@ -30,7 +30,6 @@ import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPa
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { resolveThreadRouteTarget } from "../../threadRoutes";
 import { assetEnvironment } from "../../state/assets";
-import { readProject, readThreadShell } from "../../state/entities";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironment } from "../../state/environments";
 import { previewEnvironment } from "../../state/preview";
 import { allReachableShellsLiveAtom } from "../../state/shell";
@@ -218,21 +217,11 @@ export function DesktopWebLinkCoordinator() {
     const routeParams = router.state.matches.at(-1)?.params ?? {};
     const routeTarget = resolveThreadRouteTarget(routeParams);
     const activeThreadRef = routeTarget?.kind === "server" ? routeTarget.threadRef : undefined;
-    const activeThread = activeThreadRef ? readThreadShell(activeThreadRef) : null;
-    const activeProject =
-      activeThread && activeThreadRef
-        ? readProject(scopeProjectRef(activeThreadRef.environmentId, activeThread.projectId))
-        : null;
-    const commitThreadRef =
-      activeThread &&
-      sourceControlClients.parseCommitUrl(url, activeProject?.repositoryIdentity?.provider) !== null
-        ? activeThreadRef
-        : undefined;
     // A commit the thread's workspace lacks continues here, after its lookup.
     const openUnavailableCommit = () => {
       queueRef.current = queueRef.current.then(() => openInBrowser(url)).catch(() => undefined);
     };
-    if (openChangeRequest(externalClick, url, commitThreadRef, undefined, openUnavailableCommit))
+    if (openChangeRequest(externalClick, url, activeThreadRef, undefined, openUnavailableCommit))
       return;
     await openInBrowser(url);
   });

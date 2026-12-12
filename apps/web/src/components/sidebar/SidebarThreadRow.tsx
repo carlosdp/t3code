@@ -677,8 +677,6 @@ type SidebarThreadRowProps = {
   // Unlike isActive, never true for the ancestor standing in for an open
   // subagent: drafts and PR clicks care about which composer is on screen.
   isRouteThread: boolean;
-  // Read at click time; a prop would re-render every row on entering or leaving a thread route.
-  readOpensPullRequestsInRightPanel: () => boolean;
   jumpLabel: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
@@ -799,7 +797,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onUnsettle,
     onUnsnooze,
     onUnpin,
-    readOpensPullRequestsInRightPanel,
     renamingTitle,
     thread,
     variant,
@@ -1130,9 +1127,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
     const url = targetUrl ?? pr?.url ?? currentLinkedPr?.url;
     if (!url) return;
-    const showInRightPanel = targetUrl !== undefined || readOpensPullRequestsInRightPanel();
-    const openedInRightPanel = openPrLink(event, url, showInRightPanel ? threadRef : undefined);
-    if (openedInRightPanel && showInRightPanel && !props.isRouteThread) {
+    const openedInRightPanel = openPrLink(event, url, threadRef);
+    if (openedInRightPanel && !props.isRouteThread) {
       onThreadActivate(threadRef);
     }
   };

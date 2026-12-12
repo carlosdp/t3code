@@ -502,8 +502,7 @@ export const layer = Api.make(
                               ),
                               Effect.provideService(Alchemy.RuntimeContext, alchemyRuntimeContext),
                               Effect.mapError(
-                                (cause) =>
-                                  new MobileTelemetry.SourceMapObjectError({ key, cause }),
+                                (cause) => new MobileTelemetry.SourceMapObjectError({ key, cause }),
                               ),
                             ),
                         }),

@@ -81,6 +81,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`microphone order`,
     msg({ context: "settings search keyword" })`bluetooth`,
   ],
+  SettingsCommand: [
+    msg({ context: "settings search keyword" })`command`,
+    msg({ context: "settings search keyword" })`dashboard`,
+    msg({ context: "settings search keyword" })`projects`,
+    msg({ context: "settings search keyword" })`monitor`,
+    msg({ context: "settings search keyword" })`reasoning`,
+    msg({ context: "settings search keyword" })`interval`,
+  ],
   SettingsScheduledTasks: [
     msg({ context: "settings search keyword" })`automations`,
     msg({ context: "settings search keyword" })`schedule`,

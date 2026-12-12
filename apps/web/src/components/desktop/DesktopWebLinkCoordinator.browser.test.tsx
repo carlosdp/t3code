@@ -128,18 +128,6 @@ const project = {
   },
 } as EnvironmentProject;
 const pullRequestUrl = "https://github.com/Effect-TS/effect/pull/9339";
-const pullRequestView = {
-  to: "/pull-requests",
-  search: {
-    involvement: "all",
-    state: "all",
-    repository: "effect-ts/effect",
-    number: 9339,
-    selectedHost: "github.com",
-    selectedProjectId: projectId,
-    selectedEnvironmentId: environmentId,
-  },
-};
 
 const pairingUrl = "https://vps.example.com/pair#token=ABC123";
 const pairLink = `t3code://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
@@ -186,21 +174,23 @@ async function mount(...urls: string[]) {
   return stack.move();
 }
 
-it("holds a launch PR link until project discovery settles, then opens the PR view", async () => {
+it("holds a launch PR link until project discovery settles, then opens the PR in the active thread panel", async () => {
   setup();
+  state.routeParams = { environmentId: "local", threadId: "thread" };
   await using _coordinator = await mount(pullRequestUrl);
-  expect(state.navigate).not.toHaveBeenCalled();
+  expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef)).toBeNull();
   expect(state.openScratchProject).not.toHaveBeenCalled();
 
   state.projects = [project];
-  const navigated = new Promise<void>((resolve) => {
-    state.navigate.mockImplementationOnce(async () => resolve());
+  await act(async () => appAtomRegistry.set(discoverySettled, true));
+  await vi.waitFor(() => {
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef)).toBe(
+      "pull-request",
+    );
   });
-  await act(async () => {
-    appAtomRegistry.set(discoverySettled, true);
-    await navigated;
-  });
-  expect(state.navigate).toHaveBeenCalledExactlyOnceWith(pullRequestView);
+  expect(
+    selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
+  ).toMatchObject({ kind: "pull-request", repository: "effect-ts/effect", number: 9339 });
   expect(state.openScratchProject).not.toHaveBeenCalled();
 });
 
@@ -272,7 +262,7 @@ it("opens a plain commit the workspace lacks like any other delivered link", asy
   const plainCommitUrl = `https://github.com/Effect-TS/effect/commit/${sha}`;
   await using _coordinator = await mount(plainCommitUrl);
   await vi.waitFor(() => expect(state.openScratchProject).toHaveBeenCalledOnce());
-  // Handing it to the OS browser would loop when T3 Code is the default browser.
+  // Handing it to the OS browser would loop when Wade is the default browser.
   expect(state.openLink).not.toHaveBeenCalled();
   expect(useDiffPanelStore.getState().byThreadKey).toEqual({});
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});
@@ -333,18 +323,17 @@ it("pairs with Local environment disabled, where there is no primary environment
 it("holds a launch PR link with Local environment disabled until discovery settles", async () => {
   setup();
   state.localEnvironmentDisabled = true;
+  state.routeParams = { environmentId: "local", threadId: "thread" };
   await using _coordinator = await mount(pullRequestUrl);
-  expect(state.navigate).not.toHaveBeenCalled();
+  expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef)).toBeNull();
   expect(state.openScratchProject).not.toHaveBeenCalled();
 
   state.projects = [project];
-  const navigated = new Promise<void>((resolve) => {
-    state.navigate.mockImplementationOnce(async () => resolve());
+  await act(async () => appAtomRegistry.set(discoverySettled, true));
+  await vi.waitFor(() => {
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef)).toBe(
+      "pull-request",
+    );
   });
-  await act(async () => {
-    appAtomRegistry.set(discoverySettled, true);
-    await navigated;
-  });
-  expect(state.navigate).toHaveBeenCalledExactlyOnceWith(pullRequestView);
   expect(state.openScratchProject).not.toHaveBeenCalled();
 });

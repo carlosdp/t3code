@@ -52,23 +52,6 @@ export function planNextReopen(
   return { drop, restore: null };
 }
 
-export function pullRequestsSearchForRestore<S extends object>(
-  preferences: S,
-  selected: RightPanelSurface | null,
-) {
-  if (selected?.kind !== "pull-request") return preferences;
-  return {
-    ...preferences,
-    repository: selected.repository,
-    number: selected.number,
-    selectedProjectId: selected.projectId as ProjectId,
-    ...(selected.host === undefined ? {} : { selectedHost: selected.host }),
-    ...(selected.environmentId === undefined
-      ? {}
-      : { selectedEnvironmentId: selected.environmentId as EnvironmentId }),
-  };
-}
-
 export function issuesSearchForRestore<S extends object>(
   preferences: S,
   selected: RightPanelSurface | null,

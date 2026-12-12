@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Android masks a 72dp safe area inside 108dp; full-bleed backgrounds and a separate wordmark avoid double silhouettes/cropping.
+// Android masks a 72dp safe area inside 108dp; full-bleed Operator artwork and a monochrome mark avoid double silhouettes/cropping.
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -15,193 +15,116 @@ type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
 const SPLASH_CANVAS = 1152;
-const TEXT = { x: 15.53, y: 37, width: 94.5, height: 57 };
-const WORDMARK_FRACTION = 0.48;
-const COMPOSER_CANVAS_PT = 1024;
+const NOTIFICATION_CANVAS = 96;
+const MARK_FRACTION = 0.48;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";
-const PRODUCTION_BACKGROUND_COLOR = "#000000";
+
+const OPERATOR_MARK_PATH =
+  "M26 4H74A22 22 0 0 1 96 26V74A22 22 0 0 1 74 96H26A22 22 0 0 1 4 74V26A22 22 0 0 1 26 4Z" +
+  "M31 15H69A18 18 0 0 1 87 33V43A18 18 0 0 1 69 61H31A18 18 0 0 1 13 43V33A18 18 0 0 1 31 15Z" +
+  "M38 26A6 6 0 0 1 44 32V44A6 6 0 0 1 32 44V32A6 6 0 0 1 38 26Z" +
+  "M62 26A6 6 0 0 1 68 32V44A6 6 0 0 1 56 44V32A6 6 0 0 1 62 26Z" +
+  "M23.5 70H35.5A7.5 7.5 0 0 1 43 77.5A7.5 7.5 0 0 1 35.5 85H23.5A7.5 7.5 0 0 1 16 77.5A7.5 7.5 0 0 1 23.5 70Z" +
+  "M54 70A3 3 0 0 1 57 73V82A3 3 0 0 1 51 82V73A3 3 0 0 1 54 70Z" +
+  "M64 70A3 3 0 0 1 67 73V82A3 3 0 0 1 61 82V73A3 3 0 0 1 64 70Z" +
+  "M74 70A3 3 0 0 1 77 73V82A3 3 0 0 1 71 82V73A3 3 0 0 1 74 70Z" +
+  "M84 70A3 3 0 0 1 87 73V82A3 3 0 0 1 81 82V73A3 3 0 0 1 84 70Z";
 
 export class AndroidIconRenderError extends Schema.TaggedError<AndroidIconRenderError>()(
   "AndroidIconRenderError",
   { layer: Schema.String, cause: Schema.Defect() },
 ) {}
 
-const wordmarkTransform = (size: number) => {
-  const scale = (size * WORDMARK_FRACTION) / TEXT.width;
-  const tx = (size - TEXT.width * scale) / 2 - TEXT.x * scale;
-  const ty = (size - TEXT.height * scale) / 2 - TEXT.y * scale;
-  return `translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${scale.toFixed(4)})`;
+const renderMark = (layer: string, size: number, fraction: number) => {
+  const scale = (size * fraction) / 100;
+  const offset = (size - 100 * scale) / 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none"><g transform="translate(${offset.toFixed(3)} ${offset.toFixed(3)}) scale(${scale.toFixed(4)})"><path d="${OPERATOR_MARK_PATH}" fill="#FFFFFF" fill-rule="evenodd"/></g></svg>`;
+  return Effect.tryPromise({
+    try: () =>
+      sharp(Buffer.from(svg), { density: SVG_DENSITY }).resize(size, size).png().toBuffer(),
+    catch: (cause) => new AndroidIconRenderError({ layer, cause }),
+  });
 };
 
-const canvasSvg = (size: number, inner: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none">${inner}</svg>`;
+const VARIANT_BG_HEX: Record<IconVariant, { readonly top: string; readonly bottom: string }> = {
+  prod: { top: "#FFF275", bottom: "#F19502" },
+  dev: { top: "#78CCFF", bottom: "#0E49B5" },
+  nightly: { top: "#8E7CFF", bottom: "#251387" },
+};
 
-// Remove the iOS 10pt corner clip; Android's own mask needs full bleed.
-const fullBleed = (svg: string) =>
-  svg.replace(/<rect width="128" height="128" rx="10"\/>/, '<rect width="128" height="128"/>');
-
-const rasterize = (layer: string, svg: string, width: number, height = width) =>
-  Effect.tryPromise({
-    try: () =>
-      sharp(Buffer.from(svg), { density: SVG_DENSITY }).resize(width, height).png().toBuffer(),
-    catch: (cause) => new AndroidIconRenderError({ layer, cause }),
-  });
-
-const composite = (
-  layer: string,
-  base: Buffer,
-  overlays: ReadonlyArray<{ input: Buffer; left?: number; top?: number }>,
-) =>
-  Effect.tryPromise({
-    try: () =>
-      sharp(base)
-        .composite([...overlays])
-        .png()
-        .toBuffer(),
-    catch: (cause) => new AndroidIconRenderError({ layer, cause }),
-  });
-
-const solidCanvas = (layer: string, size: number, background: string) =>
-  Effect.tryPromise({
-    try: () =>
-      sharp({ create: { width: size, height: size, channels: 4, background } })
-        .png()
-        .toBuffer(),
-    catch: (cause) => new AndroidIconRenderError({ layer, cause }),
-  });
-
-const readLayerSource = Effect.fn("androidIcons.readLayerSource")(function* (
+const renderOperatorArtwork = Effect.fn("androidIcons.renderOperatorArtwork")(function* (
   repositoryRoot: string,
   variant: IconVariant,
-  file: string,
+  size: number,
+  insetFraction: number,
 ) {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  return yield* fs.readFileString(
-    path.join(repositoryRoot, "assets", variant, "app-icon.icon", "Assets", file),
+  const sourcePath = path.join(
+    repositoryRoot,
+    "assets",
+    variant,
+    "app-icon.icon",
+    "Assets",
+    "operator.png",
   );
-});
-
-const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
-  repositoryRoot: string,
-  size: number,
-) {
-  const text = yield* readLayerSource(repositoryRoot, "prod", "text.svg");
-  const paths = text.match(/<path[^>]*\/>/g) ?? [];
-  return yield* rasterize(
-    "foreground",
-    canvasSvg(size, `<g transform="${wordmarkTransform(size)}">${paths.join("")}</g>`),
-    size,
-  );
-});
-
-const renderDevelopmentBackground = Effect.fn("androidIcons.renderDevelopmentBackground")(
-  function* (repositoryRoot: string, size: number) {
-    const annotations = yield* readLayerSource(repositoryRoot, "dev", "annotations.svg");
-    const defs = annotations.match(/<defs>[\s\S]*?<\/defs>/)?.[0] ?? "";
-    const body = annotations.replace(/^[\s\S]*?<\/defs>/, "").replace(/<\/svg>\s*$/, "");
-    const paper = yield* readLayerSource(repositoryRoot, "dev", "background.svg");
-    const background = yield* rasterize("dev-background", fullBleed(paper), size);
-    const overlay = yield* rasterize(
-      "dev-annotations",
-      canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),
-      size,
-    );
-    return yield* composite("dev-background", background, [{ input: overlay }]);
-  },
-);
-
-const renderNightlyBackground = Effect.fn("androidIcons.renderNightlyBackground")(function* (
-  repositoryRoot: string,
-  size: number,
-) {
-  // Match assets/nightly/app-icon.icon/icon.json; omit blur, which Icon Composer ignores and rasterization smears.
-  const clouds = [
-    { file: "cloud-lower-left.svg", scale: 25, translation: [-309.6375, 268.66077693836917] },
-    {
-      file: "cloud-upper-right.svg",
-      scale: 15,
-      translation: [387.9605131881942, -134.30064713259117],
+  return yield* Effect.tryPromise({
+    try: async () => {
+      if (insetFraction >= 1) {
+        return await sharp(sourcePath).resize(size, size).png().toBuffer();
+      }
+      const colors = VARIANT_BG_HEX[variant];
+      const bgSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="${colors.top}"/><stop offset="1" stop-color="${colors.bottom}"/></linearGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/></svg>`;
+      const innerSize = Math.round(size * insetFraction);
+      const pad = Math.round((size - innerSize) / 2);
+      const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${innerSize}" height="${innerSize}" viewBox="0 0 ${innerSize} ${innerSize}"><rect width="${innerSize}" height="${innerSize}" rx="${Math.round(innerSize * 0.22)}" fill="#FFFFFF"/></svg>`;
+      const inner = await sharp(sourcePath)
+        .resize(innerSize, innerSize)
+        .composite([{ input: Buffer.from(maskSvg), blend: "dest-in" }])
+        .png()
+        .toBuffer();
+      return await sharp(Buffer.from(bgSvg))
+        .composite([{ input: inner, left: pad, top: pad }])
+        .png()
+        .toBuffer();
     },
-  ] as const;
-  const k = size / COMPOSER_CANVAS_PT;
-  const overlays = yield* Effect.forEach(clouds, (cloud) =>
-    Effect.gen(function* () {
-      const width = Math.round(64 * cloud.scale * k);
-      const height = Math.round(32 * cloud.scale * k);
-      const left = Math.round((COMPOSER_CANVAS_PT / 2 + cloud.translation[0]) * k - width / 2);
-      const top = Math.round((COMPOSER_CANVAS_PT / 2 + cloud.translation[1]) * k - height / 2);
-      const source = yield* readLayerSource(repositoryRoot, "nightly", cloud.file);
-      const png = yield* rasterize(
-        cloud.file,
-        source.replace(/ filter="url\(#soft\)"/, ""),
-        width,
-        height,
-      );
-      const x0 = Math.max(0, left);
-      const y0 = Math.max(0, top);
-      const x1 = Math.min(size, left + width);
-      const y1 = Math.min(size, top + height);
-      const clipped = yield* Effect.tryPromise({
-        try: () =>
-          sharp(png)
-            .extract({ left: x0 - left, top: y0 - top, width: x1 - x0, height: y1 - y0 })
-            .png()
-            .toBuffer(),
-        catch: (cause) => new AndroidIconRenderError({ layer: cloud.file, cause }),
-      });
-      return { input: clipped, left: x0, top: y0 };
-    }),
-  );
-  const sky = yield* readLayerSource(repositoryRoot, "nightly", "background.svg");
-  const background = yield* rasterize("nightly-background", fullBleed(sky), size);
-  return yield* composite("nightly-background", background, overlays);
-});
-
-const renderBackground = Effect.fn("androidIcons.renderBackground")(function* (
-  repositoryRoot: string,
-  variant: IconVariant,
-  size: number,
-) {
-  switch (variant) {
-    case "dev":
-      return yield* renderDevelopmentBackground(repositoryRoot, size);
-    case "nightly":
-      return yield* renderNightlyBackground(repositoryRoot, size);
-    case "prod":
-      return yield* solidCanvas("prod-background", size, PRODUCTION_BACKGROUND_COLOR);
-  }
-});
-
-const renderSplashIcon = Effect.fn("androidIcons.renderSplashIcon")(function* (
-  repositoryRoot: string,
-  variant: IconVariant,
-) {
-  const background = yield* renderBackground(repositoryRoot, variant, SPLASH_CANVAS);
-  const foreground = yield* renderForeground(repositoryRoot, SPLASH_CANVAS);
-  return yield* composite(`${variant}-splash`, background, [{ input: foreground }]);
+    catch: (cause) => new AndroidIconRenderError({ layer: `${variant}-operator`, cause }),
+  });
 });
 
 const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
-  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
+  const mark = yield* renderMark("android-mark", ADAPTIVE_CANVAS, MARK_FRACTION);
+  const notification = yield* renderMark("android-notification", NOTIFICATION_CANVAS, 0.88);
   const outputs = [
-    ["android-icon-foreground.png", wordmark],
-    ["android-icon-mark.png", wordmark],
+    [
+      "android-icon-foreground.png",
+      yield* renderOperatorArtwork(repositoryRoot, "prod", ADAPTIVE_CANVAS, 0.68),
+    ],
+    ["android-icon-mark.png", mark],
+    ["android-notification-icon.png", notification],
     [
       "android-icon-background-dev.png",
-      yield* renderDevelopmentBackground(repositoryRoot, ADAPTIVE_CANVAS),
+      yield* renderOperatorArtwork(repositoryRoot, "dev", ADAPTIVE_CANVAS, 0.68),
     ],
     [
       "android-icon-background-nightly.png",
-      yield* renderNightlyBackground(repositoryRoot, ADAPTIVE_CANVAS),
+      yield* renderOperatorArtwork(repositoryRoot, "nightly", ADAPTIVE_CANVAS, 0.68),
     ],
-    ["android-splash-icon-dev.png", yield* renderSplashIcon(repositoryRoot, "dev")],
-    ["android-splash-icon-nightly.png", yield* renderSplashIcon(repositoryRoot, "nightly")],
-    ["android-splash-icon-prod.png", yield* renderSplashIcon(repositoryRoot, "prod")],
+    [
+      "android-splash-icon-dev.png",
+      yield* renderOperatorArtwork(repositoryRoot, "dev", SPLASH_CANVAS, 1),
+    ],
+    [
+      "android-splash-icon-nightly.png",
+      yield* renderOperatorArtwork(repositoryRoot, "nightly", SPLASH_CANVAS, 1),
+    ],
+    [
+      "android-splash-icon-prod.png",
+      yield* renderOperatorArtwork(repositoryRoot, "prod", SPLASH_CANVAS, 1),
+    ],
   ] as const;
   for (const [name, contents] of outputs) {
     yield* fs.writeFile(path.join(repositoryRoot, OUTPUT_DIRECTORY, name), contents);

@@ -29,7 +29,6 @@ import {
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
-import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import {
   WorkspaceTabsContext,
@@ -75,7 +74,7 @@ function WorkspaceRootTitle(props: {
             <SharedSlotTitle tab={state.selectedTab} />
           ) : (
             <CompactBrandTitle
-              accessibilityLabel={gt`${{ product: "T3 Code" }}, ${{ title: tabTitle }}`}
+              accessibilityLabel={gt`${{ product: "Wade" }}, ${{ title: tabTitle }}`}
               fit
             />
           )
@@ -169,7 +168,9 @@ function WorkspaceRootContent() {
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+              sidebarNavigation ||
+              (!settingsOpen &&
+                (workspaceUsesColumns(state.selectedTab) || isSharedSlotTab(state.selectedTab)))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -182,8 +183,6 @@ function WorkspaceRootContent() {
             <WorkspaceNoTabs />
           ) : state.selectedTab === "threads" ? (
             <HomeRouteScreen />
-          ) : state.selectedTab === "pullRequests" ? (
-            <PullRequestsScreen />
           ) : state.selectedTab === "issues" ? (
             <IssuesScreen />
           ) : (

@@ -333,12 +333,6 @@ export function createEnvironmentSummaryAtoms(input: {
     );
     return previous !== null && mapsEqual(previous, next) ? previous : next;
   });
-  const pullRequestsSupportedAtom = Atom.make((get) =>
-    get(environmentIdsAtom).some(
-      (environmentId) =>
-        (get(input.presentationAtom(environmentId))?.serverConfig ?? null) !== null,
-    ),
-  );
   const issuesSupportedAtom = Atom.make((get) =>
     get(environmentIdsAtom).some(
       (environmentId) =>
@@ -352,7 +346,6 @@ export function createEnvironmentSummaryAtoms(input: {
     identitiesAtom,
     environmentsAtom,
     machineByIdAtom,
-    pullRequestsSupportedAtom,
     issuesSupportedAtom,
   };
 }

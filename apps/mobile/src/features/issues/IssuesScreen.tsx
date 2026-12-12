@@ -54,7 +54,7 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { isSelectedIssueRow, issueParamsKey } from "./issueParams";
 import { IssueListRow } from "./IssueListRow";
-import type { PullRequestFilterMenu } from "../pull-requests/PullRequestListFilters";
+import type { ListFilterMenuConfig } from "../layout/workspace/ListFilterMenuType";
 import { issueListFiltersAtom, issueSearchQuery } from "./issueListFilters";
 import { issueViewMatches } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
@@ -110,7 +110,7 @@ export function IssuesScreen(
     readonly sidebar?: boolean;
     readonly selectedIssueKey?: string | null;
     /** Places the list under a header of the caller's (the Android toolbar). */
-    readonly renderFrame?: (filters: PullRequestFilterMenu | null, list: ReactNode) => ReactNode;
+    readonly renderFrame?: (filters: ListFilterMenuConfig | null, list: ReactNode) => ReactNode;
   } = {},
 ) {
   const gt = useGT();
@@ -263,7 +263,7 @@ export function IssuesScreen(
     labels.length > 0 ||
     assignee !== null;
   // The Android header's filter button opens every filter, as the pull request list's does.
-  const headerMenu: PullRequestFilterMenu | null =
+  const headerMenu: ListFilterMenuConfig | null =
     Platform.OS === "android"
       ? {
           actions: [
@@ -534,7 +534,7 @@ export function IssuesScreen(
                     : capable.length > 0
                       ? gt`Reconnect to load issues.`
                       : environments.length > 0
-                        ? gt`Update the environment's T3 Code server to browse issues.`
+                        ? gt`Update the environment's Wade server to browse issues.`
                         : gt`Add an environment in Settings to browse its issues.`)
                 }
                 variant="plain"

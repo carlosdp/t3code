@@ -141,12 +141,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
 const RIGHT_PANEL_STORAGE_VERSION = 16;
 
-export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
-  EnvironmentId.make("pull-requests-panel"),
-  ThreadId.make("pull-requests-panel"),
-);
-
-/** The issues page's shared panel, with the same fixed sentinel ref as the pull-request list. */
+/** The issues page's shared panel, with a fixed sentinel ref. */
 export const ISSUES_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("issues-panel"),
   ThreadId.make("issues-panel"),
@@ -159,10 +154,10 @@ export const WORKFLOWS_PANEL_REF = scopeThreadRef(
 );
 
 /**
- * The pull-request, issues and workflows pages' shared panels are session
+ * The issues and workflows pages' shared panels (plus legacy pull-requests panels) are session
  * state: reopening the app should show the list, not last session's tabs and detail fetches.
  */
-const isPullRequestsPanelKey = (threadKey: string) =>
+const isSessionOnlyPanelKey = (threadKey: string) =>
   threadKey.endsWith(":pull-requests-panel") ||
   threadKey.endsWith(":issues-panel") ||
   threadKey.endsWith(":workflows-panel");
@@ -636,7 +631,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
     typeof persistedState.byThreadKey === "object"
       ? Object.fromEntries(
           Object.entries(persistedState.byThreadKey as Record<string, ThreadRightPanelState>)
-            .filter(([threadKey]) => !isPullRequestsPanelKey(threadKey))
+            .filter(([threadKey]) => !isSessionOnlyPanelKey(threadKey))
             .map(([threadKey, threadState]) => {
               const validThreadState =
                 threadState && typeof threadState === "object" ? threadState : null;
@@ -1476,7 +1471,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       partialize: (state) => ({
         byThreadKey: Object.fromEntries(
           Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
-            isPullRequestsPanelKey(threadKey)
+            isSessionOnlyPanelKey(threadKey)
               ? []
               : [
                   [

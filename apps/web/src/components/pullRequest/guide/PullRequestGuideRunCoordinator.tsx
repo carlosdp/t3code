@@ -13,7 +13,8 @@ import {
 } from "~/threadNotifications";
 
 import { toastManager } from "../../ui/toast";
-import { readPullRequestListPreferences } from "../pullRequestListPreferences";
+import { useRightPanelStore } from "~/rightPanelStore";
+import { resolveThreadRouteTarget } from "~/threadRoutes";
 import { useGuideRunStore, type GuideRunWatch } from "./guideRunStore";
 import { m } from "~/i18n/messages";
 
@@ -96,20 +97,26 @@ function watchGuideRun(
       watch.title ??
       observedPullRequestTitle(registry, watch.environmentId, watch.reference) ??
       `${watch.reference.repository} #${watch.reference.number}`;
-    const open = () => {
-      useGuideRunStore.getState().showPageDetailTab(runKey, "guide");
-      void router.navigate({
-        to: "/pull-requests",
-        search: {
-          ...readPullRequestListPreferences(),
-          repository: watch.reference.repository,
-          number: watch.reference.number,
-          selectedProjectId: watch.reference.projectId,
-          selectedEnvironmentId: watch.environmentId,
-          ...(watch.reference.host === undefined ? {} : { selectedHost: watch.reference.host }),
-        },
-      });
-    };
+    const activeThreadTarget = resolveThreadRouteTarget(
+      router.state?.matches?.at(-1)?.params ?? {},
+    );
+    const activeThreadRef =
+      activeThreadTarget?.kind === "server" ? activeThreadTarget.threadRef : null;
+    const open =
+      activeThreadRef === null
+        ? null
+        : () => {
+            useRightPanelStore.getState().openPullRequest(activeThreadRef, {
+              ...(activeThreadRef.environmentId === watch.environmentId
+                ? {}
+                : { environmentId: watch.environmentId }),
+              projectId: watch.reference.projectId,
+              ...(watch.reference.host === undefined ? {} : { host: watch.reference.host }),
+              repository: watch.reference.repository,
+              number: watch.reference.number,
+              detailTab: "guide",
+            });
+          };
     const mode = getClientSettings().notificationMode;
     if (hasNotificationSound(mode)) {
       void playNotificationSound(failure === null ? "completion" : "input", () =>
@@ -130,13 +137,17 @@ function watchGuideRun(
               <CircleAlertIcon aria-hidden className="size-4 text-destructive-foreground" />
             ),
         },
-        actionProps: {
-          children: m(msg("Open guide")),
-          onClick: () => {
-            toastManager.close(toastId);
-            open();
-          },
-        },
+        ...(open === null
+          ? {}
+          : {
+              actionProps: {
+                children: m(msg("Open guide")),
+                onClick: () => {
+                  toastManager.close(toastId);
+                  open();
+                },
+              },
+            }),
       });
       return;
     }
@@ -151,7 +162,7 @@ function watchGuideRun(
       notification.addEventListener("click", () => {
         notification.close();
         window.focus();
-        open();
+        open?.();
       });
     } catch {
       // Some browsers expose Notification but reject desktop presentation.

@@ -11,22 +11,20 @@ import {
   createPullRequestEnvironmentAtoms,
   createPullRequestStackAtomFamily,
   pullRequestPendingEditsFor,
-  pullRequestHostAnswer,
   type PullRequestPendingEdit,
 } from "@t3tools/client-runtime/state/pull-requests";
 
 export { newestPullRequestSummary };
 import {
-  PullRequestListResult,
   PullRequestOperationError,
   PullRequestUnavailableError,
   type EnvironmentId,
   type ProjectId,
   type PullRequestChecksState,
   type PullRequestFilesViewedResult,
-  type PullRequestListInput,
   type PullRequestFilterOptionsInput,
-  type PullRequestListStatsInput,
+  type PullRequestListInput,
+  type PullRequestListResult,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestRef,
@@ -50,7 +48,6 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   mergePullRequestLists,
-  type EnvironmentPullRequestStat,
   type MergedPullRequestList,
 } from "../components/pullRequest/pullRequestList.logic";
 import {
@@ -306,144 +303,6 @@ function snapshotStorage(): Storage | undefined {
   }
 }
 
-type ListAnswerStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
-
-const LIST_SCOPE_INDEX_KEY = "t3.pullRequests.listScopes";
-const LIST_SCOPE_KEY_PREFIX = "t3.pullRequests.listScope:";
-const LEGACY_SNAPSHOT_KEY_PREFIX = "t3.pullRequests.list:";
-const LIST_ANSWER_MAX_ENTRIES = 99;
-/**
- * A scope holds a page of rows per environment, so only the scopes visited most recently are
- * kept. Eviction drops a whole scope, never one environment's answer, so a restored list is never
- * missing environments that did answer.
- */
-const LIST_SCOPE_MAX_KEPT = 8;
-const listScopeCodec = Schema.fromJsonString(
-  Schema.Record(Schema.String, Schema.toCodecJson(PullRequestListResult)),
-);
-const decodeListScope = Schema.decodeUnknownOption(listScopeCodec);
-const encodeListScope = Schema.encodeOption(listScopeCodec);
-const decodeListScopeIndex = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Array(Schema.String)),
-);
-const sweptStorages = new WeakSet<ListAnswerStorage>();
-
-/**
- * The project assignment is left out: a cold start asks before the project shells load, when
- * every environment is asked for all of its projects, while the answers were remembered after
- * overlapping projects were split between environments. Each environment's answer covers only
- * its assigned projects, so the scope's answers together still cover the whole scope.
- */
-const listScopeKey = ({ projectIds: _projectIds, ...scope }: PullRequestListInput) =>
-  `${LIST_SCOPE_KEY_PREFIX}${JSON.stringify(scope)}`;
-
-function readListScope(storage: ListAnswerStorage | undefined, key: string) {
-  let raw: string | null = null;
-  try {
-    raw = storage?.getItem(key) ?? null;
-  } catch {}
-  return Option.getOrElse(decodeListScope(raw), (): Record<string, PullRequestListResult> => ({}));
-}
-
-/** The single composite snapshot this replaced is never read again. */
-function sweepLegacySnapshots(storage: ListAnswerStorage): void {
-  if (sweptStorages.has(storage)) return;
-  sweptStorages.add(storage);
-  const legacy: string[] = [];
-  for (let index = 0; index < storage.length; index++) {
-    const key = storage.key(index);
-    if (key?.startsWith(LEGACY_SNAPSHOT_KEY_PREFIX)) legacy.push(key);
-  }
-  for (const key of legacy) storage.removeItem(key);
-}
-
-/**
- * Keeps what a cold start can show before the host answers again. Searches, continuation pages
- * and grown pages are never shown that way, so only first-page reads are kept. Failures and
- * cursors are dropped: they describe the moment of the read, and a restored list must not
- * continue from it.
- */
-export function rememberPullRequestListAnswer(
-  storage: ListAnswerStorage | undefined,
-  target: EnvironmentQueryTarget<PullRequestListInput>,
-  answer: PullRequestListResult,
-): void {
-  const { input } = target;
-  if (storage === undefined || input.query !== undefined || input.cursors !== undefined) return;
-  if (input.limit !== undefined && input.limit > LIST_ANSWER_MAX_ENTRIES) return;
-  const key = listScopeKey(input);
-  try {
-    sweepLegacySnapshots(storage);
-    const scope = readListScope(storage, key);
-    // An answer for some projects replaces only their rows. A repository this environment no
-    // longer owns stays covered until the environment that took it over answers; the next answer
-    // for all of the environment's projects, which every cold start asks for, drops them.
-    const assigned = input.projectIds === undefined ? undefined : new Set(input.projectIds);
-    const retained =
-      assigned === undefined
-        ? []
-        : (scope[target.environmentId]?.entries ?? []).filter(
-            (entry) => !assigned.has(entry.projectId),
-          );
-    const encoded = encodeListScope({
-      ...scope,
-      [target.environmentId]: {
-        ...answer,
-        // The fresh rows come first, so retained rows only fill what is left of the page.
-        entries: [...answer.entries, ...retained].slice(0, LIST_ANSWER_MAX_ENTRIES),
-        errors: [],
-        nextCursors: {},
-      },
-    });
-    if (Option.isNone(encoded)) return;
-    const index = Option.getOrElse(
-      decodeListScopeIndex(storage.getItem(LIST_SCOPE_INDEX_KEY)),
-      () => [],
-    );
-    const kept = [key, ...index.filter((held) => held !== key)];
-    for (const evicted of kept.slice(LIST_SCOPE_MAX_KEPT)) storage.removeItem(evicted);
-    storage.setItem(key, encoded.value);
-    storage.setItem(LIST_SCOPE_INDEX_KEY, JSON.stringify(kept.slice(0, LIST_SCOPE_MAX_KEPT)));
-  } catch {}
-}
-
-/**
- * The kept answers for these reads, merged the way live answers are. An environment without a
- * kept answer is left out rather than failing the restore: one whose projects were all assigned
- * to another environment was never asked, and its pull requests are in that environment's answer.
- */
-export function restorePullRequestList(
-  storage: ListAnswerStorage | undefined,
-  targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>,
-): MergedPullRequestList | null {
-  const scopes = new Map<string, Record<string, PullRequestListResult>>();
-  const answers: Array<readonly [EnvironmentId, PullRequestListResult]> = [];
-  for (const target of targets) {
-    const key = listScopeKey(target.input);
-    const scope = scopes.get(key) ?? readListScope(storage, key);
-    scopes.set(key, scope);
-    const answer = scope[target.environmentId];
-    if (answer !== undefined) answers.push([target.environmentId, answer]);
-  }
-  const merged = mergePullRequestLists(answers);
-  if (merged === null) return null;
-  // Answers kept before the projects were reassigned between environments can overlap.
-  const seen = new Set<string>();
-  const entries = merged.entries.filter((entry) => {
-    const key = `${entry.host}:${entry.repository}#${entry.number}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return { ...merged, entries };
-}
-
-export function restoredPullRequestList(
-  targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>,
-): MergedPullRequestList | null {
-  return restorePullRequestList(snapshotStorage(), targets);
-}
-
 const filesViewedAnswerListeners = new Map<
   string,
   Set<(answer: PullRequestFilesViewedResult) => void>
@@ -500,9 +359,8 @@ export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connecti
       for (const listener of filesViewedAnswerListeners.get(filesViewedAnswerKey(target)) ?? [])
         listener(answer);
     }),
-  list: ({ environmentId, input }, answer, registry) =>
+  list: ({ environmentId }, answer, registry) =>
     Effect.map(Clock.currentTimeMillis, (observedAt) => {
-      rememberPullRequestListAnswer(snapshotStorage(), { environmentId, input }, answer);
       for (const entry of answer.entries) {
         observePullRequestSummary(
           registry,
@@ -841,7 +699,7 @@ const failedListObservedAt = new WeakMap<object, number>();
 const isUnavailableList = Schema.is(PullRequestUnavailableError);
 const isFailedList = Schema.is(PullRequestOperationError);
 
-export function observeFailedPullRequestList(
+function observeFailedPullRequestList(
   result: AsyncResult.Failure<PullRequestListResult, unknown>,
 ): { readonly value: PullRequestListResult; readonly observedAt: number } | undefined {
   if (result.waiting) return undefined;
@@ -940,42 +798,16 @@ function createMergedEnvironmentQuery<Input, A>(
   };
 }
 
-const usePullRequestHostListsQuery = createMergedEnvironmentQuery(
-  "web-pull-requests:host-list",
-  (target: EnvironmentQueryTarget<PullRequestListInput>) =>
-    pullRequestHostAnswer(pullRequestEnvironment.list(target)),
-  observeFailedPullRequestList,
-);
-
 const usePullRequestListsQuery = createMergedEnvironmentQuery(
   "web-pull-requests:list",
   pullRequestEnvironment.list,
   observeFailedPullRequestList,
 );
 
-const usePullRequestStatsQuery = createMergedEnvironmentQuery(
-  "web-pull-requests:list-stats",
-  pullRequestEnvironment.listStats,
-);
-
 const usePullRequestFilterOptionsQuery = createMergedEnvironmentQuery(
   "web-pull-requests:filter-options",
   pullRequestEnvironment.filterOptions,
 );
-
-const usePullRequestTurnRefreshQuery = createMergedEnvironmentQuery(
-  "web-pull-requests:turn-refreshes",
-  ({ environmentId }: EnvironmentQueryTarget<Readonly<Record<string, never>>>) =>
-    pullRequestEnvironment.refreshes({ environmentId, input: {} }),
-);
-
-export function usePullRequestTurnRefreshes(
-  environmentIds: ReadonlyArray<EnvironmentId>,
-): ReadonlyArray<readonly [EnvironmentId, number]> {
-  return usePullRequestTurnRefreshQuery(
-    environmentIds.map((environmentId) => ({ environmentId, input: {} })),
-  ).values;
-}
 
 export function usePullRequestTurnRefresh(environmentId: EnvironmentId): number | null {
   const result = useAtomValue(pullRequestEnvironment.refreshes({ environmentId, input: {} }));
@@ -992,8 +824,6 @@ export interface MergedPullRequestListView {
   readonly retry: () => void;
 }
 
-// Merge inside each hook: the React Compiler memoizes it on `query.values` only there, and
-// PullRequestsPage sets state when the merged list's identity changes.
 export function usePullRequestList(
   targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>,
 ): MergedPullRequestListView {
@@ -1008,41 +838,6 @@ export function usePullRequestList(
     refresh: query.refresh,
     retry: query.retry,
   };
-}
-
-export function usePullRequestHostList(
-  targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>,
-): MergedPullRequestListView {
-  const query = usePullRequestHostListsQuery(targets);
-  const data = mergePullRequestLists(query.values);
-  return {
-    data,
-    error: query.error,
-    failed: query.failed,
-    isPending: query.isPending,
-    observations: query.observations,
-    refresh: query.refresh,
-    retry: query.retry,
-  };
-}
-
-export function usePullRequestListStats(
-  targets: ReadonlyArray<EnvironmentQueryTarget<PullRequestListStatsInput>>,
-): {
-  readonly stats: ReadonlyArray<EnvironmentPullRequestStat> | null;
-  readonly isPending: boolean;
-  readonly refresh: (
-    targets?: ReadonlyArray<EnvironmentQueryTarget<PullRequestListStatsInput>>,
-  ) => void;
-} {
-  const query = usePullRequestStatsQuery(targets);
-  const stats =
-    query.values.length === 0
-      ? null
-      : query.values.flatMap(([environmentId, result]) =>
-          result.stats.map((stat) => ({ ...stat, environmentId })),
-        );
-  return { stats, isPending: query.isPending, refresh: query.refresh };
 }
 
 export function usePullRequestFilterOptions(

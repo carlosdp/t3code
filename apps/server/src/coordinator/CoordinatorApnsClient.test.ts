@@ -28,7 +28,7 @@ function makeAggregate(
   overrides?: Partial<AgentActivityAggregateState>,
 ): AgentActivityAggregateState {
   return {
-    title: "T3 Code",
+    title: "Wade",
     subtitle: "Agent work in progress",
     activeCount: 1,
     updatedAt: "2026-10-18T10:00:00.000Z",

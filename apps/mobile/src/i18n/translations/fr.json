@@ -16,10 +16,10 @@
   "ece7c59acc26a52f": "Résolution des deltas",
   "72ff7998c0bc5796": "Extraction des fichiers",
   "f999afca00c8768e": "Bloqué",
-  "1c0b60942485e277": [["organization"], " gère les mises à jour de T3 Code."],
-  "3790963245580be2": [
+  "aa1db0d6ea4f4b9d": [["organization"], " gère les mises à jour de Wade."],
+  "cd7577b607dbef7f": [
     ["organization"],
-    " gère les mises à jour de T3 Code. Seules les versions stables peuvent être installées."
+    " gère les mises à jour de Wade. Seules les versions stables peuvent être installées."
   ],
   "78f24f0bffc911e5": [["organization"], " limite les fils au mode Supervisé."],
   "3d01047596ba4f86": [
@@ -61,7 +61,7 @@
   "173fdc5b4643db9d": "Non installé sur cette machine.",
   "844111bf06abda7b": "Nécessite l’accès au Trousseau pour lire ses cookies.",
   "5200d1e06ba2b6af": "Aucune clé de chiffrement dans votre Trousseau. Connectez-vous une fois à ce navigateur, puis réessayez.",
-  "5ca851d41763ed6e": "Accordez à T3 Code l’accès complet au disque dans Réglages Système → Confidentialité et sécurité, puis réessayez.",
+  "3f7e579d927203a8": "Accordez à Wade l’accès complet au disque dans Réglages Système → Confidentialité et sécurité, puis réessayez.",
   "0014fd338f658c7e": "Quittez d’abord le navigateur pour que sa base de cookies puisse être lue.",
   "a9c9b92f663fa340": "L’import depuis ce navigateur n’est pas possible sur cette plateforme.",
   "d8429a8868b599d8": "Impossible d’accéder au trousseau du système. Vérifiez que le trousseau de votre bureau est lancé et déverrouillé, puis réessayez.",
@@ -2621,23 +2621,23 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "Ce client nécessite un serveur plus récent. Mettez à jour T3 Code sur ",
+  "4d054b613c1d6613": [
+    "Ce client nécessite un serveur plus récent. Mettez à jour Wade sur ",
     ["host"],
     " pour vous connecter."
   ],
   "061db4286660c980": "Cet appareil est hors ligne",
   "7ada273df5553bca": "Cet appareil charge encore sa connexion T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " attend que quelqu’un approuve cet appareil"],
-  "48914c27b7c236c1": [["host"], " utilise une ancienne version de T3 Code"],
+  "bf334c8c5c36e926": [["host"], " utilise une ancienne version de Wade"],
   "1264a8595d7f54c0": "L’horloge de cet appareil est décalée",
   "7f1fbbeca06af652": [["host"], " n’est pas associé à votre compte T3 Connect"],
   "a74cb03733de05dd": "T3 Connect a renvoyé une erreur",
   "9cb566bb725d2984": ["Le tunnel de ", ["host"], " est encore en cours de configuration"],
   "57dea97fc7fb406f": ["T3 Connect n’est pas activé sur ", ["host"]],
   "ec84381209552a7a": ["Le tunnel de ", ["host"], " est hors ligne"],
-  "ff7dd3aab2eb7853": ["Le tunnel fonctionne, mais T3 Code sur ", ["host"], " n’a pas répondu"],
-  "d5e292bd317ce0f5": ["T3 Code sur ", ["host"], " a envoyé une réponse inattendue"],
+  "0f35a70aeeccd634": ["Le tunnel fonctionne, mais Wade sur ", ["host"], " n’a pas répondu"],
+  "84e8c2e35511fa0e": ["Wade sur ", ["host"], " a envoyé une réponse inattendue"],
   "1eaee247ae41504e": ["L’adresse du tunnel de ", ["host"], " n’a pas pu être résolue"],
   "e10f24b8aaffb6cc": ["La connexion sécurisée au tunnel de ", ["host"], " a échoué"],
   "89afd6fd3f7e1da0": ["Le tunnel de ", ["host"], " a refusé la connexion"],
@@ -2647,16 +2647,16 @@
   "c987a6d0235cc6c4": "Cet appareil ne parvient pas à joindre T3 Connect",
   "8f820ec6dbabefd2": ["Cet appareil ne parvient pas à joindre le tunnel de ", ["host"]],
   "5ec39810fe974f5c": ["T3 Connect n’a pas pu joindre le tunnel de ", ["host"]],
-  "51ae508ed80acee6": ["T3 Code sur ", ["host"], " n’a pas accepté cet appareil"],
-  "0bdc021cb93821d7": ["T3 Code sur ", ["host"], " n’a pas répondu"],
+  "b6d7c190fe595360": ["Wade sur ", ["host"], " n’a pas accepté cet appareil"],
+  "a9a18440c6fbc82a": ["Wade sur ", ["host"], " n’a pas répondu"],
   "bb54c41bcdcd711b": [
     "Sur ",
     ["host"],
     ", vérifiez Paramètres > Partage et accès ou exécutez `t3 connect status`."
   ],
-  "b3fb340aca1c3cf1": "Connectez cet appareil à Internet. T3 Code se reconnecte tout seul.",
-  "6c121f1343c70355": "Patientez un instant. T3 Code réessaie tout seul.",
-  "50aa3d832d08ed63": "Si l’attente se prolonge, rechargez ou redémarrez T3 Code sur cet appareil.",
+  "0f5929da85db20f1": "Connectez cet appareil à Internet. Wade se reconnecte tout seul.",
+  "4a07810a3b7d2792": "Patientez un instant. Wade réessaie tout seul.",
+  "c7042fff8a4ce9ce": "Si l’attente se prolonge, rechargez ou redémarrez Wade sur cet appareil.",
   "d8acbd125d2486c5": [
     "Sur un appareil déjà connecté à ",
     ["host"],
@@ -2676,7 +2676,7 @@
     ["host"],
     "."
   ],
-  "2cdb53a074eaf3e2": ["Mettez à jour T3 Code sur ", ["host"], "."],
+  "59907b744bcc19ce": ["Mettez à jour Wade sur ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Activez la date et l’heure automatiques sur cet appareil et sur ",
     ["host"],
@@ -2688,18 +2688,18 @@
     ["host"],
     ", ouvrez Paramètres > Partage et accès et activez T3 Connect."
   ],
-  "5aa542d96a0586e4": "Patientez une minute. T3 Code réessaie tout seul.",
-  "da20a85d67fc4a71": "Patientez quelques minutes. T3 Code réessaie tout seul.",
+  "b4d895f4dd332006": "Patientez une minute. Wade réessaie tout seul.",
+  "4dd2d4d529895be4": "Patientez quelques minutes. Wade réessaie tout seul.",
   "e3f82d69d5f4af68": "Si l’échec persiste, copiez les diagnostics et signalez-le.",
-  "22c061bbf746d551": ["Vérifiez que ", ["host"], " est allumé et que T3 Code y est lancé."],
+  "443344b43dfb35bf": ["Vérifiez que ", ["host"], " est allumé et que Wade y est lancé."],
   "39eb7a38b5f05efa": [
     "Un VPN ou un nœud de sortie Tailscale sur ",
     ["host"],
     " peut bloquer le tunnel (port 7844). Désactivez-le ou autorisez le tunnel."
   ],
-  "3819e28f9f4791d8": ["Ouvrez ou redémarrez T3 Code sur ", ["host"], "."],
+  "8a9222a8c83adadb": ["Ouvrez ou redémarrez Wade sur ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Vérifiez que ", ["host"], " est allumé et en ligne."],
-  "66be29976146fa46": "Redémarrez T3 Code sur cet appareil.",
+  "685d407c3ec825e2": "Redémarrez Wade sur cet appareil.",
   "a06bdd94d9a766d7": [
     "Si l’échec persiste, retirez ",
     ["host"],
@@ -2717,11 +2717,11 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Vérifiez que T3 Code est lancé sur ", ["host"], "."],
+  "04caed63f5223138": ["Vérifiez que Wade est lancé sur ", ["host"], "."],
   "908211dc25baaa25": "Réessayez. Si l’échec persiste, copiez les diagnostics.",
   "d794ec1b0592d85a": "Cet appareil",
   "febd60fc49e52e52": ["Tunnel de ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code sur ", ["host"]],
+  "aa8a05b1265fe6c7": ["Wade sur ", ["host"]],
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "Statut HTTP",
   "5097e97ca9105f0b": "Tentatives",
@@ -2739,8 +2739,8 @@
     ["connectionId"],
     " ne sont pas disponibles."
   ],
-  "14c3786a3f156c23": [
-    "Cette adresse exécute désormais une autre installation de T3 Code (",
+  "ebaef9560e2d2d17": [
+    "Cette adresse exécute désormais une autre installation de Wade (",
     ["actual"],
     ", et non ",
     ["expected"],
@@ -2767,7 +2767,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code sur ", ["host"], " était trop occupé pour répondre."],
+  "7a14eef1e2dffdd9": ["Wade sur ", ["host"], " était trop occupé pour répondre."],
   "8abbb805af80b2a5": "Les informations d’appairage ne sont pas valides.",
   "f0d1a3ad1f6a872f": [
     "Cette adresse mène à ",
@@ -2778,12 +2778,12 @@
   "78b74c9039fcde9a": "Seuls les environnements bearer enregistrés peuvent être modifiés.",
   "3aebd53b885b54da": "Les identifiants bearer enregistrés ne sont pas disponibles.",
   "91944040850cf263": "Le libellé de l’environnement ne peut pas être vide.",
-  "b621c5f18bf15dbe": [
-    "Mettez à jour T3 Code sur ",
+  "d6b93e46a51a0416": [
+    "Mettez à jour Wade sur ",
     ["host"],
     " manuellement ; il ne peut pas se mettre à jour seul."
   ],
-  "eb5348123c451d7e": [["host"], " n’est pas revenu sur une version compatible de T3 Code."],
+  "6af916b35fbd2ef1": [["host"], " n’est pas revenu sur une version compatible de Wade."],
   "967e098b5f1cd486": "Disponible",
   "7ca97056e5a14fad": "Hors ligne",
   "e5178e2feb17b236": "Connexion...",
@@ -2945,7 +2945,7 @@
   "95690dfe04bff138": ["Le relais a rencontré une erreur interne (", ["reason"], ")."],
   "451052f59781a678": "Le relais a expiré avant de terminer la requête (HTTP 504). Réessayez dans quelques minutes. Si l’échec persiste, copiez l’ID de trace lorsque vous le signalez.",
   "cd1b7f7fe4209f60": ["Le relais a renvoyé un HTTP ", ["status"], " inattendu."],
-  "9aaa21da01497d8d": "Hors ligne depuis un moment, son tunnel T3 Connect a donc été supprimé. Lancez T3 Code sur cet ordinateur et mettez-le à jour vers la dernière version pour vous reconnecter.",
+  "52a80b4cea884523": "Hors ligne depuis un moment, son tunnel T3 Connect a donc été supprimé. Lancez Wade sur cet ordinateur et mettez-le à jour vers la dernière version pour vous reconnecter.",
   "2047a3b7ca77f365": "Impossible de charger la clé de preuve DPoP du relais.",
   "9516251633488486": "Délai dépassé pour l’échange du jeton d’accès DPoP du relais.",
   "1860144bdea16f13": "Délai dépassé pour la liste des environnements du relais.",
@@ -3333,12 +3333,12 @@
   "94e485621988ab44": ["Chemin : ", ["path"]],
   "ff56417bdb195448": ["Environnement : ", ["environment"]],
   "d4c2ae84e841347e": ["Cela retire ", ["count"], " entrées de projet regroupées."],
-  "883dcb0264d65bf1": "Ces fils et tous les fils archivés sont supprimés de T3 Code. Les sessions du fournisseur sont conservées.",
-  "f8991a490732b907": "Tous les fils archivés sont supprimés de T3 Code. Les sessions du fournisseur sont conservées.",
+  "6caac919a2e2f6d7": "Ces fils et tous les fils archivés sont supprimés de Wade. Les sessions du fournisseur sont conservées.",
+  "eacbf991718f45fa": "Tous les fils archivés sont supprimés de Wade. Les sessions du fournisseur sont conservées.",
   "bebcd316dae945d9": "Cela retire uniquement les entrées de projet, pas les fichiers sur le disque.",
   "35dbd4fa0d95b57e": "Les autres entrées de ce projet regroupé ne sont pas affectées.",
   "0e54bead1984a4c7": "Cette action est irréversible.",
-  "fc2ffe5f298d89fa": "Cette session d’environnement n’est plus valide (invalid_credential). Actualisez la page ou quittez et rouvrez T3 Code.",
+  "181ad4d08f02f399": "Cette session d’environnement n’est plus valide (invalid_credential). Actualisez la page ou quittez et rouvrez Wade.",
   "f35ed412353e4761": "L’environnement n’a pas répondu à la requête de PR.",
   "fbd8f6c6e68baa18": "L’environnement a été supprimé.",
   "d08ccb18ce9f350f": "La connexion HTTP de l’environnement n’est pas prête.",
@@ -3578,7 +3578,7 @@
   "86fd5e56fce46f08": "Hook configuré",
   "983f531acc51c3c2": "Pourquoi cette question ?",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
-  "ec72bcb7a2beb08b": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. T3 Code ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
+  "26e9b61982627f15": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. Wade ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
   "1c7d050a23500052": [
     [
       "count",
@@ -5517,15 +5517,15 @@
   "b6696b946a92478c": [["name"], " (configuration, à la clôture)"],
   "28876a1af0f91aaf": [["name"], " (configuration)"],
   "88cabe9d3d76aa3c": [["name"], " (à la clôture)"],
-  "1d532ae8b2574e59": [
+  "64edd20945fffe57": [
     "Ce prompt dépasse ",
     ["maxLength"],
-    " caractères, T3 Code ne l’a donc pas ouvert."
+    " caractères, Wade ne l’a donc pas ouvert."
   ],
-  "6c259b0d84925fb1": "Ce prompt ne contenait que des caractères masqués, il est peut-être malveillant. T3 Code ne l’a pas ouvert.",
-  "5ce2e1997e265e92": "Ce lien désigne une pull request que T3 Code ne peut pas lire.",
+  "09dfa1deb53b0ff7": "Ce prompt ne contenait que des caractères masqués, il est peut-être malveillant. Wade ne l’a pas ouvert.",
+  "11b36fb487337c4a": "Ce lien désigne une pull request que Wade ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
-  "a1c2c8fb58478ef7": "Ce lien désigne un dépôt que T3 Code ne peut pas lire.",
+  "db6791464f3f1fbf": "Ce lien désigne un dépôt que Wade ne peut pas lire.",
   "f6dd82054d2c8b75": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
@@ -5792,6 +5792,7 @@
   "fabf341453338782": "Clavier",
   "c9fdb65e43b1029c": "Voix",
   "16da8b4d8924a6a2": "Discussion",
+  "23cc5aaa9124554a": "Command",
   "c1d65ff684515b18": "Tâches planifiées",
   "323911d52a848a99": "Nouvelle tâche planifiée",
   "e16a5f04ad34bea6": "Modifier la tâche planifiée",
@@ -5827,7 +5828,7 @@
   "5d4dcc8a1fbee6bf": "Preview",
   "11d80d67a8861a8c": "Bêta",
   "72204cfcf2944f48": "Surface de contrôle mobile pour vos environnements de développement actifs",
-  "4dff75c6cde64b6e": "T3 Code, Conversations",
+  "7491f044655785b5": "Wade, Conversations",
   "fef8fba3d31d6e90": ["Relancer l’envoi de ", ["name"]],
   "c487d01b5d9e8bf4": ["Envoi de ", ["name"], ", ", ["percent"], " %"],
   "6958c12e7c5bf16f": "Réessayer",
@@ -6848,12 +6849,12 @@
     ["reason"],
     " Tu peux toujours utiliser le navigateur diffusé pour cet onglet."
   ],
-  "dfeb121b3d5b58c6": ["Mettez à jour T3 Code sur ", ["environment"]],
+  "da2fe74fa6ad7cc1": ["Mettez à jour Wade sur ", ["environment"]],
   "75468727bc97f171": ["Non connecté à ", ["environment"]],
   "ef0966762e0bc8a2": ["Impossible d’atteindre ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "dba07d772fed6e79": [
     ["environment"],
-    " exécute une version de T3 Code qui ne peut pas ouvrir ses pages localhost sur cet appareil. Mettez-la à jour là-bas, puis réessayez."
+    " exécute une version de Wade qui ne peut pas ouvrir ses pages localhost sur cet appareil. Mettez-la à jour là-bas, puis réessayez."
   ],
   "e0024a2eaf9b5531": [
     "Les pages du localhost de ",
@@ -6934,7 +6935,7 @@
   "d3525873a1d4f72a": "Nouvel onglet",
   "a7ddc2e3231f2462": "Actualiser les environnements",
   "b7a9f45c51f95881": ["Connectez-vous à votre compte T3 pour configurer ", ["product"], "."],
-  "bb42e5259b4a0da4": "Aide l’équipe T3 Code à résoudre les problèmes de connexion. Les traces contiennent des durées, des types d’erreur, un identifiant de cette session de l’app et la version de l’app, jamais vos fils, prompts ni votre code. Modifiable dans Réglages > À propos de T3 Code > Diagnostic.",
+  "fb6fa63efdab1104": "Aide l’équipe Wade à résoudre les problèmes de connexion. Les traces contiennent des durées, des types d’erreur, un identifiant de cette session de l’app et la version de l’app, jamais vos fils, prompts ni votre code. Modifiable dans Réglages > À propos de Wade > Diagnostic.",
   "ec88a8212d95fe67": "Ne plus afficher",
   "e6c774f715d65012": "Date d’association indisponible",
   "94faa9bf76c95da8": ["Associé le ", ["date"]],
@@ -7024,6 +7025,122 @@
     "Impossible de configurer l’accès au relais de l’environnement : ",
     ["detail"]
   ],
+  "0d7cecfb8873b6c3": "On track",
+  "0325345a208bc875": "Active",
+  "969c6dfdfacd5f51": "Needs attention",
+  "e2409a74e480d0c1": "Blocked",
+  "786a27973895e08f": "Wrapping up",
+  "fd7c6e62cf75edb9": "Refresh Command",
+  "205a3e1c79dcc777": "Command settings",
+  "a20baba0c6f9c47f": "Connecter un environnement",
+  "302ebb30a51216dc": "Command monitors running threads across your connected machines and builds live visual project briefings.",
+  "cdb305d7c5065a39": "Fil",
+  "cc90c83fc96a6415": "Refreshing",
+  "91d4bb5c268624f3": "Actualiser",
+  "6fdade57aa8b63bf": "Set up Command",
+  "152d0ea576f1f771": "No active project views yet",
+  "4882c11f14614b2b": "Pick an agent, model, and reasoning level in Command settings to start automatic visual project briefings.",
+  "7eee13a265ea4646": "Run a sweep to scan your active threads across all machines and generate live project briefings.",
+  "b0500f1fd7dd55d1": "Run sweep now",
+  "de60f43f1f5fb67f": [
+    "Active threads (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "ed7c6fd1583d92d0": "Refreshing project views…",
+  "1b20c62ea6a79034": [
+    {
+      "t": "Plural",
+      "i": 1,
+      "d": {
+        "b": {
+          "one": {
+            "t": "C2",
+            "i": 2,
+            "c": [
+              {
+                "i": 3,
+                "v": "v"
+              },
+              " project"
+            ]
+          },
+          "other": [
+            {
+              "i": 2,
+              "v": "v"
+            },
+            " projects"
+          ]
+        },
+        "t": "p"
+      }
+    },
+    " ",
+    "·",
+    " ",
+    {
+      "t": "Plural",
+      "i": 2,
+      "d": {
+        "b": {
+          "one": {
+            "t": "C3",
+            "i": 3,
+            "c": [
+              {
+                "i": 4,
+                "v": "v"
+              },
+              " active thread"
+            ]
+          },
+          "other": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " active threads"
+          ]
+        },
+        "t": "p"
+      }
+    },
+    " ",
+    "·",
+    " ",
+    {
+      "t": "Plural",
+      "i": 3,
+      "d": {
+        "b": {
+          "one": {
+            "t": "C4",
+            "i": 4,
+            "c": [
+              {
+                "i": 5,
+                "v": "v"
+              },
+              " machine"
+            ]
+          },
+          "other": [
+            {
+              "i": 4,
+              "v": "v"
+            },
+            " machines"
+          ]
+        },
+        "t": "p"
+      }
+    }
+  ],
+  "5d002565b041b6be": "Loading Command…",
   "0252bf89fc49c890": "Éteint",
   "1ae1c265cf9f96a7": "ID de trace :",
   "4bd35765a78a3771": ["Gérer ", ["environment"]],
@@ -7033,13 +7150,13 @@
   "a35685d9ad9de747": "Chargement des environnements cloud associés.",
   "91ca3ba7b2f9d6b6": "Aucun autre environnement cloud associé.",
   "25ac3bfd75b701a9": ["Nouvel appareil connecté à ", ["environment"]],
-  "dc169b011b0738a6": [
+  "587a1ee368a47542": [
     ["device"],
     " s’est connecté via ",
     ["product"],
-    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de T3 Code sur cet ordinateur."
+    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de Wade sur cet ordinateur."
   ],
-  "c8b9648b261cadc6": [
+  "9e75d98cd55adb9d": [
     [
       "count",
       "plural",
@@ -7050,7 +7167,7 @@
     ],
     " via ",
     ["product"],
-    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur cet ordinateur."
+    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de Wade sur cet ordinateur."
   ],
   "f4482215b2e1d77f": "La demande n’est plus en attente",
   "e6ba1e177afbaf94": "Elle a expiré ou a reçu une réponse ailleurs.",
@@ -7368,14 +7485,14 @@
   "b769ecfb64585798": "Rapports de plantage",
   "dc7bb245682702c3": "Envoyer les rapports de plantage",
   "ca49803f0ea85df9": "Diagnostic de connexion",
-  "e98d7b1583b5057c": [
+  "a8ea6118ceb5298f": [
     "Quand l’app se connecte à un ordinateur via ",
     ["product"],
-    ", elle envoie à l’équipe T3 Code la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
+    ", elle envoie à l’équipe Wade la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
   ],
   "93eb8ae0bf209025": "Lecture du journal des plantages…",
   "4429ccae147b2b2f": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
-  "58df920ec2681250": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe T3 Code le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
+  "75815a6177f31942": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe Wade le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
   "1dd993097b000338": "Impossible d’afficher le diff",
   "9f5803fbf9c4c9f2": "Essayez de recharger la vue du diff.",
   "6303d25312581389": "Recharger le diff",
@@ -7588,10 +7705,10 @@
   "20de429f218cecde": [["name"], " est surchargé"],
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
-  "54088d2b7b56b87b": [
+  "5a234b91553f653d": [
     "Il reste ",
     ["free"],
-    " là où T3 Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
+    " là où Wade conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
   ],
   "79c1175191d93fb9": "Le travail attend un processeur libre la plupart du temps, les agents et les builds sont donc lents.",
   "a6932d527b6e3772": "Le travail attend la plupart du temps des lectures et écritures disque, les agents sont donc lents.",
@@ -7846,10 +7963,9 @@
   "6d1d1257c22978e4": "Aucun ticket correspondant",
   "06f372b474ad4cc7": "Environnement hors ligne",
   "9d4dd7d1d3c2c1bf": "Tickets indisponibles",
-  "a20baba0c6f9c47f": "Connecter un environnement",
   "ae0851d12d2bdf5d": "Les tickets des projets de vos environnements apparaissent ici.",
   "d499607681259951": "Reconnectez-vous pour charger les tickets.",
-  "129754340233135d": "Mettez à jour le serveur T3 Code de l’environnement pour parcourir les tickets.",
+  "a520944eedce3dbc": "Mettez à jour le serveur Wade de l’environnement pour parcourir les tickets.",
   "6302509a41c43566": "Ajoutez un environnement dans Paramètres pour parcourir ses tickets.",
   "fc6d5dcb13f10325": "Cet appareil n’est pas autorisé à modifier la gestion de versions dans cet environnement.",
   "e3637d4c1e914b96": "Reconnectez-vous pour apporter des modifications.",
@@ -7879,11 +7995,9 @@
   "cf0225a9a4404255": "La barre latérale n’a pas pu être affichée",
   "861840a810a02123": "Masquer la barre latérale",
   "8ec215d16420c7ad": "Sélectionnez un paramètre",
-  "6f8e69a7f5021c9c": "Sélectionnez une pull request",
   "cb0dfc74bf4b1a47": "Sélectionnez un ticket",
   "0d58d7191072afa1": "Sélectionnez un fil",
   "8ab0b82371b72126": "Choisissez une page dans la barre latérale.",
-  "73c0b71886204b98": "Choisissez une pull request dans la barre latérale pour la relire.",
   "df7afcdf1b878813": "Choisissez un ticket dans la barre latérale pour le lire.",
   "79dc52c991659484": "Choisissez un fil dans la barre latérale ou démarrez un nouveau fil.",
   "53c4c5ac161a2ca9": "Choisissez un fil dans la barre latérale ou démarrez une nouvelle tâche.",
@@ -8223,16 +8337,6 @@
   ],
   "bfa2f673593efc5c": "Aucune modification de texte disponible.",
   "e2fb20ffcf133b45": "Fichiers modifiés",
-  "301b6a247f93d3b3": "Rechercher des auteurs",
-  "b7593803ebac3aeb": "Filtrer par auteur",
-  "91d9b01ea9009bb3": "Fermer le filtre de libellés",
-  "23f502eecfad76da": "Fermer le filtre d’auteurs",
-  "ce89e5688d38d96b": "Effacer la recherche de libellés",
-  "9717a51a17fd5411": "Effacer la recherche d’auteurs",
-  "11bcecdb3aa5806e": "Aucun auteur correspondant",
-  "437648969f55db6f": "L’hôte n’a pas répondu. Réessayez dans un instant.",
-  "cc0cae803c3b94fd": "Recherchez parmi les libellés des dépôts couverts par cette liste.",
-  "e318789916f3d4fc": "Recherchez des personnes par nom ou identifiant sur les hébergeurs des dépôts.",
   "bac7725617e0f96f": "Modifier le commentaire de revue",
   "ebabfd5ade14ab44": "Commentaire de revue",
   "cd67e5a8864abc63": "Enregistrer le brouillon",
@@ -8251,79 +8355,10 @@
   "6e92f493282cda43": ["Impossible de retirer ", ["labels"]],
   "3bb1fedda0fd40c2": "Libellés",
   "7766a956419c9155": "Fermer les libellés",
+  "ce89e5688d38d96b": "Effacer la recherche de libellés",
   "ab5a84914ebe86c8": "Ce dépôt n’a aucun libellé",
   "862d00ab76b04937": "Créez des libellés chez le fournisseur pour les utiliser ici.",
   "4c2d1fc98c26cca8": "Ce dépôt a plus de libellés que ceux listés ici. Appliquez les autres chez le fournisseur.",
-  "a9db3324e786f4a0": "Ouvertes",
-  "bd8767b2d7624e12": "Fermées",
-  "a39354fa42762173": "Fusionnées",
-  "7c1807136c3a6c13": "Toutes les PR",
-  "b5f2037327e4dd8b": "Votre revue",
-  "715795882962d7ce": "Par vous",
-  "3492191c39f93e14": "Tous les brouillons",
-  "497c9e51db9e4bce": "Brouillons uniquement",
-  "2d1a5f9429b12bf0": "Masquer les brouillons",
-  "0568df9cac2ba75c": "Toutes les revues",
-  "8a7a1bd1c71a8b0c": "Approuvées",
-  "b2278352631abb42": "Modifications demandées",
-  "b2ba395d5f642f3f": "Revue requise",
-  "dc7b9a7105f8a050": "Aucune revue",
-  "22e86c320ddd2541": "Toutes les vérifications",
-  "d82c798dc86b7efd": "Réussies",
-  "cc499174112e9433": "En échec",
-  "966ec889649149e8": "Vérifications réussies",
-  "00fc5b2c45e1e66c": "Vérifications en échec",
-  "17b859921fce5ab1": "Créées le plus récemment",
-  "093d5b4900e8179d": "Mises à jour le plus anciennement",
-  "a64c7bd52cb72534": "Brouillons",
-  "b5d62a74089a2228": "Revues",
-  "14a6a3829120a098": "Vérifications",
-  "5ca269bd41ae5dd4": "Projet",
-  "e81ec06986c421be": "Rechercher des libellés…",
-  "b6d5f10b268ac6b6": "Tous les libellés",
-  "3bd77b55e2b9019f": "Rechercher des auteurs…",
-  "dac8cc2bfccf298c": "Tous les auteurs",
-  "2f268cdafba84d0a": "Moi",
-  "5d330bbc9723eef1": "Environnement",
-  "db75c621532c2eac": "État",
-  "1a855e24dac40594": "Participation",
-  "108fa6b54798773b": "Libellés",
-  "22476fd7e2407d46": "Auteur",
-  "7bfe6d72241ff293": "Filtres",
-  "94420f8b8513354b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Filtres, ", ["count"], " actif"],
-        "other": ["Filtres, ", ["count"], " actifs"]
-      }
-    ]
-  ],
-  "dcd869ab1f995672": "Plus de filtres",
-  "dd4fa45481f39c2a": "Choisir l’environnement des pull requests",
-  "02a2c1ebc7233b0e": "vérifications réussies",
-  "4456903b0fe7a3e5": "vérifications en échec",
-  "1ccdf4fc5e883bf8": "vérifications en attente",
-  "5c1d2b6a4c2adc66": "Vérifications réussies",
-  "157fff4c984665e4": "Vérifications en échec",
-  "0ebc3a7fd7185e43": "Vérifications en attente",
-  "26323b7aa6213dd0": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Demande de modification",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " ",
-    ["number"]
-  ],
-  "f1a92226021b1db2": "Privé",
-  "fd57edb494033050": ["pile ", ["position"], " sur ", ["size"]],
-  "786ba7fdc0d8c3cb": "Touchez deux fois pour ouvrir. Appuyez longuement pour les actions rapides.",
   "66f3d1a4e9616bf6": ["Voir la pièce jointe : ", ["caption"]],
   "6121a350c9f27859": "Reconnectez-vous pour fusionner.",
   "07f72dac46253206": "Cet environnement peut afficher les piles mais pas les fusionner.",
@@ -8500,6 +8535,7 @@
   "17f5121169a348db": "Relancer la recherche de la pile",
   "9d1499418219e1eb": "Chargement des détails de la pull request",
   "9ff8fea51677383d": "Vérifications terminées",
+  "157fff4c984665e4": "Vérifications en échec",
   "e4069c27c3532b77": "Vérifications en cours",
   "27e71ebb36b13ff4": "Vérifications",
   "ce1b5bbd4fb7b003": "Revues",
@@ -8616,6 +8652,7 @@
   "f9d3c8aa453829ce": "Touchez une personne pour lui demander une revue. Touchez un relecteur sollicité pour retirer la demande. Les modifications sont envoyées à la fermeture de ce panneau.",
   "8d3770f150f0bcb4": "Sollicité",
   "fff1c3d17603f394": "Ce fournisseur accepte un ID de relecteur mais ne peut pas lister les candidats.",
+  "f1a92226021b1db2": "Privé",
   "bfafbe8a8ebfd36d": ["Copier la branche de base ", ["branch"]],
   "740484ce384a4e99": ["Copier la branche de tête ", ["branch"]],
   "aab252b6f21fd9e3": "Modifier",
@@ -8795,6 +8832,7 @@
   "1181fa7e29e65192": "Relecteur inconnu",
   "935cb589bd5676b6": "Approuvé avant le dernier commit",
   "8b02c56cb2c0466e": "Approuvée",
+  "b2278352631abb42": "Modifications demandées",
   "5a1271fb492ed596": "Commentée",
   "ab976ceff43cea22": "Obsolète",
   "6646c4deecd326f1": [["login"], ", revue demandée"],
@@ -8867,16 +8905,6 @@
   ],
   "29f0824614831f53": "Vue d’ensemble",
   "62c3b9089374dccf": "D’autres activités sont disponibles chez le fournisseur.",
-  "536afa69113b3cdc": "PR qui demandent ma revue",
-  "627487be0e11d5fd": "Environnement",
-  "a33449919483e344": "Chargement d’autres pull requests",
-  "a589406d363b1dd7": "Recharger d’autres pull requests",
-  "a4eda188f4f06e36": "Charger plus de pull requests",
-  "cbfec98cfb7088bb": "Impossible de charger les pull requests",
-  "76f19bbff9d34c06": "Aucune pull request correspondante",
-  "d289eb0bd431a35a": "Reconnectez-vous pour charger les pull requests qui ne sont pas enregistrées sur cet appareil.",
-  "d8d33036a2394ac1": "Les pull requests des projets des environnements sélectionnés apparaissent ici.",
-  "263bd7018f7790f3": "Ajoutez un environnement dans les Paramètres pour parcourir ses pull requests.",
   "247651a96f65337f": [
     {
       "i": 1,
@@ -9067,27 +9095,10 @@
   "f6c74e8a09b35ab9": "Modifications",
   "ebb18a7a7d62c401": "Approuvée",
   "218e27e503f25235": "Revues approuvées",
+  "b5f2037327e4dd8b": "Votre revue",
   "205d0815dc742152": "Votre revue est demandée",
   "1fa0046331b64509": "Revue",
-  "e21086c6eecee99f": [
-    [
-      "additions",
-      "plural",
-      {
-        "=1": [["additions"], " ajout"],
-        "other": [["additions"], " ajouts"]
-      }
-    ],
-    ", ",
-    [
-      "deletions",
-      "plural",
-      {
-        "=1": [["deletions"], " suppression"],
-        "other": [["deletions"], " suppressions"]
-      }
-    ]
-  ],
+  "b2ba395d5f642f3f": "Revue requise",
   "936d9a0e60f04dcf": [
     "Cette ",
     [
@@ -9266,35 +9277,6 @@
   "f3174755b76d201b": ["Clos : ", ["title"]],
   "bffbde386696893e": "Impossible d’enregistrer la description",
   "f8b4193df470d2e8": "Impossible de mettre à jour les fichiers consultés.",
-  "181a346ebbedf4a6": "Impossible d’avancer dans la liste. Réessayez.",
-  "6c1c9d5885e3d6a0": "Impossible de charger les pull requests.",
-  "8e1b052f6dc6a560": [
-    "Les demandes de revue ne sont pas disponibles pour cette ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "98141544df8970b5": [
-    "Cette action n’est pas disponible pour cette ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "7e01c6d3a2e1ad75": [["action"], " ?"],
   "0c29d9cc83d6b7a4": "Impossible d’enregistrer l’accès des mainteneurs",
   "537d193b2147db20": "Les mainteneurs peuvent pousser sur cette branche. Si votre fork a des workflows, cela peut aussi donner accès à ses secrets.",
   "67f3bf55b1e3c2b9": "Impossible de restaurer les brouillons de revue. Rouvrez cet écran pour réessayer.",
@@ -9344,6 +9326,7 @@
   "7a5d1c9379d91c1d": "Dernier tour",
   "7e1351b99dc87a64": "Tour",
   "5278f972c1aa05e9": "Dépôt",
+  "627487be0e11d5fd": "Environnement",
   "2d6b4e67d9dec4b0": "Aucun diff à relire",
   "7d35634b7d263808": "Ce fil n’a aucun diff de tour prêt et le diff du worktree est vide.",
   "5e23ec9df03ed48a": "Aucune modification",
@@ -9596,6 +9579,25 @@
   "e29224da859cdcd9": "Les enregistrements du cache hors ligne apparaîtront ici après l’utilisation des environnements.",
   "0f8f21eb6c71c604": "Vider les caches ne supprime jamais les connexions aux environnements, les identifiants, les données du compte ni les préférences d’apparence.",
   "66c6b478f21bc67a": "Le stockage du client est temporairement indisponible. Réessayez après avoir redémarré l’app.",
+  "3cbac41eddac50a5": "Monitor",
+  "686586ddb82d1edc": "Command keeps a persistent agent thread that monitors active work across connected machines and maintains visual-first project briefings.",
+  "3c4e992d09d76ddd": "Automatic monitoring",
+  "08a721a92430789f": "Agent, model & reasoning",
+  "2170302ca69252e1": "Refresh interval",
+  "ea11cc4b2e5853c4": "Toutes les heures",
+  "762beee4444cebf7": ["Every ", ["minutes"], " minutes"],
+  "53aeeef9f110a5b8": "Reset Command thread",
+  "30436c2b9d8fb3d0": "Command model",
+  "6a8eb002d70c2a5f": "Default model",
+  "b01814887f7b1175": "Connect an environment to configure Command.",
+  "758b9294971823d4": [
+    "Environment ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is not connected."
+  ],
   "3bc87e304318762a": "L’action n’a pas pu être effectuée. Réessayez.",
   "d1ea933de69c01dd": "Mettre à jour l’environnement ?",
   "c83f1bb3e7755ff6": [
@@ -9959,7 +9961,6 @@
   "73c678900f43eb97": "Les exécutions partagent un même fil, chacune dans une nouvelle session sans le contexte des exécutions précédentes. La première exécution démarre le fil. Supprimer le fil supprime aussi cette tâche.",
   "5e40373706a2f8cd": "Les exécutions partagent un même fil, chacune dans une nouvelle session sans le contexte des exécutions précédentes. Supprimer le fil supprime aussi cette tâche.",
   "77a5ed2fca169850": "Les exécutions vont dans",
-  "cdb305d7c5065a39": "Fil",
   "9d1b5fc49478c312": "Démarré par la première exécution",
   "d4b2f7ee5a355f8b": "Espace de travail",
   "a7b5526677a20ae6": "Exécuter dans",
@@ -10250,7 +10251,7 @@
   "67b629d0f2dcabdb": "À ma demande",
   "0c642bfe7530bfda": "À votre demande, un court rapport vous est présenté et vous l'envoyez si vous l'approuvez.",
   "7649181bd2173f19": "Automatique",
-  "1c3550ca6f3e631a": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans T3 Code.",
+  "41b12fa646333853": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans Wade.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
@@ -10335,7 +10336,6 @@
       }
     ]
   ],
-  "ea11cc4b2e5853c4": "Toutes les heures",
   "86df38dc79ddadb3": [
     [
       "count",
@@ -10475,6 +10475,12 @@
   "5e1c8b8b6c8dc95c": "microphone préféré",
   "344f18b7e0c9de55": "ordre des microphones",
   "854d61dc6458ad00": "bluetooth",
+  "c534b798ff093767": "command",
+  "b0e22b67cd28131a": "dashboard",
+  "ba6805312b0f0622": "projects",
+  "8182d0aa6cfb793d": "monitor",
+  "3cae2fd55f1f9da6": "reasoning",
+  "075bf84a3d0d1e17": "interval",
   "e3e59889b55da4b1": "automatisations",
   "d1b6ae22b856c2b1": "planification",
   "2a2660f4ff5ab85f": "récurrent",
@@ -10807,6 +10813,9 @@
     ]
   ],
   "9f88f92f3dc304d1": "suivi",
+  "02a2c1ebc7233b0e": "vérifications réussies",
+  "4456903b0fe7a3e5": "vérifications en échec",
+  "1ccdf4fc5e883bf8": "vérifications en attente",
   "97210a58e2dd7845": "Appuyez longuement pour les actions.",
   "d9154846aa52a7cf": [
     [
@@ -10912,7 +10921,6 @@
   "08ace06c89b1257e": "Terminer la connexion",
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "84b2622c626d0b01": "Travail des sous-agents",
-  "91d4bb5c268624f3": "Actualiser",
   "4740c38b2edd194d": "Lecture seule. Ces sous-agents ne peuvent pas recevoir de messages.",
   "5a0125dd9241cdec": "Chargement…",
   "292cccd1075abd6e": "Le fournisseur n’a aucune trace des sous-agents lancés par cet appel.",
@@ -11250,7 +11258,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " jetons"],
   "a2195e7a986c1341": "En attente",
   "c2cd1abeed1da46d": "Compactage du contexte",
-  "202218c66cf95127": "Envoyé par T3 Code",
+  "40939eb69aa89f2a": "Envoyé par Wade",
   "c37f986818531665": "Modifier le message en attente",
   "de5331276861cb54": "Copier le message",
   "afe99176d9110617": "Créer un fork depuis cette réponse",
@@ -12042,7 +12050,7 @@
   ],
   "1f8486f9b5a75976": "Impossible d'enregistrer l'accès à l'utilisation",
   "411d9136c9e0dae3": "Afficher l’utilisation des agents ?",
-  "b8621dc367f22530": "T3 Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
+  "2406f6f6d077e121": "Wade lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
   "16d1331d666983ae": "Vous pouvez modifier ce choix pour chaque agent dans Réglages → Fournisseurs, sur le web ou l'ordinateur.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Autoriser",
@@ -12317,7 +12325,7 @@
   "3c3a60f7ed588826": "Cet enregistrement n’a pas pu être lu. Essayez de réenregistrer.",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
   "a10ccb794f8ad2a5": "Installez un modèle de transcription pour cet environnement dans Paramètres → Voix, puis réessayez.",
-  "8aa3e3ac3bbc5255": "Mettez à jour T3 Code pour transcrire dans un environnement.",
+  "d11811dfb52c01bc": "Mettez à jour Wade pour transcrire dans un environnement.",
   "392ddd7038b5cc2b": "Préparation",
   "357e12a1c75e47a0": ["Enregistrement ", ["time"]],
   "ab3942bf93ba68fc": "Transcription",
@@ -12454,7 +12462,6 @@
   "1cddd78588e82fc5": "Discussions",
   "e680f3baa388d993": "Rechercher des tickets",
   "f86e230035fbc5eb": "Filtrer les tickets",
-  "34bb3200495d37ad": "Filtrer les pull requests",
   "51e4c77f8ed218f0": [
     [
       "list",
@@ -12525,11 +12532,10 @@
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "a959d634705a5dc5": "Nouvelle discussion",
   "d818bb7d6e141dec": "Conversations",
-  "266afba0a5935799": "PR",
+  "904fd4e4110a8ee3": "Command",
   "307416b42698c471": "Tickets",
   "7fff1526d95995cd": "Workflows",
   "3230b4dad06dff84": "Utilisation",
-  "d203713c8ff65b1e": "PR",
   "3abbdc3094b1008f": "Guide de revue",
   "05b8028688fb47d5": "Reconnectez-vous ou demandez à une personne ayant un accès en écriture de réessayer.",
   "3fecff5649026a6e": "Rédiger un guide nécessite une connexion et un accès en écriture.",

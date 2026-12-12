@@ -8,8 +8,6 @@ import {
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestListInput,
-  PullRequestUnavailableError,
-  PullRequestOperationError,
   type PullRequestListResult,
   type PullRequestSummary,
 } from "@t3tools/contracts";
@@ -64,43 +62,10 @@ import {
   observePullRequestMetadata,
   newestPullRequestSummary,
   newestDisplayedPullRequestSummary,
-  rememberPullRequestListAnswer,
-  restorePullRequestList,
-  restoredPullRequestList,
   threadPullRequestLinkToSummary,
-  observeFailedPullRequestList,
   usePullRequestList,
   useSharedPullRequestSummary,
 } from "./pullRequests";
-
-it("observes both typed list failures without changing their status or replaying cached timestamps", () => {
-  const listResult: PullRequestListResult = {
-    viewers: {},
-    providers: [],
-    entries: [],
-    errors: [],
-    truncated: false,
-    nextCursors: {},
-  };
-  using clock = vi.spyOn(Date, "now").mockReturnValue(100);
-  for (const error of [
-    new PullRequestUnavailableError({ reason: "cli-unauthenticated", listResult }),
-    new PullRequestOperationError({ operation: "list", detail: "HTTP 403", listResult }),
-  ]) {
-    clock.mockReturnValue(100);
-    const failure = AsyncResult.failure<PullRequestListResult, unknown>(Cause.fail(error));
-    expect(observeFailedPullRequestList(failure)).toEqual({ value: listResult, observedAt: 100 });
-    clock.mockReturnValue(200);
-    expect(observeFailedPullRequestList(failure)?.observedAt).toBe(100);
-    expect(failure._tag).toBe("Failure");
-    expect(observeFailedPullRequestList({ ...failure, waiting: true })).toBeUndefined();
-  }
-  expect(
-    observeFailedPullRequestList(
-      AsyncResult.failure(Cause.fail(new PullRequestUnavailableError({ reason: "cli-missing" }))),
-    ),
-  ).toBeUndefined();
-});
 
 function summary(overrides: Partial<PullRequestSummary> = {}): PullRequestSummary {
   return {
@@ -598,205 +563,6 @@ describe("pull request list answers across a reload", () => {
       }),
   );
 
-  it("restores every environment's first page as one merged list without stale failures or cursors", () => {
-    const storage = makeStorage();
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input },
-      answer([listEntry(1, "2026-07-01T00:00:00Z")]),
-    );
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: remote, input },
-      answer([listEntry(2, "2026-07-03T00:00:00Z")], "gitlab.com"),
-    );
-    const restored = restorePullRequestList(storage, [
-      { environmentId: local, input },
-      { environmentId: remote, input },
-    ]);
-    expect(restored?.entries.map((row) => [row.environmentId, row.number])).toEqual([
-      [remote, 2],
-      [local, 1],
-    ]);
-    expect(restored?.viewers).toEqual({
-      "env-local github.com": "Bilal",
-      "env-remote gitlab.com": "Bilal",
-    });
-    expect(restored?.providers.map((provider) => provider.host)).toEqual([
-      "github.com",
-      "gitlab.com",
-    ]);
-    expect(restored?.errors).toEqual([]);
-    expect(restored?.nextCursors).toEqual({});
-  });
-
-  it("falls back to a fresh read when the browser blocks storage", () => {
-    vi.stubGlobal("window", {
-      get localStorage(): Storage {
-        throw new DOMException("The operation is insecure.", "SecurityError");
-      },
-    });
-    try {
-      expect(restoredPullRequestList([{ environmentId: local, input }])).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("keeps a page of rows and only first-page reads", () => {
-    const storage = makeStorage();
-    const rows = Array.from({ length: 120 }, (_, index) => listEntry(index + 1));
-    rememberPullRequestListAnswer(storage, { environmentId: local, input }, answer(rows));
-    const searched = { ...input, query: "fix" };
-    rememberPullRequestListAnswer(storage, { environmentId: local, input: searched }, answer(rows));
-    const continued = { ...input, cursors: { "pingdotgg/t3code": "cursor-1" } };
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input: continued },
-      answer(rows),
-    );
-    expect(
-      restorePullRequestList(storage, [{ environmentId: local, input }])?.entries,
-    ).toHaveLength(99);
-    expect(restorePullRequestList(storage, [{ environmentId: local, input: searched }])).toBeNull();
-    expect(
-      restorePullRequestList(storage, [{ environmentId: local, input: continued }]),
-    ).toBeNull();
-  });
-
-  it("restores answers kept under a project assignment for a cold start that has none yet", () => {
-    const storage = makeStorage();
-    rememberPullRequestListAnswer(
-      storage,
-      {
-        environmentId: local,
-        input: { ...input, projectIds: [ProjectId.make("project-1")] },
-      },
-      answer([listEntry(1)]),
-    );
-    rememberPullRequestListAnswer(
-      storage,
-      {
-        environmentId: remote,
-        input: { ...input, projectIds: [ProjectId.make("project-2")] },
-      },
-      answer([listEntry(2, "2026-07-03T00:00:00Z")]),
-    );
-    const restored = restorePullRequestList(storage, [
-      { environmentId: local, input },
-      { environmentId: remote, input },
-    ]);
-    expect(restored?.entries.map((row) => [row.environmentId, row.number])).toEqual([
-      [remote, 2],
-      [local, 1],
-    ]);
-  });
-
-  it("shows a pull request once when answers from before a reassignment overlap", () => {
-    const storage = makeStorage();
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input },
-      answer([listEntry(1, "2026-07-01T00:00:00Z")]),
-    );
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: remote, input },
-      answer([listEntry(1, "2026-07-03T00:00:00Z")]),
-    );
-    const restored = restorePullRequestList(storage, [
-      { environmentId: local, input },
-      { environmentId: remote, input },
-    ]);
-    expect(restored?.entries.map((row) => [row.environmentId, row.updatedAt])).toEqual([
-      [local, "2026-07-01T00:00:00Z"],
-    ]);
-  });
-
-  it("keeps a shared repository's rows when it moves to an environment that has not answered yet", () => {
-    const storage = makeStorage();
-    const own = ProjectId.make("project-own");
-    const shared = { ...listEntry(2), projectId: ProjectId.make("project-shared") };
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input },
-      answer([{ ...listEntry(1), projectId: own }, shared]),
-    );
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: remote, input },
-      answer([listEntry(3, "2026-07-03T00:00:00Z")]),
-    );
-    // The shared repository now belongs to the remote environment, which has not answered yet.
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input: { ...input, projectIds: [own] } },
-      answer([{ ...listEntry(1), projectId: own }]),
-    );
-    const restored = restorePullRequestList(storage, [
-      { environmentId: local, input },
-      { environmentId: remote, input },
-    ]);
-    expect(restored?.entries.map((row) => row.number).toSorted()).toEqual([1, 2, 3]);
-  });
-
-  it("keeps one page per environment when retained rows join a partial answer", () => {
-    const storage = makeStorage();
-    const own = ProjectId.make("project-own");
-    const shared = ProjectId.make("project-shared");
-    const rows = (projectId: ProjectId, first: number) =>
-      Array.from({ length: 99 }, (_, index) => ({ ...listEntry(first + index), projectId }));
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input },
-      answer(rows(shared, 1)),
-    );
-    rememberPullRequestListAnswer(
-      storage,
-      { environmentId: local, input: { ...input, projectIds: [own] } },
-      answer(rows(own, 101)),
-    );
-    const restored = restorePullRequestList(storage, [{ environmentId: local, input }]);
-    expect(restored?.entries).toHaveLength(99);
-    expect(restored?.entries.every((row) => row.projectId === own)).toBe(true);
-  });
-
-  it("does not keep grown pages", () => {
-    const storage = makeStorage();
-    const grown = { ...input, limit: 198 };
-    rememberPullRequestListAnswer(storage, { environmentId: local, input: grown }, answer([]));
-    expect(restorePullRequestList(storage, [{ environmentId: local, input: grown }])).toBeNull();
-  });
-
-  it("forgets whole scopes, never one environment of a scope that is kept", () => {
-    const storage = makeStorage();
-    const scoped = (projectIndex: number) => ({
-      ...input,
-      projectId: ProjectId.make(`p-${projectIndex}`),
-    });
-    for (let projectIndex = 0; projectIndex < 9; projectIndex++) {
-      for (const [offset, environmentId] of [local, remote].entries()) {
-        rememberPullRequestListAnswer(
-          storage,
-          { environmentId, input: scoped(projectIndex) },
-          answer([listEntry(projectIndex * 2 + offset + 1, `2026-07-0${2 - offset}T00:00:00Z`)]),
-        );
-      }
-    }
-    const restore = (projectIndex: number) =>
-      restorePullRequestList(storage, [
-        { environmentId: local, input: scoped(projectIndex) },
-        { environmentId: remote, input: scoped(projectIndex) },
-      ]);
-    expect(restore(0)).toBeNull();
-    for (let projectIndex = 1; projectIndex < 9; projectIndex++) {
-      expect(restore(projectIndex)?.entries.map((row) => row.environmentId)).toEqual([
-        local,
-        remote,
-      ]);
-    }
-  });
-
   it("names the environment whose list failed while the others' rows still show", () => {
     listAnswers.set(local, Atom.make(AsyncResult.success(answer([listEntry(1)]))));
     listAnswers.set(
@@ -850,17 +616,5 @@ describe("pull request list answers across a reload", () => {
     } finally {
       for (const unmount of unmounts) unmount();
     }
-  });
-
-  it("removes the composite snapshots it replaced", () => {
-    const storage = makeStorage();
-    storage.held.set("t3.pullRequests.list:env-local,env-remote", "{}");
-    storage.held.set("t3.pullRequests.list:env-local", "{}");
-    storage.held.set("t3.other", "kept");
-    rememberPullRequestListAnswer(storage, { environmentId: local, input }, answer([]));
-    expect(
-      [...storage.held.keys()].filter((key) => key.startsWith("t3.pullRequests.list:")),
-    ).toEqual([]);
-    expect(storage.held.get("t3.other")).toBe("kept");
   });
 });

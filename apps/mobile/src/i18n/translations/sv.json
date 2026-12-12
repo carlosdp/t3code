@@ -16,10 +16,10 @@
   "ece7c59acc26a52f": "Löser deltan",
   "72ff7998c0bc5796": "Checkar ut filer",
   "f999afca00c8768e": "Har stannat",
-  "1c0b60942485e277": [["organization"], " hanterar uppdateringar av T3 Code."],
-  "3790963245580be2": [
+  "aa1db0d6ea4f4b9d": [["organization"], " hanterar uppdateringar av Wade."],
+  "cd7577b607dbef7f": [
     ["organization"],
-    " hanterar uppdateringar av T3 Code. Bara stabila versioner kan installeras."
+    " hanterar uppdateringar av Wade. Bara stabila versioner kan installeras."
   ],
   "78f24f0bffc911e5": [["organization"], " begränsar trådar till Övervakat."],
   "3d01047596ba4f86": [["organization"], " begränsar trådar till Godkänn ändringar automatiskt."],
@@ -57,7 +57,7 @@
   "173fdc5b4643db9d": "Inte installerad på den här datorn.",
   "844111bf06abda7b": "Behöver åtkomst till nyckelringen för att läsa sina cookies.",
   "5200d1e06ba2b6af": "Ingen krypteringsnyckel i nyckelringen. Logga in i webbläsaren en gång och försök sedan igen.",
-  "5ca851d41763ed6e": "Ge T3 Code Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
+  "3f7e579d927203a8": "Ge Wade Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
   "0014fd338f658c7e": "Avsluta webbläsaren först så att dess cookie-databas kan läsas.",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
   "d8429a8868b599d8": "Systemets nyckelring kunde inte nås. Kontrollera att skrivbordets nyckelring körs och är upplåst och försök sedan igen.",
@@ -2613,23 +2613,23 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "Den här klienten kräver en nyare server. Uppdatera T3 Code på ",
+  "4d054b613c1d6613": [
+    "Den här klienten kräver en nyare server. Uppdatera Wade på ",
     ["host"],
     " för att ansluta."
   ],
   "061db4286660c980": "Den här enheten är offline",
   "7ada273df5553bca": "Den här enheten läser fortfarande in sin T3 Connect-inloggning",
   "bc1e9f13486ec3a5": [["host"], " väntar på att någon ska godkänna den här enheten"],
-  "48914c27b7c236c1": [["host"], " kör en äldre T3 Code"],
+  "bf334c8c5c36e926": [["host"], " kör en äldre Wade"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "7f1fbbeca06af652": [["host"], " är inte länkad till ditt T3 Connect-konto"],
   "a74cb03733de05dd": "T3 Connect returnerade ett fel",
   "9cb566bb725d2984": ["Tunneln för ", ["host"], " håller fortfarande på att konfigureras"],
   "57dea97fc7fb406f": ["T3 Connect är inte aktiverat för ", ["host"]],
   "ec84381209552a7a": ["Tunneln för ", ["host"], " är offline"],
-  "ff7dd3aab2eb7853": ["Tunneln fungerar, men T3 Code på ", ["host"], " svarade inte"],
-  "d5e292bd317ce0f5": ["T3 Code på ", ["host"], " skickade ett oväntat svar"],
+  "0f35a70aeeccd634": ["Tunneln fungerar, men Wade på ", ["host"], " svarade inte"],
+  "84e8c2e35511fa0e": ["Wade på ", ["host"], " skickade ett oväntat svar"],
   "1eaee247ae41504e": ["Tunneladressen för ", ["host"], " kunde inte slås upp"],
   "e10f24b8aaffb6cc": ["Den säkra anslutningen till tunneln för ", ["host"], " misslyckades"],
   "89afd6fd3f7e1da0": ["Tunneln för ", ["host"], " nekade anslutningen"],
@@ -2639,16 +2639,16 @@
   "c987a6d0235cc6c4": "Den här enheten når inte T3 Connect",
   "8f820ec6dbabefd2": ["Den här enheten når inte tunneln för ", ["host"]],
   "5ec39810fe974f5c": ["T3 Connect kunde inte nå tunneln för ", ["host"]],
-  "51ae508ed80acee6": ["T3 Code på ", ["host"], " godtog inte den här enheten"],
-  "0bdc021cb93821d7": ["T3 Code på ", ["host"], " svarade inte"],
+  "b6d7c190fe595360": ["Wade på ", ["host"], " godtog inte den här enheten"],
+  "a9a18440c6fbc82a": ["Wade på ", ["host"], " svarade inte"],
   "bb54c41bcdcd711b": [
     "Öppna Inställningar > Delning och åtkomst på ",
     ["host"],
     " eller kör `t3 connect status`."
   ],
-  "b3fb340aca1c3cf1": "Anslut den här enheten till internet. T3 Code återansluter av sig själv.",
-  "6c121f1343c70355": "Vänta en stund. T3 Code försöker igen av sig själv.",
-  "50aa3d832d08ed63": "Om den fortsätter att vänta, läs in igen eller starta om T3 Code på den här enheten.",
+  "0f5929da85db20f1": "Anslut den här enheten till internet. Wade återansluter av sig själv.",
+  "4a07810a3b7d2792": "Vänta en stund. Wade försöker igen av sig själv.",
+  "c7042fff8a4ce9ce": "Om den fortsätter att vänta, läs in igen eller starta om Wade på den här enheten.",
   "d8acbd125d2486c5": [
     "Öppna Inställningar > Delning och åtkomst på en enhet som redan är ansluten till ",
     ["host"],
@@ -2668,7 +2668,7 @@
     ["host"],
     "."
   ],
-  "2cdb53a074eaf3e2": ["Uppdatera T3 Code på ", ["host"], "."],
+  "59907b744bcc19ce": ["Uppdatera Wade på ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
@@ -2680,18 +2680,18 @@
     ["host"],
     " och aktivera T3 Connect."
   ],
-  "5aa542d96a0586e4": "Vänta en minut. T3 Code försöker igen av sig själv.",
-  "da20a85d67fc4a71": "Vänta några minuter. T3 Code försöker igen av sig själv.",
+  "b4d895f4dd332006": "Vänta en minut. Wade försöker igen av sig själv.",
+  "4dd2d4d529895be4": "Vänta några minuter. Wade försöker igen av sig själv.",
   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
-  "22c061bbf746d551": ["Se till att ", ["host"], " är vaken och att T3 Code körs på den."],
+  "443344b43dfb35bf": ["Se till att ", ["host"], " är vaken och att Wade körs på den."],
   "39eb7a38b5f05efa": [
     "Ett VPN eller en Tailscale-exitnod på ",
     ["host"],
     " kan blockera tunneln (port 7844). Stäng av det eller tillåt tunneln."
   ],
-  "3819e28f9f4791d8": ["Öppna eller starta om T3 Code på ", ["host"], "."],
+  "8a9222a8c83adadb": ["Öppna eller starta om Wade på ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Se till att ", ["host"], " är vaken och online."],
-  "66be29976146fa46": "Starta om T3 Code på den här enheten.",
+  "685d407c3ec825e2": "Starta om Wade på den här enheten.",
   "a06bdd94d9a766d7": [
     "Om det fortsätter att misslyckas, ta bort ",
     ["host"],
@@ -2709,11 +2709,11 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Se till att T3 Code körs på ", ["host"], "."],
+  "04caed63f5223138": ["Se till att Wade körs på ", ["host"], "."],
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
   "d794ec1b0592d85a": "Den här enheten",
   "febd60fc49e52e52": ["Tunnel för ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code på ", ["host"]],
+  "aa8a05b1265fe6c7": ["Wade på ", ["host"]],
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -2731,8 +2731,8 @@
     ["connectionId"],
     " är inte tillgänglig."
   ],
-  "14c3786a3f156c23": [
-    "Den här adressen kör nu en annan T3 Code-installation (",
+  "ebaef9560e2d2d17": [
+    "Den här adressen kör nu en annan Wade-installation (",
     ["actual"],
     ", inte ",
     ["expected"],
@@ -2759,7 +2759,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code på ", ["host"], " var för upptagen för att svara."],
+  "7a14eef1e2dffdd9": ["Wade på ", ["host"], " var för upptagen för att svara."],
   "8abbb805af80b2a5": "Uppgifterna för parkopplingen är ogiltiga.",
   "f0d1a3ad1f6a872f": [
     "Den adressen leder till ",
@@ -2770,12 +2770,12 @@
   "78b74c9039fcde9a": "Bara sparade bearer-miljöer kan redigeras.",
   "3aebd53b885b54da": "Den sparade bearer-uppgiften är inte tillgänglig.",
   "91944040850cf263": "Miljöns etikett får inte vara tom.",
-  "b621c5f18bf15dbe": [
-    "Uppdatera T3 Code på ",
+  "d6b93e46a51a0416": [
+    "Uppdatera Wade på ",
     ["host"],
     " manuellt; det kan inte uppdatera sig självt."
   ],
-  "eb5348123c451d7e": [["host"], " kom inte tillbaka med en kompatibel version av T3 Code."],
+  "6af916b35fbd2ef1": [["host"], " kom inte tillbaka med en kompatibel version av Wade."],
   "967e098b5f1cd486": "Tillgänglig",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Ansluter...",
@@ -2909,7 +2909,7 @@
   "95690dfe04bff138": ["Reläet råkade ut för ett internt fel (", ["reason"], ")."],
   "451052f59781a678": "Reläet fick timeout innan begäran var klar (HTTP 504). Försök igen om några minuter. Om det fortsätter att misslyckas, kopiera spårnings-ID:t när du rapporterar det.",
   "cd1b7f7fe4209f60": ["Reläet returnerade en oväntad HTTP ", ["status"], "."],
-  "9aaa21da01497d8d": "Har varit offline ett tag, så dess T3 Connect-tunnel togs bort. Starta T3 Code på den datorn och uppdatera till den senaste versionen för att återansluta.",
+  "52a80b4cea884523": "Har varit offline ett tag, så dess T3 Connect-tunnel togs bort. Starta Wade på den datorn och uppdatera till den senaste versionen för att återansluta.",
   "2047a3b7ca77f365": "Kunde inte läsa in reläets DPoP-bevisnyckel.",
   "9516251633488486": "Tidsgränsen nåddes vid utbyte av reläets DPoP-åtkomsttoken.",
   "1860144bdea16f13": "Tidsgränsen nåddes vid listning av reläets miljöer.",
@@ -3279,12 +3279,12 @@
   "94e485621988ab44": ["Sökväg: ", ["path"]],
   "ff56417bdb195448": ["Miljö: ", ["environment"]],
   "d4c2ae84e841347e": ["Det här tar bort ", ["count"], " grupperade projektposter."],
-  "883dcb0264d65bf1": "De trådarna och eventuella arkiverade trådar tas bort från T3 Code. Leverantörssessioner behålls.",
-  "f8991a490732b907": "Eventuella arkiverade trådar tas bort från T3 Code. Leverantörssessioner behålls.",
+  "6caac919a2e2f6d7": "De trådarna och eventuella arkiverade trådar tas bort från Wade. Leverantörssessioner behålls.",
+  "eacbf991718f45fa": "Eventuella arkiverade trådar tas bort från Wade. Leverantörssessioner behålls.",
   "bebcd316dae945d9": "Det här tar bara bort projektposterna, inte filerna på disken.",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
-  "fc2ffe5f298d89fa": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna T3 Code igen.",
+  "181ad4d08f02f399": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna Wade igen.",
   "f35ed412353e4761": "Miljön svarade inte på PR-begäran.",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
   "d08ccb18ce9f350f": "Miljöns HTTP-anslutning är inte klar.",
@@ -3524,7 +3524,7 @@
   "86fd5e56fce46f08": "Konfigurerad hook",
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
-  "ec72bcb7a2beb08b": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T3 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "26e9b61982627f15": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. Wade kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
   "1c7d050a23500052": [
     [
       "count",
@@ -5459,15 +5459,15 @@
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
-  "1d532ae8b2574e59": [
+  "64edd20945fffe57": [
     "Den här prompten är längre än ",
     ["maxLength"],
-    " tecken, så T3 Code öppnade den inte."
+    " tecken, så Wade öppnade den inte."
   ],
-  "6c259b0d84925fb1": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. T3 Code öppnade den inte.",
-  "5ce2e1997e265e92": "Den här länken pekar på en pull request som T3 Code inte kan läsa.",
+  "09dfa1deb53b0ff7": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. Wade öppnade den inte.",
+  "11b36fb487337c4a": "Den här länken pekar på en pull request som Wade inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
-  "a1c2c8fb58478ef7": "Den här länken pekar på ett repo som T3 Code inte kan läsa.",
+  "db6791464f3f1fbf": "Den här länken pekar på ett repo som Wade inte kan läsa.",
   "f6dd82054d2c8b75": [
     "När du stoppar skickar ",
     ["environment"],
@@ -5726,6 +5726,7 @@
   "fabf341453338782": "Tangentbord",
   "c9fdb65e43b1029c": "Röst",
   "16da8b4d8924a6a2": "Chatt",
+  "23cc5aaa9124554a": "Command",
   "c1d65ff684515b18": "Schemalagda uppgifter",
   "323911d52a848a99": "Ny schemalagd uppgift",
   "e16a5f04ad34bea6": "Redigera schemalagd uppgift",
@@ -5761,7 +5762,7 @@
   "5d4dcc8a1fbee6bf": "Förhandsversion",
   "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
-  "4dff75c6cde64b6e": "T3 Code, trådar",
+  "7491f044655785b5": "Wade, trådar",
   "fef8fba3d31d6e90": ["Försök ladda upp ", ["name"], " igen"],
   "c487d01b5d9e8bf4": ["Laddar upp ", ["name"], ", ", ["percent"], " %"],
   "6958c12e7c5bf16f": "Försök igen",
@@ -6766,12 +6767,12 @@
     ["reason"],
     " Du kan fortfarande använda den strömmade webbläsaren för den här fliken."
   ],
-  "dfeb121b3d5b58c6": ["Uppdatera T3 Code på ", ["environment"]],
+  "da2fe74fa6ad7cc1": ["Uppdatera Wade på ", ["environment"]],
   "75468727bc97f171": ["Inte ansluten till ", ["environment"]],
   "ef0966762e0bc8a2": ["Kan inte nå ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "dba07d772fed6e79": [
     ["environment"],
-    " kör en version av T3 Code som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
+    " kör en version av Wade som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
   ],
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
@@ -6852,7 +6853,7 @@
   "d3525873a1d4f72a": "Ny flik",
   "a7ddc2e3231f2462": "Uppdatera miljöer",
   "b7a9f45c51f95881": ["Logga in på ditt T3-konto för att konfigurera ", ["product"], "."],
-  "bb42e5259b4a0da4": "Hjälper T3 Code-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, prompter eller din kod. Du kan ändra det under Inställningar > Om T3 Code > Diagnostik.",
+  "fb6fa63efdab1104": "Hjälper Wade-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, prompter eller din kod. Du kan ändra det under Inställningar > Om Wade > Diagnostik.",
   "ec88a8212d95fe67": "Visa inte det här igen",
   "e6c774f715d65012": "Länkdatumet är inte tillgängligt",
   "94faa9bf76c95da8": ["Länkad ", ["date"]],
@@ -6929,6 +6930,122 @@
   "0bb9f236205a2fd7": ["Kunde inte hämta miljöns länkbevis: ", ["detail"]],
   "e2899c8054fbb173": "Kunde inte konfigurera miljöns reläåtkomst.",
   "c378c8beacc25fb8": ["Kunde inte konfigurera miljöns reläåtkomst: ", ["detail"]],
+  "0d7cecfb8873b6c3": "On track",
+  "0325345a208bc875": "Active",
+  "969c6dfdfacd5f51": "Needs attention",
+  "e2409a74e480d0c1": "Blocked",
+  "786a27973895e08f": "Wrapping up",
+  "fd7c6e62cf75edb9": "Refresh Command",
+  "205a3e1c79dcc777": "Command settings",
+  "a20baba0c6f9c47f": "Anslut en miljö",
+  "302ebb30a51216dc": "Command monitors running threads across your connected machines and builds live visual project briefings.",
+  "cdb305d7c5065a39": "Tråd",
+  "cc90c83fc96a6415": "Refreshing",
+  "91d4bb5c268624f3": "Uppdatera",
+  "6fdade57aa8b63bf": "Set up Command",
+  "152d0ea576f1f771": "No active project views yet",
+  "4882c11f14614b2b": "Pick an agent, model, and reasoning level in Command settings to start automatic visual project briefings.",
+  "7eee13a265ea4646": "Run a sweep to scan your active threads across all machines and generate live project briefings.",
+  "b0500f1fd7dd55d1": "Run sweep now",
+  "de60f43f1f5fb67f": [
+    "Active threads (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "ed7c6fd1583d92d0": "Refreshing project views…",
+  "1b20c62ea6a79034": [
+    {
+      "t": "Plural",
+      "i": 1,
+      "d": {
+        "b": {
+          "one": {
+            "t": "C2",
+            "i": 2,
+            "c": [
+              {
+                "i": 3,
+                "v": "v"
+              },
+              " project"
+            ]
+          },
+          "other": [
+            {
+              "i": 2,
+              "v": "v"
+            },
+            " projects"
+          ]
+        },
+        "t": "p"
+      }
+    },
+    " ",
+    "·",
+    " ",
+    {
+      "t": "Plural",
+      "i": 2,
+      "d": {
+        "b": {
+          "one": {
+            "t": "C3",
+            "i": 3,
+            "c": [
+              {
+                "i": 4,
+                "v": "v"
+              },
+              " active thread"
+            ]
+          },
+          "other": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " active threads"
+          ]
+        },
+        "t": "p"
+      }
+    },
+    " ",
+    "·",
+    " ",
+    {
+      "t": "Plural",
+      "i": 3,
+      "d": {
+        "b": {
+          "one": {
+            "t": "C4",
+            "i": 4,
+            "c": [
+              {
+                "i": 5,
+                "v": "v"
+              },
+              " machine"
+            ]
+          },
+          "other": [
+            {
+              "i": 4,
+              "v": "v"
+            },
+            " machines"
+          ]
+        },
+        "t": "p"
+      }
+    }
+  ],
+  "5d002565b041b6be": "Loading Command…",
   "0252bf89fc49c890": "Av",
   "1ae1c265cf9f96a7": "Spårnings-id:",
   "4bd35765a78a3771": ["Hantera ", ["environment"]],
@@ -6938,13 +7055,13 @@
   "a35685d9ad9de747": "Läser in länkade molnmiljöer.",
   "91ca3ba7b2f9d6b6": "Inga ytterligare länkade molnmiljöer.",
   "25ac3bfd75b701a9": ["Ny enhet inloggad på ", ["environment"]],
-  "dc169b011b0738a6": [
+  "587a1ee368a47542": [
     ["device"],
     " anslöt via ",
     ["product"],
-    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i T3 Code på den datorn."
+    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i Wade på den datorn."
   ],
-  "c8b9648b261cadc6": [
+  "9e75d98cd55adb9d": [
     [
       "count",
       "plural",
@@ -6955,7 +7072,7 @@
     ],
     " anslöt via ",
     ["product"],
-    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i T3 Code på den datorn."
+    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i Wade på den datorn."
   ],
   "f4482215b2e1d77f": "Begäran väntar inte längre",
   "e6ba1e177afbaf94": "Den har gått ut eller besvarats någon annanstans.",
@@ -7270,14 +7387,14 @@
   "b769ecfb64585798": "Kraschrapporter",
   "dc7bb245682702c3": "Skicka kraschrapporter",
   "ca49803f0ea85df9": "Anslutningsdiagnostik",
-  "e98d7b1583b5057c": [
+  "a8ea6118ceb5298f": [
     "När appen ansluter till en dator via ",
     ["product"],
-    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till T3 Code-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
+    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till Wade-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
   ],
   "93eb8ae0bf209025": "Läser kraschloggen…",
   "4429ccae147b2b2f": "Klistra in rapporten i ett GitHub-ärende. Den innehåller appversionen, JavaScript-felmeddelandet och komponentstacken. Felmeddelanden kan citera värden från appen, så läs igenom den innan du delar den.",
-  "58df920ec2681250": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till T3 Code-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
+  "75815a6177f31942": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till Wade-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
   "1dd993097b000338": "Kunde inte visa diffen",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "6303d25312581389": "Försök med diffen igen",
@@ -7490,9 +7607,9 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "54088d2b7b56b87b": [
+  "5a234b91553f653d": [
     ["free"],
-    " kvar där T3 Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
+    " kvar där Wade sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
@@ -7743,10 +7860,9 @@
   "6d1d1257c22978e4": "Inga matchande ärenden",
   "06f372b474ad4cc7": "Miljön är offline",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
-  "a20baba0c6f9c47f": "Anslut en miljö",
   "ae0851d12d2bdf5d": "Ärenden från dina miljöers projekt visas här.",
   "d499607681259951": "Anslut igen för att läsa in ärenden.",
-  "129754340233135d": "Uppdatera miljöns T3 Code-server för att bläddra bland ärenden.",
+  "a520944eedce3dbc": "Uppdatera miljöns Wade-server för att bläddra bland ärenden.",
   "6302509a41c43566": "Lägg till en miljö i Inställningar för att bläddra bland dess ärenden.",
   "fc6d5dcb13f10325": "Den här enheten får inte ändra versionshantering i den här miljön.",
   "e3637d4c1e914b96": "Anslut igen för att göra ändringar.",
@@ -7776,11 +7892,9 @@
   "cf0225a9a4404255": "Sidofältet kunde inte visas",
   "861840a810a02123": "Dölj sidofältet",
   "8ec215d16420c7ad": "Välj en inställning",
-  "6f8e69a7f5021c9c": "Välj en pull request",
   "cb0dfc74bf4b1a47": "Välj ett ärende",
   "0d58d7191072afa1": "Välj en tråd",
   "8ab0b82371b72126": "Välj en sida i sidofältet.",
-  "73c0b71886204b98": "Välj en pull request i sidofältet för att granska den.",
   "df7afcdf1b878813": "Välj ett ärende i sidofältet för att läsa det.",
   "79dc52c991659484": "Välj en tråd i sidofältet eller starta en ny tråd.",
   "53c4c5ac161a2ca9": "Välj en tråd i sidofältet eller starta en ny uppgift.",
@@ -8106,16 +8220,6 @@
   ],
   "bfa2f673593efc5c": "Inga textändringar tillgängliga.",
   "e2fb20ffcf133b45": "Ändrade filer",
-  "301b6a247f93d3b3": "Sök författare",
-  "b7593803ebac3aeb": "Filtrera efter författare",
-  "91d9b01ea9009bb3": "Stäng etikettfiltret",
-  "23f502eecfad76da": "Stäng författarfiltret",
-  "ce89e5688d38d96b": "Rensa etikettsökningen",
-  "9717a51a17fd5411": "Rensa författarsökningen",
-  "11bcecdb3aa5806e": "Inga matchande författare",
-  "437648969f55db6f": "Värden svarade inte. Försök igen om en stund.",
-  "cc0cae803c3b94fd": "Sök bland etiketterna i de repon som listan omfattar.",
-  "e318789916f3d4fc": "Sök efter personer via namn eller användarnamn hos reponas värdar.",
   "bac7725617e0f96f": "Redigera granskningskommentar",
   "ebabfd5ade14ab44": "Granskningskommentar",
   "cd67e5a8864abc63": "Spara utkast",
@@ -8134,79 +8238,10 @@
   "6e92f493282cda43": ["Kunde inte ta bort ", ["labels"]],
   "3bb1fedda0fd40c2": "Etiketter",
   "7766a956419c9155": "Stäng etiketter",
+  "ce89e5688d38d96b": "Rensa etikettsökningen",
   "ab5a84914ebe86c8": "Repot har inga etiketter",
   "862d00ab76b04937": "Skapa etiketter hos leverantören för att använda dem här.",
   "4c2d1fc98c26cca8": "Repot har fler etiketter än vad som listas här. Tillämpa resten hos leverantören.",
-  "a9db3324e786f4a0": "Öppna",
-  "bd8767b2d7624e12": "Stängda",
-  "a39354fa42762173": "Mergade",
-  "7c1807136c3a6c13": "Alla PR",
-  "b5f2037327e4dd8b": "Din granskning",
-  "715795882962d7ce": "Av dig",
-  "3492191c39f93e14": "Alla utkast",
-  "497c9e51db9e4bce": "Bara utkast",
-  "2d1a5f9429b12bf0": "Dölj utkast",
-  "0568df9cac2ba75c": "Alla granskningar",
-  "8a7a1bd1c71a8b0c": "Godkända",
-  "b2278352631abb42": "Ändringar begärda",
-  "b2ba395d5f642f3f": "Granskning krävs",
-  "dc7b9a7105f8a050": "Inga granskningar",
-  "22e86c320ddd2541": "Alla kontroller",
-  "d82c798dc86b7efd": "Godkända",
-  "cc499174112e9433": "Misslyckade",
-  "966ec889649149e8": "Godkända kontroller",
-  "00fc5b2c45e1e66c": "Misslyckade kontroller",
-  "17b859921fce5ab1": "Senast skapade",
-  "093d5b4900e8179d": "Äldst uppdaterade",
-  "a64c7bd52cb72534": "Utkast",
-  "b5d62a74089a2228": "Granskningar",
-  "14a6a3829120a098": "Kontroller",
-  "5ca269bd41ae5dd4": "Projekt",
-  "e81ec06986c421be": "Sök etiketter…",
-  "b6d5f10b268ac6b6": "Alla etiketter",
-  "3bd77b55e2b9019f": "Sök författare…",
-  "dac8cc2bfccf298c": "Alla författare",
-  "2f268cdafba84d0a": "Jag",
-  "5d330bbc9723eef1": "Miljö",
-  "db75c621532c2eac": "Tillstånd",
-  "1a855e24dac40594": "Delaktighet",
-  "108fa6b54798773b": "Etiketter",
-  "22476fd7e2407d46": "Författare",
-  "7bfe6d72241ff293": "Filter",
-  "94420f8b8513354b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Filter, ", ["count"], " aktivt"],
-        "other": ["Filter, ", ["count"], " aktiva"]
-      }
-    ]
-  ],
-  "dcd869ab1f995672": "Fler filter",
-  "dd4fa45481f39c2a": "Välj miljö för pull requests",
-  "02a2c1ebc7233b0e": "kontroller godkända",
-  "4456903b0fe7a3e5": "kontroller misslyckas",
-  "1ccdf4fc5e883bf8": "kontroller väntar",
-  "5c1d2b6a4c2adc66": "Kontroller godkända",
-  "157fff4c984665e4": "Kontroller misslyckas",
-  "0ebc3a7fd7185e43": "Kontroller väntar",
-  "26323b7aa6213dd0": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " ",
-    ["number"]
-  ],
-  "f1a92226021b1db2": "Privat",
-  "fd57edb494033050": ["stack ", ["position"], " av ", ["size"]],
-  "786ba7fdc0d8c3cb": "Dubbeltryck för att öppna. Tryck och håll för snabbåtgärder.",
   "66f3d1a4e9616bf6": ["Visa bilaga: ", ["caption"]],
   "6121a350c9f27859": "Återanslut för att merga.",
   "07f72dac46253206": "Miljön kan visa stackar men inte merga dem.",
@@ -8382,6 +8417,7 @@
   "17f5121169a348db": "Försök slå upp stacken igen",
   "9d1499418219e1eb": "Läser in detaljer för pull request",
   "9ff8fea51677383d": "Kontrollerna är klara",
+  "157fff4c984665e4": "Kontroller misslyckas",
   "e4069c27c3532b77": "Kontrollerna körs",
   "27e71ebb36b13ff4": "Kontroller",
   "ce1b5bbd4fb7b003": "Granskningar",
@@ -8498,6 +8534,7 @@
   "f9d3c8aa453829ce": "Tryck på någon för att begära en granskning. Tryck på en begärd granskare för att ta bort begäran. Ändringarna skickas när du stänger det här bladet.",
   "8d3770f150f0bcb4": "Begärd",
   "fff1c3d17603f394": "Leverantören accepterar ett granskar-id men kan inte lista kandidater.",
+  "f1a92226021b1db2": "Privat",
   "bfafbe8a8ebfd36d": ["Kopiera basgrenen ", ["branch"]],
   "740484ce384a4e99": ["Kopiera huvudgrenen ", ["branch"]],
   "aab252b6f21fd9e3": "Redigera",
@@ -8679,6 +8716,7 @@
   "1181fa7e29e65192": "Okänd granskare",
   "935cb589bd5676b6": "Godkänd före den senaste committen",
   "8b02c56cb2c0466e": "Godkänd",
+  "b2278352631abb42": "Ändringar begärda",
   "5a1271fb492ed596": "Kommenterad",
   "ab976ceff43cea22": "Inaktuell",
   "6646c4deecd326f1": [["login"], ", granskning begärd"],
@@ -8751,16 +8789,6 @@
   ],
   "29f0824614831f53": "Översikt",
   "62c3b9089374dccf": "Mer aktivitet finns hos leverantören.",
-  "536afa69113b3cdc": "PR:er som väntar på min granskning",
-  "627487be0e11d5fd": "Miljö",
-  "a33449919483e344": "Läser in fler pull requests",
-  "a589406d363b1dd7": "Försök läsa in fler pull requests igen",
-  "a4eda188f4f06e36": "Läs in fler pull requests",
-  "cbfec98cfb7088bb": "Kunde inte läsa in pull requests",
-  "76f19bbff9d34c06": "Inga matchande pull requests",
-  "d289eb0bd431a35a": "Återanslut för att läsa in pull requests som inte är sparade på den här enheten.",
-  "d8d33036a2394ac1": "Pull requests från de valda miljöernas projekt visas här.",
-  "263bd7018f7790f3": "Lägg till en miljö i Inställningar för att bläddra bland dess pull requests.",
   "247651a96f65337f": [
     {
       "i": 1,
@@ -8951,20 +8979,10 @@
   "f6c74e8a09b35ab9": "Ändringar",
   "ebb18a7a7d62c401": "Godkänd",
   "218e27e503f25235": "Granskningar godkända",
+  "b5f2037327e4dd8b": "Din granskning",
   "205d0815dc742152": "Din granskning begärd",
   "1fa0046331b64509": "Granskning",
-  "e21086c6eecee99f": [
-    ["additions"],
-    " tillägg, ",
-    [
-      "deletions",
-      "plural",
-      {
-        "one": [["deletions"], " borttagning"],
-        "other": [["deletions"], " borttagningar"]
-      }
-    ]
-  ],
+  "b2ba395d5f642f3f": "Granskning krävs",
   "936d9a0e60f04dcf": [
     "Den här ",
     [
@@ -9143,35 +9161,6 @@
   "f3174755b76d201b": ["Klar: ", ["title"]],
   "bffbde386696893e": "Kunde inte spara beskrivningen",
   "f8b4193df470d2e8": "Kunde inte uppdatera visade filer.",
-  "181a346ebbedf4a6": "Kunde inte gå vidare i listan. Försök igen.",
-  "6c1c9d5885e3d6a0": "Kunde inte läsa in pull requests.",
-  "8e1b052f6dc6a560": [
-    "Granskningsbegäranden är inte tillgängliga för den här ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    "."
-  ],
-  "98141544df8970b5": [
-    "Den här åtgärden är inte tillgänglig för den här ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    "."
-  ],
-  "7e01c6d3a2e1ad75": [["action"], "?"],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "537d193b2147db20": "Underhållare kan pusha till den här grenen. Om din fork har arbetsflöden kan det också ge åtkomst till dess hemligheter.",
   "67f3bf55b1e3c2b9": "Kunde inte återställa granskningsutkast. Öppna skärmen igen för att försöka på nytt.",
@@ -9221,6 +9210,7 @@
   "7a5d1c9379d91c1d": "Senaste omgången",
   "7e1351b99dc87a64": "Omgång",
   "5278f972c1aa05e9": "Repo",
+  "627487be0e11d5fd": "Miljö",
   "2d6b4e67d9dec4b0": "Inga granskningsdiffar",
   "7d35634b7d263808": "Tråden har inga färdiga omgångsdiffar och worktree-diffen är tom.",
   "5e23ec9df03ed48a": "Inga ändringar",
@@ -9469,6 +9459,25 @@
   "e29224da859cdcd9": "Poster i offlinecachen visas här när miljöer har använts.",
   "0f8f21eb6c71c604": "Att rensa cacher tar aldrig bort miljöanslutningar, autentiseringsuppgifter, kontodata eller utseendeinställningar.",
   "66c6b478f21bc67a": "Klientlagringen är tillfälligt otillgänglig. Försök igen efter att ha startat om appen.",
+  "3cbac41eddac50a5": "Monitor",
+  "686586ddb82d1edc": "Command keeps a persistent agent thread that monitors active work across connected machines and maintains visual-first project briefings.",
+  "3c4e992d09d76ddd": "Automatic monitoring",
+  "08a721a92430789f": "Agent, model & reasoning",
+  "2170302ca69252e1": "Refresh interval",
+  "ea11cc4b2e5853c4": "Varje timme",
+  "762beee4444cebf7": ["Every ", ["minutes"], " minutes"],
+  "53aeeef9f110a5b8": "Reset Command thread",
+  "30436c2b9d8fb3d0": "Command model",
+  "6a8eb002d70c2a5f": "Default model",
+  "b01814887f7b1175": "Connect an environment to configure Command.",
+  "758b9294971823d4": [
+    "Environment ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is not connected."
+  ],
   "3bc87e304318762a": "Åtgärden kunde inte slutföras. Försök igen.",
   "d1ea933de69c01dd": "Uppdatera miljön?",
   "c83f1bb3e7755ff6": [
@@ -9828,7 +9837,6 @@
   "73c678900f43eb97": "Körningar delar en tråd, var och en i en ny session utan kontext från tidigare körningar. Den första körningen startar tråden. Om den tas bort tas även den här uppgiften bort.",
   "5e40373706a2f8cd": "Körningar delar en tråd, var och en i en ny session utan kontext från tidigare körningar. Om den tas bort tas även den här uppgiften bort.",
   "77a5ed2fca169850": "Körningar hamnar i",
-  "cdb305d7c5065a39": "Tråd",
   "9d1b5fc49478c312": "Startas av den första körningen",
   "d4b2f7ee5a355f8b": "Arbetsyta",
   "a7b5526677a20ae6": "Kör i",
@@ -10119,7 +10127,7 @@
   "67b629d0f2dcabdb": "När jag ber om det",
   "0c642bfe7530bfda": "När du ber om det visas en kort rapport som du kan godkänna och skicka.",
   "7649181bd2173f19": "Automatisk",
-  "1c3550ca6f3e631a": "Agenter rapporterar även problem med T3 Code som de själva stöter på.",
+  "41b12fa646333853": "Agenter rapporterar även problem med Wade som de själva stöter på.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
@@ -10200,7 +10208,6 @@
       }
     ]
   ],
-  "ea11cc4b2e5853c4": "Varje timme",
   "86df38dc79ddadb3": [
     [
       "count",
@@ -10340,6 +10347,12 @@
   "5e1c8b8b6c8dc95c": "föredragen mikrofon",
   "344f18b7e0c9de55": "mikrofonordning",
   "854d61dc6458ad00": "bluetooth",
+  "c534b798ff093767": "command",
+  "b0e22b67cd28131a": "dashboard",
+  "ba6805312b0f0622": "projects",
+  "8182d0aa6cfb793d": "monitor",
+  "3cae2fd55f1f9da6": "reasoning",
+  "075bf84a3d0d1e17": "interval",
   "e3e59889b55da4b1": "automatiseringar",
   "d1b6ae22b856c2b1": "schema",
   "2a2660f4ff5ab85f": "återkommande",
@@ -10668,6 +10681,9 @@
     ]
   ],
   "9f88f92f3dc304d1": "bevakar",
+  "02a2c1ebc7233b0e": "kontroller godkända",
+  "4456903b0fe7a3e5": "kontroller misslyckas",
+  "1ccdf4fc5e883bf8": "kontroller väntar",
   "97210a58e2dd7845": "Tryck och håll för åtgärder.",
   "d9154846aa52a7cf": [
     [
@@ -10773,7 +10789,6 @@
   "08ace06c89b1257e": "Slutför inloggningen",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "84b2622c626d0b01": "Subagentarbete",
-  "91d4bb5c268624f3": "Uppdatera",
   "4740c38b2edd194d": "Endast läsning. De här subagenterna kan inte ta emot meddelanden.",
   "5a0125dd9241cdec": "Läser in…",
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
@@ -11111,7 +11126,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
-  "202218c66cf95127": "Skickat av T3 Code",
+  "40939eb69aa89f2a": "Skickat av Wade",
   "c37f986818531665": "Redigera väntande meddelande",
   "de5331276861cb54": "Kopiera meddelande",
   "afe99176d9110617": "Forka från det här svaret",
@@ -11895,7 +11910,7 @@
   ],
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "411d9136c9e0dae3": "Visa agenternas användning?",
-  "b8621dc367f22530": "T3 Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
+  "2406f6f6d077e121": "Wade läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
@@ -12145,7 +12160,7 @@
   "3c3a60f7ed588826": "Inspelningen kunde inte läsas. Försök spela in igen.",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
   "a10ccb794f8ad2a5": "Installera en transkriberingsmodell för den här miljön under Inställningar → Röst och försök sedan igen.",
-  "8aa3e3ac3bbc5255": "Uppdatera T3 Code för att transkribera i en miljö.",
+  "d11811dfb52c01bc": "Uppdatera Wade för att transkribera i en miljö.",
   "392ddd7038b5cc2b": "Förbereder",
   "357e12a1c75e47a0": ["Spelar in ", ["time"]],
   "ab3942bf93ba68fc": "Transkriberar",
@@ -12282,7 +12297,6 @@
   "1cddd78588e82fc5": "Chattar",
   "e680f3baa388d993": "Sök ärenden",
   "f86e230035fbc5eb": "Filtrera ärenden",
-  "34bb3200495d37ad": "Filtrera pull requests",
   "51e4c77f8ed218f0": [
     [
       "list",
@@ -12353,11 +12367,10 @@
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "a959d634705a5dc5": "Ny chatt",
   "d818bb7d6e141dec": "Trådar",
-  "266afba0a5935799": "PR",
+  "904fd4e4110a8ee3": "Command",
   "307416b42698c471": "Ärenden",
   "7fff1526d95995cd": "Arbetsflöden",
   "3230b4dad06dff84": "Användning",
-  "d203713c8ff65b1e": "PR",
   "3abbdc3094b1008f": "Granskningsguide",
   "05b8028688fb47d5": "Återanslut eller be någon med skrivåtkomst att försöka igen.",
   "3fecff5649026a6e": "Att skriva en guide kräver en anslutning och skrivåtkomst.",

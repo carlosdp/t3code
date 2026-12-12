@@ -1,22 +1,20 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render, type Screen } from "../../test/render";
-import type { PullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
-import { PULL_REQUEST_SAVED_VIEWS } from "./pullRequest/pullRequestSavedViews";
+import type { IssueListPreferences } from "./issue/issueListPreferences";
+import { ISSUE_SAVED_VIEWS } from "./issue/issueSavedViews";
 import { SavedViewsMenu, type SavedView } from "./SavedViewsMenu";
 
-const PULL_REQUEST_SAVED_VIEWS_KEY = PULL_REQUEST_SAVED_VIEWS.storageKey;
+const ISSUE_SAVED_VIEWS_KEY = ISSUE_SAVED_VIEWS.storageKey;
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }));
 vi.mock("./ui/toast", () => ({ toastManager: { add: toastAdd } }));
 
-const reviewing = {
-  involvement: "reviewing",
-  state: "open",
+const assigned = {
+  who: "assigned",
+  status: "open",
   q: "bug",
-  draft: "hide",
-  sort: "updated",
-} as const satisfies PullRequestListPreferences;
+} as const satisfies IssueListPreferences;
 
 function setup() {
   localStorage.clear();
@@ -24,8 +22,8 @@ function setup() {
   toastAdd.mockClear();
   return {
     onApply,
-    menu: (preferences: PullRequestListPreferences = reviewing) => (
-      <SavedViewsMenu kind={PULL_REQUEST_SAVED_VIEWS} preferences={preferences} onApply={onApply} />
+    menu: (preferences: IssueListPreferences = assigned) => (
+      <SavedViewsMenu kind={ISSUE_SAVED_VIEWS} preferences={preferences} onApply={onApply} />
     ),
     [Symbol.dispose]() {
       localStorage.clear();
@@ -36,9 +34,7 @@ function setup() {
 
 async function openMenu(screen: Screen) {
   await act(() =>
-    screen.container
-      .querySelector<HTMLButtonElement>('[aria-label="Saved pull request views"]')!
-      .click(),
+    screen.container.querySelector<HTMLButtonElement>('[aria-label="Saved issue views"]')!.click(),
   );
 }
 
@@ -66,8 +62,8 @@ async function submit() {
   );
 }
 
-function storedViews(): ReadonlyArray<SavedView<PullRequestListPreferences>> {
-  return JSON.parse(localStorage.getItem(PULL_REQUEST_SAVED_VIEWS_KEY) ?? "[]");
+function storedViews(): ReadonlyArray<SavedView<IssueListPreferences>> {
+  return JSON.parse(localStorage.getItem(ISSUE_SAVED_VIEWS_KEY) ?? "[]");
 }
 
 describe("SavedViewsMenu", () => {
@@ -77,47 +73,47 @@ describe("SavedViewsMenu", () => {
     await using first = await render(menu());
     await openMenu(first);
     await choose("Save current view…");
-    expect(document.querySelector("input")?.value).toBe("PRs Requesting My Review");
+    expect(document.querySelector("input")?.value).toBe("Issues Assigned to Me");
     await submit();
     expect(storedViews()).toEqual([
-      { id: expect.any(String), name: "PRs Requesting My Review", preferences: reviewing },
+      { id: expect.any(String), name: "Issues Assigned to Me", preferences: assigned },
     ]);
 
     await first.unmount();
-    const merged = { involvement: "all", state: "merged", checks: "failing" } as const;
-    await using screen = await render(menu(merged));
+    const closed = { who: "all", status: "closed" } as const;
+    await using screen = await render(menu(closed));
     await openMenu(screen);
-    await choose("PRs Requesting My Review");
-    expect(fixture.onApply).toHaveBeenCalledExactlyOnceWith(reviewing);
+    await choose("Issues Assigned to Me");
+    expect(fixture.onApply).toHaveBeenCalledExactlyOnceWith(assigned);
   });
 
   it("updates, renames, and deletes a view without affecting another saved view", async () => {
     using fixture = setup();
     const { menu } = fixture;
     localStorage.setItem(
-      PULL_REQUEST_SAVED_VIEWS_KEY,
+      ISSUE_SAVED_VIEWS_KEY,
       JSON.stringify([
-        { id: "reviewing", name: "Review queue", preferences: reviewing },
-        { id: "authored", name: "My PRs", preferences: { involvement: "authored", state: "open" } },
+        { id: "assigned", name: "Assigned queue", preferences: assigned },
+        { id: "created", name: "My issues", preferences: { who: "created", status: "open" } },
       ]),
     );
     await using screen = await render(menu());
     await openMenu(screen);
-    await choose("Review queue");
-    await screen.rerender(menu({ ...reviewing, checks: "passing" }));
+    await choose("Assigned queue");
+    await screen.rerender(menu({ ...assigned, order: "created" }));
     await openMenu(screen);
     await choose("Update saved view");
-    expect(storedViews()[0]?.preferences.checks).toBe("passing");
+    expect(storedViews()[0]?.preferences.order).toBe("created");
     await openMenu(screen);
     await choose("Rename view…");
-    await nameView("My PRs");
+    await nameView("My issues");
     expect(document.body.textContent).toContain("A view with this name already exists.");
-    await nameView("  Ready to review  ");
+    await nameView("  Ready to triage  ");
     await submit();
-    expect(storedViews()[0]?.name).toBe("Ready to review");
+    expect(storedViews()[0]?.name).toBe("Ready to triage");
     await openMenu(screen);
     await choose("Delete view");
-    expect(storedViews().map((view) => view.id)).toEqual(["authored"]);
+    expect(storedViews().map((view) => view.id)).toEqual(["created"]);
   });
 
   it("keeps an inferred view as the update target when edits match another view", async () => {
@@ -126,19 +122,19 @@ describe("SavedViewsMenu", () => {
     const other = {
       id: "other",
       name: "Other queue",
-      preferences: { ...reviewing, checks: "passing" },
+      preferences: { ...assigned, order: "created" },
     } as const;
     localStorage.setItem(
-      PULL_REQUEST_SAVED_VIEWS_KEY,
-      JSON.stringify([{ id: "reviewing", name: "Review queue", preferences: reviewing }, other]),
+      ISSUE_SAVED_VIEWS_KEY,
+      JSON.stringify([{ id: "assigned", name: "Assigned queue", preferences: assigned }, other]),
     );
     await using screen = await render(menu());
     await screen.rerender(menu(other.preferences));
-    expect(screen.container.textContent).toContain("Review queue*");
+    expect(screen.container.textContent).toContain("Assigned queue*");
     await openMenu(screen);
     await choose("Update saved view");
     expect(storedViews()).toEqual([
-      { id: "reviewing", name: "Review queue", preferences: other.preferences },
+      { id: "assigned", name: "Assigned queue", preferences: other.preferences },
       other,
     ]);
     await openMenu(screen);

@@ -223,8 +223,7 @@ export function createWorkspaceFocusController(doc: Document) {
       name === "content"
         ? (areas.find((element) => element.dataset.workspaceArea === "composer") ??
           areas.find(
-            (element) =>
-              element.dataset.workspaceArea === "pull-requests" || element.matches("main"),
+            (element) => element.dataset.workspaceArea === "command" || element.matches("main"),
           ) ??
           areas.find((element) => element.dataset.workspaceArea === "conversation") ??
           areas.find((element) => element.dataset.workspaceArea === "panel"))
@@ -419,7 +418,7 @@ export const getWorkspaceFocusRequestVersion = () => focusRequestVersion;
 
 /**
  * Starts workspace focus for the app: F6 area moves, focus requests, focus-loss recovery,
- * focus into a panel the user opens, and focus into the Pull Requests page on entry.
+ * focus into a panel the user opens, and focus into the Command page on entry.
  */
 export function startWorkspaceFocus(router: AnyRouter): () => void {
   const active = createWorkspaceFocusController(document);
@@ -435,8 +434,8 @@ export function startWorkspaceFocus(router: AnyRouter): () => void {
     }
   });
   const stopRoute = router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
-    if (toLocation.pathname === "/pull-requests" && fromLocation?.pathname !== "/pull-requests")
-      requestWorkspaceFocus({ area: "pull-requests" });
+    if (toLocation.pathname === "/command" && fromLocation?.pathname !== "/command")
+      requestWorkspaceFocus({ area: "command" });
   });
   return () => {
     stopPanels();

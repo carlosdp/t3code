@@ -95,7 +95,7 @@ export function AgentActivityWidget(
   const summaryTint = rows[0] ? phaseTint(rows[0].phase) : secondaryForeground;
   const emptyMessage = loaded
     ? (props.subtitle ?? text?.noActiveAgents ?? "No active agents")
-    : "Open T3 Code to load agent activity";
+    : "Open Wade to load agent activity";
 
   const deepLinkScheme = props.urlScheme ?? "t3code";
   const linkRow = rows[0];
@@ -180,7 +180,7 @@ export function AgentActivityWidget(
             lineLimit(1),
           ]}
         >
-          {summary || (accessory ? "T3 Code" : "")}
+          {summary || (accessory ? "Wade" : "")}
         </Text>
         <Spacer minLength={0} />
       </HStack>

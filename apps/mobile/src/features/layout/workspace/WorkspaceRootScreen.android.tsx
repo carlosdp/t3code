@@ -13,7 +13,6 @@ import { WorkspaceEmptyDetail } from "../WorkspaceEmptyDetail";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
-import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
 import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
@@ -92,37 +91,21 @@ function WorkspaceRoot() {
   const renderPane = (tab: WorkspaceTab) =>
     tab === "threads" ? (
       <HomeRouteScreen />
-    ) : tab === "usage" || tab === "workflows" ? (
+    ) : tab === "command" || tab === "usage" || tab === "workflows" ? (
       <WorkspacePageFrame width={workspacePageWidth ?? null}>
         <WorkspaceExtraTab tab={tab} />
       </WorkspacePageFrame>
     ) : layout.usesSplitView ? (
       <>
         <NativeStackScreenOptions options={{ headerShown: false }} />
-        <AppBar
-          embedded
-          title={
-            tab === "issues"
-              ? gt({ context: "screen title, list of issues" })`Issues`
-              : gt`Pull requests`
-          }
-        />
+        <AppBar embedded title={gt({ context: "screen title, list of issues" })`Issues`} />
         <WorkspaceEmptyDetail tab={tab} />
       </>
-    ) : tab === "issues" ? (
+    ) : (
       <IssuesScreen
         renderFrame={(filters, list) => (
           <>
             <ListSearchToolbar tab="issues" filters={filters} />
-            <ScreenContent>{list}</ScreenContent>
-          </>
-        )}
-      />
-    ) : (
-      <PullRequestsScreen
-        renderFrame={(filters, list) => (
-          <>
-            <ListSearchToolbar tab="pullRequests" filters={filters} />
             <ScreenContent>{list}</ScreenContent>
           </>
         )}

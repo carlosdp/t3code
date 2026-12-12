@@ -1773,6 +1773,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:scheduled-tasks:live",
       tag: WS_METHODS.scheduledTasksSubscribe,
     }),
+    commandLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:command:live",
+      tag: WS_METHODS.commandSubscribe,
+    }),
     // A cold transcript scan is measured in seconds, so keep the result around
     // long enough that switching windows or re-rendering does not rescan. With
     // nothing to show yet, the server's last scan answers first, then a plain
@@ -2072,6 +2076,26 @@ export function createServerEnvironmentAtoms<R, E>(
     runScheduledTaskNow: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:run-now",
       tag: WS_METHODS.scheduledTasksRunNow,
+    }),
+    commandRefreshNow: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:command:refresh-now",
+      tag: WS_METHODS.commandRefreshNow,
+    }),
+    commandEnsureThread: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:command:ensure-thread",
+      tag: WS_METHODS.commandEnsureThread,
+    }),
+    commandResetThread: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:command:reset-thread",
+      tag: WS_METHODS.commandResetThread,
+    }),
+    commandDeleteProject: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:command:delete-project",
+      tag: WS_METHODS.commandDeleteProject,
+    }),
+    commandSyncObservedThreads: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:command:sync-observed-threads",
+      tag: WS_METHODS.commandSyncObservedThreads,
     }),
     rotateScheduledTaskWebhookToken: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:rotate-webhook-token",

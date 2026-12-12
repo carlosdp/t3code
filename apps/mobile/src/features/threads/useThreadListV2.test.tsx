@@ -84,7 +84,7 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   expect(initial.layout.items).toHaveLength(160);
   expect(initial.layout.settledCount).toBe(1050);
 
-  for (const tab of ["pullRequests", "chats", "settings", "chats"]) {
+  for (const tab of ["command", "chats", "settings", "chats"]) {
     await act(async () => root.render(<Probe input={{ ...input }} tab={tab} />));
     expect(seen.at(-1)!.olderSettledShelf.isListed).toBe(initial.olderSettledShelf.isListed);
     expect(seen.at(-1)!.olderSettledShelf.unloadedCount).toBe(

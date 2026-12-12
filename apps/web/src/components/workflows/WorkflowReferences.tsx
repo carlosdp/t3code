@@ -130,22 +130,6 @@ export function useOpenReferencePage(
         });
       };
     }
-    const pullRequest = workflowReferencePullRequest(reference);
-    if (pullRequest !== null) {
-      return () =>
-        void navigate({
-          to: "/pull-requests",
-          search: {
-            involvement: "all",
-            state: "all",
-            repository: pullRequest.repository,
-            number: pullRequest.number,
-            ...(pullRequest.host === undefined ? {} : { selectedHost: pullRequest.host }),
-            selectedProjectId: pullRequest.projectId,
-            selectedEnvironmentId: environmentId,
-          },
-        });
-    }
     return null;
   };
 }

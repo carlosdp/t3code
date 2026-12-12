@@ -15,7 +15,6 @@ import type { MarkdownExtensions } from "~/markdown/wordsHast";
 
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
-import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 
 import ChatMarkdown from "../ChatMarkdown";
 import { markdownImageCopy } from "../chat/ChatMarkdownMedia";
@@ -36,8 +35,9 @@ export const PullRequestMarkdownContext = createContext<{
 } | null>(null);
 
 /** The list page panel that links in thread-less markdown open in; the Issues page provides its own. */
-export const PullRequestMarkdownPanelContext =
-  createContext<ScopedThreadRef>(PULL_REQUESTS_PANEL_REF);
+export const PullRequestMarkdownPanelContext = createContext<ScopedThreadRef | undefined>(
+  undefined,
+);
 
 const pullRequestMediaKind = makePullRequestMediaKindAtom((url, options) => fetch(url, options));
 

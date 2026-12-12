@@ -187,6 +187,9 @@ import * as CoordinatorApnsClient from "./coordinator/CoordinatorApnsClient.ts";
 import * as CoordinatorHttp from "./coordinator/http.ts";
 import * as CoordinatorService from "./coordinator/CoordinatorService.ts";
 import * as CoordinatorStore from "./coordinator/CoordinatorStore.ts";
+import * as CommandService from "./command/CommandService.ts";
+import * as CommandStore from "./command/CommandStore.ts";
+import * as HtmlRender from "./htmlRender/HtmlRender.ts";
 import * as RelayDeliveryProof from "./scheduledTasks/RelayDeliveryProof.ts";
 import * as HeldHooksWaker from "./relay/HeldHooksWaker.ts";
 import * as McpOAuth from "./auth/McpOAuth.ts";
@@ -965,6 +968,10 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
+  // Runs periodic Command project view sweeps and pushes live updates to clients.
+  Layer.effectDiscard(
+    CommandService.CommandService.pipe(Effect.flatMap((command) => command.start())),
+  ),
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
@@ -989,6 +996,13 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(
     ServerBrowser.layer.pipe(
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
+    ),
+  ),
+  Layer.provide(
+    CommandService.layer.pipe(
+      Layer.provide(CommandStore.layer),
+      Layer.provide(HtmlRender.layer),
+      Layer.provide(ProjectionStoreV2.layer),
     ),
   ),
   Layer.provide(PreviewBrowser.layer),

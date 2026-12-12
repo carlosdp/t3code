@@ -25,6 +25,13 @@ export function useSettingsSectionPrefetch() {
       const input = { environmentId: environment.environmentId, input: {} };
       registry.mount(sourceControlEnvironment.discovery(input))();
     }
+    if (to === "/settings/command") {
+      for (const entry of scope?.environments ?? []) {
+        if (entry.connection.phase !== "connected" || entry.serverConfig === null) continue;
+        const input = { environmentId: entry.environmentId, input: {} };
+        registry.mount(serverEnvironment.commandLive(input))();
+      }
+    }
     if (to === "/settings/scheduled-tasks") {
       for (const entry of scope?.environments ?? []) {
         if (entry.connection.phase !== "connected" || entry.serverConfig === null) continue;

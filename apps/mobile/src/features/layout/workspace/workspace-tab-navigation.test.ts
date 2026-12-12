@@ -15,10 +15,16 @@ const thread = {
   name: "Thread",
   params: { environmentId: "env", threadId: "thread-a" },
 };
-const pullRequest = {
-  key: "pr",
-  name: "PullRequest",
-  params: { environmentId: "env", projectId: "project", repository: "o/r", number: 7 },
+const issue = {
+  key: "issue",
+  name: "Issue",
+  params: {
+    environmentId: "env",
+    projectId: "project",
+    tracker: "github",
+    scope: "o/r",
+    issueKey: "7",
+  },
 };
 const settings = { key: "settings", name: "Settings" };
 const requireFromNative = NodeModule.createRequire(
@@ -32,21 +38,21 @@ const { StackRouter } = NodeModule.createRequire(
 )("@react-navigation/routers") as {
   readonly StackRouter: typeof import("@react-navigation/native").StackRouter;
 };
-const available = { thread: () => true, pullRequest: () => true, issue: () => true };
+const available = { thread: () => true, issue: () => true };
 const names = (state: { routes: readonly { name: string }[] }) =>
   state.routes.map((route) => route.name);
 
 describe("workspace tab selections", () => {
-  it("remembers the chat, pull request and Settings page each tab showed", () => {
+  it("remembers the chat, issue and Settings page each tab showed", () => {
     const afterThread = workspaceSelectionsIn([home, thread], {});
-    const afterPullRequest = workspaceSelectionsIn([home, pullRequest], afterThread);
-    expect(afterPullRequest).toMatchObject({
+    const afterIssue = workspaceSelectionsIn([home, issue], afterThread);
+    expect(afterIssue).toMatchObject({
       threads: thread.params,
-      pullRequests: pullRequest.params,
+      issues: issue.params,
     });
     const afterSettings = workspaceSelectionsIn(
       [home, settings, { key: "appearance", name: "SettingsAppearance" }],
-      afterPullRequest,
+      afterIssue,
     );
     expect(afterSettings.settings).toBe("SettingsAppearance");
     expect(workspaceSelectionsIn([home, thread], afterSettings)).toBe(afterSettings);
@@ -96,14 +102,14 @@ describe("opening a workspace tab", () => {
 
   it("opens the remembered page beside the list with columns, and the list without", () => {
     const state = { routes: [home, thread] };
-    const selections = { threads: thread.params, pullRequests: pullRequest.params };
-    expect(names(workspaceTabNavigationState(state, "pullRequests", selections, columns))).toEqual([
+    const selections = { threads: thread.params, issues: issue.params };
+    expect(names(workspaceTabNavigationState(state, "issues", selections, columns))).toEqual([
       "Home",
-      "PullRequest",
+      "Issue",
     ]);
     expect(
       names(
-        workspaceTabNavigationState(state, "pullRequests", selections, {
+        workspaceTabNavigationState(state, "issues", selections, {
           columns: false,
           check: available,
         }),
@@ -120,7 +126,7 @@ describe("opening a workspace tab", () => {
       ),
     ).toEqual(["Home", "Settings", "SettingsVoice"]);
     // A hidden tab renders its page under the key that opening the tab later uses.
-    for (const tab of ["pullRequests", "settings"] as const) {
+    for (const tab of ["issues", "settings"] as const) {
       expect(workspaceTabNavigationState(state, tab, selections, columns).routes.at(-1)?.key).toBe(
         workspaceTabPage(state, tab, selections, columns)?.key,
       );
@@ -140,15 +146,10 @@ describe("opening a workspace tab", () => {
   it("reopens a tab's page under the key it had, so its kept screen is reused", () => {
     const columnsAvailable = { columns: true, check: available };
     let selections = workspaceSelectionsIn([home, thread], {});
-    const away = workspaceTabNavigationState(
-      { routes: [home, thread] },
-      "pullRequests",
-      selections,
-      {
-        columns: false,
-        check: available,
-      },
-    );
+    const away = workspaceTabNavigationState({ routes: [home, thread] }, "command", selections, {
+      columns: false,
+      check: available,
+    });
     selections = workspaceSelectionsIn(away.routes, selections);
     const back = workspaceTabNavigationState(away, "threads", selections, columnsAvailable);
     expect(back.routes.at(-1)).toMatchObject({ key: "thread", params: thread.params });
@@ -179,7 +180,7 @@ describe("opening a workspace tab", () => {
   });
 
   it("falls back to the list for a chat that no longer exists, or an unknown Settings page", () => {
-    const missing = { thread: () => false, pullRequest: () => true, issue: () => true };
+    const missing = { thread: () => false, issue: () => true };
     expect(
       names(
         workspaceTabNavigationState(

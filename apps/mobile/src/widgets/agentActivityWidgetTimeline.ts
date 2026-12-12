@@ -96,7 +96,7 @@ export function agentActivityWidgetTimeline(
     const props: AgentActivityProps = {
       text: agentActivityText(0, resolve),
       ...schemeField,
-      title: "T3 Code",
+      title: "Wade",
       subtitle:
         source.kind === "signed-out"
           ? resolve(msg`Sign in to ${{ product: "T3 Connect" }} to see agents`)

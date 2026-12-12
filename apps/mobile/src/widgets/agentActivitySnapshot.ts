@@ -78,7 +78,7 @@ export function mergeAgentActivityAggregates(input: {
     const newest = terminalRows[0];
     if (!newest) return null;
     return {
-      title: "T3 Code",
+      title: "Wade",
       subtitle:
         newest.phase === "failed" ? m(msg("Agent work failed")) : m(msg("Agent work completed")),
       activeCount: 0,
@@ -98,7 +98,7 @@ export function mergeAgentActivityAggregates(input: {
   ).updatedAt;
 
   return {
-    title: "T3 Code",
+    title: "Wade",
     subtitle: m(msg("Agent work in progress")),
     activeCount: Math.max(localActiveCount + relayOnlyActiveCount, activeRows.length),
     updatedAt,

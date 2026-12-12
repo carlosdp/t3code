@@ -2,9 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "e61387cb-30df-448f-9234-28d2e9c2ccd7",
-  "prevIds": [
-    "31e2ca98-13fc-4cc5-b2f6-716a4da4c3f1"
-  ],
+  "prevIds": ["31e2ca98-13fc-4cc5-b2f6-716a4da4c3f1"],
   "ddl": [
     {
       "name": "relay_account_deletions",
@@ -1183,106 +1181,77 @@
     {
       "table": "relay_agent_activity_rows",
       "name": "relay_agent_activity_rows_pk",
-      "columns": [
-        "environment_id",
-        "environment_public_key",
-        "thread_id"
-      ],
+      "columns": ["environment_id", "environment_public_key", "thread_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_dpop_proofs",
       "name": "relay_dpop_proofs_pk",
-      "columns": [
-        "thumbprint",
-        "jti"
-      ],
+      "columns": ["thumbprint", "jti"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_environment_links",
       "name": "relay_environment_links_pk",
-      "columns": [
-        "user_id",
-        "environment_id"
-      ],
+      "columns": ["user_id", "environment_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_live_activities",
       "name": "relay_live_activities_pk",
-      "columns": [
-        "user_id",
-        "device_id"
-      ],
+      "columns": ["user_id", "device_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_managed_endpoint_allocations",
       "name": "relay_managed_endpoint_allocations_pk",
-      "columns": [
-        "user_id",
-        "environment_id"
-      ],
+      "columns": ["user_id", "environment_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_mobile_devices",
       "name": "relay_mobile_devices_pk",
-      "columns": [
-        "user_id",
-        "device_id"
-      ],
+      "columns": ["user_id", "device_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_account_deletions",
       "name": "relay_account_deletions_pk",
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_delivery_attempts",
       "name": "relay_delivery_attempts_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_environment_credentials",
       "name": "relay_environment_credentials_pk",
-      "columns": [
-        "credential_id"
-      ],
+      "columns": ["credential_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_managed_tunnel_limits",
       "name": "relay_managed_tunnel_limits_pk",
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "relay_upstream_api_pauses",
       "name": "relay_upstream_api_pauses_pk",
-      "columns": [
-        "api"
-      ],
+      "columns": ["api"],
       "nameExplicit": false,
       "entityType": "pks"
     }

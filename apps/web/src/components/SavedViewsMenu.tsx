@@ -1,4 +1,4 @@
-import { T, useGT, useMessages, select } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { BookmarkIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type * as Schema from "effect/Schema";
@@ -32,7 +32,7 @@ export interface SavedView<Preferences> {
 }
 
 /**
- * What one list (pull requests, issues) stores and how it compares its list controls. `Stored`
+ * What an issue list stores and how it compares its list controls. `Stored`
  * is the schema's decoded shape, which may spell absent fields as `undefined`.
  */
 export interface SavedViewsKind<Preferences extends Stored, Stored, Encoded> {
@@ -40,7 +40,7 @@ export interface SavedViewsKind<Preferences extends Stored, Stored, Encoded> {
   readonly schema: Schema.Codec<ReadonlyArray<SavedView<Stored>>, Encoded>;
   readonly empty: ReadonlyArray<SavedView<Stored>>;
   /** Picks whole translated sentences for this list; never inject it into copy. */
-  readonly list: "pullRequest" | "issue";
+  readonly list: "issue";
   /** `msg()` text, resolved where it renders. */
   readonly placeholder: string;
   /** `msg()` text or "". */
@@ -72,13 +72,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
   if (selectedView && selectedId !== selectedView.id) setSelectedId(selectedView.id);
   const modified = selectedView !== undefined && !kind.matches(selectedView, preferences);
   const nameError = editor ? savedViewNameError(editor.name, views, editor.id, messages) : null;
-  const savedViewsLabel = gt`${select(
-    { list: kind.list },
-    {
-      pullRequest: "Saved pull request views",
-      other: "Saved issue views",
-    },
-  )}`;
+  const savedViewsLabel = gt`Saved issue views`;
 
   function persist(
     update: (current: ReadonlyArray<SavedView<Stored>>) => ReadonlyArray<SavedView<Stored>>,
@@ -102,13 +96,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
     }
     toastManager.add({
       type: "error",
-      title: gt`${select(
-        { list: kind.list },
-        {
-          pullRequest: "Could not save PR views",
-          other: "Could not save issue views",
-        },
-      )}`,
+      title: gt`Could not save issue views`,
       description: gt`Local storage is unavailable or full. Try again after freeing space or allowing storage.`,
     });
     return false;
@@ -235,23 +223,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
             }}
           >
             <DialogHeader>
-              <DialogTitle>
-                {editor?.id
-                  ? gt`${select(
-                      { list: kind.list },
-                      {
-                        pullRequest: "Rename PR view",
-                        other: "Rename issue view",
-                      },
-                    )}`
-                  : gt`${select(
-                      { list: kind.list },
-                      {
-                        pullRequest: "Save PR view",
-                        other: "Save issue view",
-                      },
-                    )}`}
-              </DialogTitle>
+              <DialogTitle>{editor?.id ? gt`Rename issue view` : gt`Save issue view`}</DialogTitle>
               <DialogDescription>
                 <T>Save your search, filters, and sort order on this device.</T>
               </DialogDescription>

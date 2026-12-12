@@ -9,11 +9,11 @@ import { isSharedSlotTab, type SharedSlotTab } from "./navigation-tab-order";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 
 const TITLES = {
-  pullRequests: msg("Pull requests"),
+  command: msg("Command"),
   issues: msg({ context: "screen title, list of issues" })`Issues`,
 } as const;
 
-/** The header title of the tab pull requests and issues share: names the list and switches it. */
+/** The header title of the tab Command and issues share: names the view and switches it. */
 export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
   const gt = useGT();
   const messages = useMessages();

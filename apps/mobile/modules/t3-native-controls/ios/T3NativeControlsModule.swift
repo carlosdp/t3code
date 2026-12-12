@@ -354,7 +354,7 @@ public final class T3NativeControlsModule: Module {
   static var photosAppDisplayName: String {
     (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
       ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
-      ?? "T3 Code"
+      ?? "Wade"
   }
 
   private static func saveToMediaLibrary(url: URL, mimeType: String, name: String, promise: Promise) {

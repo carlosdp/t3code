@@ -1,4 +1,76 @@
-<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M0 10C0 4.47715 4.47715 0 10 0H118C123.523 0 128 4.47715 128 10V118C128 123.523 123.523 128 118 128H10C4.47715 128 0 123.523 0 118V10Z" fill="black"/>
-<path d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Wade — Operator</title>
+<defs>
+  <rect id="tile" width="900" height="900" x="62" y="62" rx="204"/>
+  <clipPath id="frame"><use xlink:href="#tile"/></clipPath>
+  <filter id="shadow" x="-30%" width="160%" y="-30%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="15"/></filter>
+  <filter id="soft" x="-40%" width="180%" y="-50%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/></filter>
+  <linearGradient id="lip" x2="0" y2="1">
+    <stop stop-color="#ffffca" stop-opacity=".78"/><stop offset=".33" stop-color="#ffffca" stop-opacity=".24"/><stop offset=".73" stop-color="#ffffca" stop-opacity=".08"/><stop offset="1" stop-color="#995306" stop-opacity=".23"/>
+  </linearGradient>
+
+<linearGradient id="shell" x2="0" y2="1"><stop offset="0" stop-color="#fff786"/><stop offset=".38" stop-color="#ffd315"/><stop offset=".74" stop-color="#ffc205"/><stop offset="1" stop-color="#f19502"/></linearGradient>
+<linearGradient id="inset" x2="0" y2="1"><stop offset="0" stop-color="#874002"/><stop offset=".19" stop-color="#c77400"/><stop offset=".59" stop-color="#f3a800"/><stop offset=".92" stop-color="#ffeb68"/><stop offset="1" stop-color="#ffffac"/></linearGradient>
+<linearGradient id="rubber" x2="0" y2="1"><stop offset="0" stop-color="#626057"/><stop offset=".13" stop-color="#222120"/><stop offset=".7" stop-color="#0a0a11"/><stop offset="1" stop-color="#46413d"/></linearGradient>
+<linearGradient id="screen" x2="0" y2="1"><stop offset="0" stop-color="#424946"/><stop offset=".27" stop-color="#222a2c"/><stop offset=".73" stop-color="#0a1117"/><stop offset="1" stop-color="#131d1e"/></linearGradient>
+<linearGradient id="glass" x1=".13" y1="0" x2=".51" y2=".7"><stop offset="0" stop-color="#ffffff" stop-opacity=".25"/><stop offset=".62" stop-color="#ffffff" stop-opacity=".015"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+<linearGradient id="key" x2="0" y2="1"><stop offset="0" stop-color="#ffaf50"/><stop offset=".12" stop-color="#ff6732"/><stop offset=".64" stop-color="#ff4416"/><stop offset=".94" stop-color="#f6360b"/><stop offset="1" stop-color="#ff683b"/></linearGradient>
+<linearGradient id="grille" x2="0" y2="1"><stop offset="0" stop-color="#0b0e11"/><stop offset="1" stop-color="#453b2a"/></linearGradient>
+<linearGradient id="phosphor" x2="0" y2="1"><stop offset="0" stop-color="#fffde0"/><stop offset=".52" stop-color="#f3ffc0"/><stop offset="1" stop-color="#bcff71"/></linearGradient>
+<filter id="grain" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+ <feTurbulence type="fractalNoise" baseFrequency=".69" numOctaves="3" stitchTiles="stitch"/>
+ <feColorMatrix type="saturate" values="0"/>
+</filter>
+<pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse"><path stroke="#203e14" stroke-opacity=".23" stroke-width="2" d="M0 4H8"/></pattern>
+<g id="eyes"><rect x="330" y="314" width="102" height="208" rx="51"/><rect x="592" y="314" width="102" height="208" rx="51"/></g>
+<g id="vent">
+<rect width="39" height="117" rx="19.5" fill="url(#inset)"/>
+<rect x="4" y="5" width="31" height="105" rx="15.5" fill="#723e04"/>
+<rect x="5" y="8" width="29" height="100" rx="14.5" fill="url(#grille)"/>
+</g>
+<rect id="display" x="161" y="221" width="702" height="404" rx="166"/>
+
+<linearGradient id="shine" x2="0" y2="1"><stop stop-color="#ffffe1" stop-opacity=".84"/><stop offset="1" stop-color="#ffffe1" stop-opacity="0"/></linearGradient>
+</defs>
+<use xlink:href="#tile" transform="translate(0 16)" fill="#1a1425" opacity=".25" filter="url(#shadow)"/>
+<use xlink:href="#tile" transform="translate(0 5)" fill="#110d1d" opacity=".22" filter="url(#soft)"/>
+<g clip-path="url(#frame)">
+
+<use xlink:href="#tile" fill="#c27700"/>
+<rect x="62" y="62" width="900" height="880" rx="204" fill="url(#shell)"/>
+<rect x="75" y="73" width="874" height="857" rx="191" fill="none" stroke="#fffeba" stroke-width="22" opacity=".28" filter="url(#shadow)"/>
+<path d="M85 287Q85 84 286 84H738Q932 84 937 287" fill="none" stroke="url(#shine)" stroke-width="14" filter="url(#soft)" opacity=".55"/>
+<rect x="62" y="62" width="900" height="899" filter="url(#grain)" opacity=".11"/>
+<rect x="123" y="181" width="778" height="484" rx="201" fill="url(#inset)"/>
+<rect x="132" y="192" width="760" height="462" rx="191" fill="#402603"/>
+<rect x="136" y="198" width="752" height="453" rx="186" fill="url(#rubber)"/>
+<rect x="150" y="207" width="724" height="426" rx="176" fill="#05080b"/>
+<use xlink:href="#display" fill="url(#screen)"/>
+<use xlink:href="#display" fill="none" stroke="#000" stroke-width="7" filter="url(#soft)" opacity=".72"/>
+<use xlink:href="#eyes" filter="url(#shadow)" fill="#acff40" opacity=".44"/>
+<use xlink:href="#eyes" filter="url(#soft)" fill="#e5ff9e" opacity=".49"/>
+<use xlink:href="#eyes" fill="url(#phosphor)"/>
+<use xlink:href="#eyes" fill="url(#scan)"/>
+<path d="M175 412V390Q175 234 337 234H687Q798 234 832 331C649 307 417 324 175 412Z" fill="url(#glass)"/>
+<path d="M197 315Q237 228 342 228H681Q759 228 797 269" fill="none" stroke="white" stroke-width="4" opacity=".22" stroke-linecap="round"/>
+<path d="M206 564Q241 612 342 612H681Q759 612 802 574" fill="none" stroke="#aaeeff" stroke-width="5" opacity=".17" filter="url(#soft)"/>
+<g transform="translate(201 720)">
+<rect width="224" height="126" rx="63" fill="url(#inset)"/>
+<rect x="6" y="8" width="212" height="110" rx="55" fill="#562804"/>
+<rect x="11" y="14" width="202" height="100" rx="50" fill="#a72100"/>
+<rect x="13" y="3" width="198" height="97" rx="48.5" fill="url(#key)" stroke="#d42d02" stroke-width="2"/>
+<path d="M30 30Q42 10 67 10H158Q182 10 193 30" stroke="#ffe899" stroke-width="4" fill="none" opacity=".68" filter="url(#soft)"/>
+<circle cx="112" cy="52" r="21" fill="#8a1b00" opacity=".55"/>
+<circle cx="112" cy="55" r="20" fill="#ff5522"/>
+</g>
+<use xlink:href="#vent" x="482" y="724"/>
+<use xlink:href="#vent" x="541" y="724"/>
+<use xlink:href="#vent" x="600" y="724"/>
+<use xlink:href="#vent" x="659" y="724"/>
+<use xlink:href="#vent" x="718" y="724"/>
+<use xlink:href="#vent" x="777" y="724"/>
+
+<use xlink:href="#tile" fill="none" stroke="url(#lip)" stroke-width="10"/>
+</g>
+<use xlink:href="#tile" fill="none" stroke="#995306" stroke-width="2" stroke-opacity=".18"/>
 </svg>

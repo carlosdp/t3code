@@ -9,13 +9,13 @@ import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import type { SharedSlotTab } from "./navigation-tab-order";
 import { SharedSlotTitle } from "./SharedSlotTitle";
 import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
-import type { PullRequestFilterMenu } from "../../pull-requests/PullRequestListFilters";
+import type { ListFilterMenuConfig } from "./ListFilterMenuType";
 import { openSettings } from "../../settings/settings-navigation";
 
-/** Pull request and issue search share the thread list's Android header. */
+/** Issue search shares the thread list's Android header. */
 export function ListSearchToolbar(props: {
   readonly tab: SharedSlotTab;
-  readonly filters?: PullRequestFilterMenu | null;
+  readonly filters?: ListFilterMenuConfig | null;
   readonly onRequestVisibility?: () => void;
 }) {
   const gt = useGT();
@@ -59,7 +59,7 @@ export function ListSearchToolbar(props: {
   }, [searching, closeSearch, navigation, isTabActive, section]);
   return (
     <AppBar
-      title="T3 Code"
+      title="Wade"
       titleContent={
         <WorkspaceConnectionTitle
           grow
@@ -70,7 +70,7 @@ export function ListSearchToolbar(props: {
       search={{
         value: tab.query,
         onChangeText: (query) => dispatch({ type: "query", tab: section, query }),
-        placeholder: section === "issues" ? gt`Search issues` : gt`Search pull requests`,
+        placeholder: gt`Search issues`,
         active: searching,
         onOpen: openSearch,
         onClose: closeSearch,
@@ -79,7 +79,7 @@ export function ListSearchToolbar(props: {
         filters
           ? [
               {
-                title: section === "issues" ? gt`Filter issues` : gt`Filter pull requests`,
+                title: gt`Filter issues`,
                 icon: filters.customized
                   ? "line.3.horizontal.decrease.circle.fill"
                   : "line.3.horizontal.decrease.circle",

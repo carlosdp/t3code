@@ -21,7 +21,6 @@ import {
   type NativeStackTypeBag,
 } from "@react-navigation/native-stack";
 import { Fragment, use, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import {
   currentWorkspaceSelections,
   workspaceSelectionCheck,
@@ -456,7 +455,6 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
             ? (workspaceTabPage(props.state, tab, currentWorkspaceSelections(), {
                 columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
                 check: workspaceSelectionCheck,
-                seedPullRequest: withKnownPullRequestSummary,
               }) as Route | undefined)
             : undefined;
           const detail = headerOnly ? (page ? [page] : []) : projection.detail;

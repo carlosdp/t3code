@@ -349,6 +349,13 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
       {
+        key: "commandSettings",
+        kind: "action",
+        title: gt`Command settings`,
+        searchTerms: ["command", "dashboard", "monitor", "projects"],
+        run: () => openSettings(navigation, "SettingsCommand"),
+      },
+      {
         key: "scheduledTasks",
         kind: "action",
         title: gt`Scheduled tasks`,

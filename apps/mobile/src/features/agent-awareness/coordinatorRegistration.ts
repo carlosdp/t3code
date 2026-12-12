@@ -373,7 +373,7 @@ async function syncCoordinatorLiveActivity(input: {
         activity = startAgentLiveActivity(
           {
             text: agentActivityText(0, m),
-            title: "T3 Code",
+            title: "Wade",
             subtitle: m(msg("No active agents")),
             activeCount: 0,
             updatedAt: new Date(nowMs).toISOString(),

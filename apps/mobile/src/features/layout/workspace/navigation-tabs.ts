@@ -12,7 +12,6 @@ import {
 } from "./navigation-tab-order";
 import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 import { mobilePreferencesAtom } from "../../../state/preferences";
-import { PullRequestGlyph } from "../../pull-requests/pullRequestGlyphs";
 import { useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { resolveWorkspaceTabOrder } from "./workspace-tabs-state";
 
@@ -21,14 +20,13 @@ export const WORKSPACE_TAB_LABELS = {
   ...(Platform.OS === "ios"
     ? {
         threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
-        pullRequests: msg({ context: "navigation tab, pull requests" })`PRs`,
       }
     : {}),
 };
 
 export const NAVIGATION_TAB_ICONS = {
   threads: "text.bubble",
-  pullRequests: PullRequestGlyph.pullRequest,
+  command: "square.grid.2x2",
   issues: "git.issue",
   workflows: "point.3.connected.trianglepath.dotted",
   usage: "chart.bar.xaxis",

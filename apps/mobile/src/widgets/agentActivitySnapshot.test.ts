@@ -101,7 +101,7 @@ describe("agentActivitySnapshot", () => {
 
   it("lets live local environments override relay rows while keeping relay-only environments", () => {
     const local: AgentActivityAggregateState = {
-      title: "T3 Code",
+      title: "Wade",
       subtitle: "Agent work in progress",
       activeCount: 1,
       updatedAt: "2026-10-18T10:00:00.000Z",
@@ -120,7 +120,7 @@ describe("agentActivitySnapshot", () => {
       ],
     };
     const relay: AgentActivityAggregateState = {
-      title: "T3 Code",
+      title: "Wade",
       subtitle: "Agent work in progress",
       activeCount: 2,
       updatedAt: "2026-10-18T09:59:00.000Z",

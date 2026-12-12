@@ -1,3 +1,7 @@
+import {
+  CommandRefreshIntervalMinutes,
+  DEFAULT_COMMAND_REFRESH_INTERVAL_MINUTES,
+} from "./command.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1639,6 +1643,14 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   reviewGuideInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  commandEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  commandModelSelection: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  commandRefreshIntervalMinutes: CommandRefreshIntervalMinutes.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMMAND_REFRESH_INTERVAL_MINUTES)),
+  ),
+  commandInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
 
   pullRequestMergeMethod: Schema.NullOr(PullRequestMergeMethod).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2044,6 +2056,10 @@ export const ServerSettingsPatch = Schema.Struct({
   reviewGuidesEnabled: Schema.optionalKey(Schema.Boolean),
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuideInstructions: Schema.optionalKey(TrimmedString),
+  commandEnabled: Schema.optionalKey(Schema.Boolean),
+  commandModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  commandRefreshIntervalMinutes: Schema.optionalKey(CommandRefreshIntervalMinutes),
+  commandInstructions: Schema.optionalKey(TrimmedString),
   pullRequestMergeMethod: Schema.optionalKey(Schema.NullOr(PullRequestMergeMethod)),
   observability: Schema.optionalKey(
     Schema.Struct({

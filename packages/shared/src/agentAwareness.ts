@@ -337,7 +337,7 @@ export function aggregateAgentAwarenessStates(
       return null;
     }
     return {
-      title: "T3 Code",
+      title: "Wade",
       subtitle: newest.phase === "failed" ? "Agent work failed" : "Agent work completed",
       activeCount: 0,
       updatedAt: newest.updatedAt,
@@ -360,7 +360,7 @@ export function aggregateAgentAwarenessStates(
   ).updatedAt;
 
   return {
-    title: "T3 Code",
+    title: "Wade",
     subtitle: "Agent work in progress",
     activeCount: activeStates.length,
     updatedAt,

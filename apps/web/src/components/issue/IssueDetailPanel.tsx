@@ -476,8 +476,8 @@ export function IssueDetailPanel({
     detail === null
       ? null
       : JSON.stringify([
-          panelRef.environmentId,
-          panelRef.threadId,
+          panelRef?.environmentId ?? null,
+          panelRef?.threadId ?? null,
           environmentId,
           reference.projectId,
           detail.url,

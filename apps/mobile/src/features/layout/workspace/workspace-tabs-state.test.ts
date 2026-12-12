@@ -57,21 +57,17 @@ describe("Duo list clearance", () => {
 });
 
 describe("workspace root navigation", () => {
-  it("pairs Settings, chats and pull requests with a detail column, and keeps Usage one page", () => {
+  it("pairs Settings, chats and issues with a detail column, and keeps Usage and Command one page", () => {
     expect(workspaceUsesColumns("usage")).toBe(false);
     expect(workspaceUsesColumns("workflows")).toBe(false);
+    expect(workspaceUsesColumns("command")).toBe(false);
     expect(workspaceUsesColumns("usage", true)).toBe(true);
     expect(workspaceUsesColumns("threads")).toBe(true);
-    expect(workspaceUsesColumns("pullRequests")).toBe(true);
+    expect(workspaceUsesColumns("issues")).toBe(true);
   });
 
   it("keeps the registered defaults while customization is unavailable", () => {
-    expect(resolveWorkspaceTabOrder(undefined)).toEqual([
-      "threads",
-      "pullRequests",
-      "issues",
-      "usage",
-    ]);
+    expect(resolveWorkspaceTabOrder(undefined)).toEqual(["threads", "command", "issues", "usage"]);
     expect(resolveWorkspaceTabOrder(["home", "usage", "issues", "threads"])).toEqual(
       resolveWorkspaceTabOrder(undefined),
     );
@@ -84,9 +80,9 @@ describe("workspace root navigation", () => {
     state = workspaceTabsReducer(state, { type: "query", query: "keyboard" });
     state = workspaceTabsReducer(state, { type: "scroll", tab: "threads", offset: 160 });
     state = workspaceTabsReducer(state, { type: "expand" });
-    state = workspaceTabsReducer(state, { type: "select", tab: "pullRequests" });
-    expect(state.tabs.pullRequests.query).toBe("");
-    state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 240 });
+    state = workspaceTabsReducer(state, { type: "select", tab: "issues" });
+    expect(state.tabs.issues.query).toBe("");
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "issues", offset: 240 });
     state = workspaceTabsReducer(state, { type: "search" });
     state = workspaceTabsReducer(state, { type: "query", query: "navigation" });
     state = workspaceTabsReducer(state, { type: "select", tab: "threads" });
@@ -101,7 +97,7 @@ describe("workspace root navigation", () => {
       scrollOffset: 640,
       searchMode: "resting",
     });
-    expect(state.tabs.pullRequests).toMatchObject({
+    expect(state.tabs.issues).toMatchObject({
       query: "navigation",
       scrollOffset: 240,
       searchMode: "active",
@@ -140,12 +136,12 @@ describe("workspace root navigation", () => {
 
   it("applying an empty-query view resets the position that search cancellation restores", () => {
     let state = initialWorkspaceTabsState();
-    state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 640 });
-    state = workspaceTabsReducer(state, { type: "search", tab: "pullRequests" });
-    state = workspaceTabsReducer(state, { type: "query", tab: "pullRequests", query: "old query" });
-    state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 80 });
-    state = workspaceTabsReducer(state, { type: "cancel", tab: "pullRequests", scrollToTop: true });
-    expect(state.tabs.pullRequests).toEqual({
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "issues", offset: 640 });
+    state = workspaceTabsReducer(state, { type: "search", tab: "issues" });
+    state = workspaceTabsReducer(state, { type: "query", tab: "issues", query: "old query" });
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "issues", offset: 80 });
+    state = workspaceTabsReducer(state, { type: "cancel", tab: "issues", scrollToTop: true });
+    expect(state.tabs.issues).toEqual({
       query: "",
       searchMode: "resting",
       scrollOffset: 0,
@@ -162,11 +158,11 @@ describe("workspace root navigation", () => {
   it("a blur from the previous native tab cannot open search in the selected tab", () => {
     let state = workspaceTabsReducer(initialWorkspaceTabsState(), { type: "search" });
     state = workspaceTabsReducer(state, { type: "query", query: "keyboard" });
-    state = workspaceTabsReducer(state, { type: "select", tab: "pullRequests" });
+    state = workspaceTabsReducer(state, { type: "select", tab: "issues" });
     state = workspaceTabsReducer(state, { type: "expand", tab: "threads" });
     expect(state.tabs.threads).toMatchObject({ query: "keyboard", searchMode: "expanded" });
-    expect(state.tabs.pullRequests.searchMode).toBe("resting");
-    expect(workspaceTabsReducer(state, { type: "select", tab: "pullRequests" })).toBe(state);
+    expect(state.tabs.issues.searchMode).toBe("resting");
+    expect(workspaceTabsReducer(state, { type: "select", tab: "issues" })).toBe(state);
   });
 
   it("keeps an empty search closed after iOS closes it with only a blur", () => {
@@ -208,7 +204,7 @@ describe("workspace root navigation", () => {
   });
 
   it("opens Settings on native reselection instead of selecting its overflow section", () => {
-    const order = ["threads", "pullRequests", "usage"] as const;
+    const order = ["threads", "command", "usage"] as const;
     expect(workspaceTabForNativeSlot(order, "settings")).toBe("settings");
     expect(workspaceTabForNativeSlot(order, "first")).toBe("threads");
     expect(workspaceTabForNativeSlot(order, "third")).toBe("usage");
@@ -254,7 +250,7 @@ vi.mock("../adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ openWorkspaceTab: mocks.openWorkspaceTab }),
 }));
 vi.mock("./navigation-tabs", () => ({
-  useEnabledNavigationTabs: () => ["threads", "pullRequests", "usage"],
+  useEnabledNavigationTabs: () => ["threads", "command", "usage"],
 }));
 vi.mock("./WorkspaceTabsContext", () => ({
   WorkspaceTabsContext: createContext(null),
@@ -279,11 +275,6 @@ vi.mock("../../../components/ui/useAndroidControlSizing", () => ({
   useAndroidControlSizing: () => ({ fabClearance: 64, scale: 1, fabSize: 56 }),
 }));
 vi.mock("../../home/HomeRouteScreen", () => ({ HomeRouteScreen: () => null }));
-vi.mock("../../pull-requests/PullRequestFilterMenuContext", () => ({
-  PullRequestFilterMenuProvider: ({ children }: { children: ReactNode }) =>
-    createElement("div", null, children),
-}));
-vi.mock("../../pull-requests/PullRequestsScreen", () => ({ PullRequestsScreen: () => null }));
 vi.mock("../../issues/IssuesScreen", () => ({ IssuesScreen: () => null }));
 vi.mock("./ListSearchToolbar.android", () => ({ ListSearchToolbar: () => null }));
 vi.mock("./AndroidWorkspaceNavigation", () => ({
@@ -316,8 +307,8 @@ function pressBack() {
   return [...mocks.backListeners].reverse().some((listener) => listener());
 }
 
-it("Back from the Pulls tab returns to Threads instead of leaving the app", async () => {
-  using _actEnvironment = setup(false, false, selected("pullRequests"));
+it("Back from the Command tab returns to Threads instead of leaving the app", async () => {
+  using _actEnvironment = setup(false, false, selected("command"));
   const opened: string[] = [];
   mocks.openWorkspaceTab = (tab) => opened.push(tab);
   const root = createRoot(document.createElement("div"));
