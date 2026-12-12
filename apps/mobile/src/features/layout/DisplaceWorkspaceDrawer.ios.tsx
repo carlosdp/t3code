@@ -285,13 +285,15 @@ export function DisplaceWorkspaceDrawer(props: {
     sidebarWidthShared,
   ]);
 
+  // Position via `left` instead of `transform: translateX`: Fabric writes transforms directly to
+  // `CALayer.transform`, which bypasses UIKit geometry and safe-area updates for nested nav bars.
   const sidebarAnimatedStyle = useAnimatedStyle(() => {
     const { sidebarTranslateX } = displaceDrawerOffsets(
       openProgress.get(),
       sidebarWidthShared.get(),
     );
     return {
-      transform: [{ translateX: sidebarTranslateX }],
+      left: sidebarTranslateX,
     };
   });
 
@@ -301,7 +303,7 @@ export function DisplaceWorkspaceDrawer(props: {
       sidebarWidthShared.get(),
     );
     return {
-      transform: [{ translateX: contentTranslateX }],
+      left: contentTranslateX,
       shadowOpacity: interpolate(openProgress.get(), [0, 0.12, 1], [0, 0.14, 0.2]),
     };
   });
