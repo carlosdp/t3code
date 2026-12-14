@@ -86,6 +86,17 @@ const STATUS_NOT_FOUND_ERROR = Buffer.concat([
     'NOT_FOUND (code 404): Requested entity was not found.\u001a\u0080\u0001HTTP 404 Not Found\n\n{"error":{"code":404,"message":"Requested entity was not found.","status":"NOT_FOUND"}}',
   ),
 ]);
+// 66 bytes (0x42 = 'B') and 79 bytes (0x4f = 'O'): uppercase length varints precede INVALID_ARGUMENT.
+const STATUS_INVALID_ARGUMENT_ERROR = Buffer.concat([
+  Buffer.from([0x12, 0x42]),
+  Buffer.from(
+    'INVALID_ARGUMENT (code 400): Request contains an invalid argument.\u001a\u0080\u0001HTTP 400 Bad Request\n\n{"error":{"code":400,"message":"Request contains an invalid argument.","status":"INVALID_ARGUMENT"}}',
+  ),
+]);
+const SPECIFIC_INVALID_ARGUMENT_ERROR = Buffer.concat([
+  Buffer.from([0x12, 0x4f]),
+  Buffer.from("INVALID_ARGUMENT (code 400): The input token count exceeds the maximum allowed."),
+]);
 // Antigravity 1.5 states the quota reset only as a Go duration in its message.
 const STATUS_QUOTA_ERROR = Buffer.concat([
   Buffer.from([0x12, 0x6e]),
@@ -257,6 +268,52 @@ describe("watchAntigravityPromptOutcome", () => {
         reusable({
           class: "provider_error",
           message: "Request contains an invalid argument.",
+          code: "INVALID_ARGUMENT",
+          retryable: false,
+        }),
+      );
+      assert.deepEqual(
+        yield* turn([
+          [USER_INPUT, input],
+          [ERROR_MESSAGE, STATUS_INVALID_ARGUMENT_ERROR],
+        ]),
+        reusable({
+          class: "provider_error",
+          message: "Request contains an invalid argument.",
+          code: "INVALID_ARGUMENT",
+          retryable: false,
+        }),
+      );
+      // A bare 400 INVALID_ARGUMENT after the turn reached the model is a transient backend error.
+      for (const error of [INVALID_ARGUMENT_ERROR, STATUS_INVALID_ARGUMENT_ERROR]) {
+        assert.deepEqual(
+          yield* turn([
+            [USER_INPUT, input],
+            [PLANNER_RESPONSE, reply],
+            [TOOL, reply],
+            [ERROR_MESSAGE, error],
+          ]),
+          {
+            ...reusable({
+              class: "provider_error",
+              message: "Request contains an invalid argument.",
+              code: "INVALID_ARGUMENT",
+              retryable: true,
+            }),
+            resumeWith: "continue",
+            maxResumes: 3,
+          },
+        );
+      }
+      assert.deepEqual(
+        yield* turn([
+          [USER_INPUT, input],
+          [PLANNER_RESPONSE, reply],
+          [ERROR_MESSAGE, SPECIFIC_INVALID_ARGUMENT_ERROR],
+        ]),
+        reusable({
+          class: "provider_error",
+          message: "The input token count exceeds the maximum allowed.",
           code: "INVALID_ARGUMENT",
           retryable: false,
         }),

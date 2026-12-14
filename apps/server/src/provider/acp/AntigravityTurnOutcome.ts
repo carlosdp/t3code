@@ -26,8 +26,15 @@ const MAX_ERROR_PAYLOAD_BYTES = 16_384;
 // stops at the next error, so each start scans its own span and the match stays linear.
 const API_ERROR =
   /Error (\d{3}), Message: ((?:(?!, Status: |Error \d{3}, Message: ).)+), Status: ([A-Z_]+|\d{3}[^,\n]*)/s;
-// Antigravity 1.5 with a Google account writes "STATUS (code NNN): message".
+// Antigravity 1.5 with a Google account writes "STATUS (code NNN): message". Protobuf length
+// varints for 65-90 or 95 byte strings are ASCII A-Z / '_', which glue onto the leading status
+// name unless canonical gRPC codes are matched ahead of the generic fallback.
+const GRPC_STATUS_CODE =
+  "CANCELLED|UNKNOWN|INVALID_ARGUMENT|DEADLINE_EXCEEDED|NOT_FOUND|ALREADY_EXISTS|PERMISSION_DENIED|RESOURCE_EXHAUSTED|FAILED_PRECONDITION|ABORTED|OUT_OF_RANGE|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS|UNAUTHENTICATED";
+const KNOWN_STATUS_ERROR = new RegExp(`(${GRPC_STATUS_CODE}) \\(code (\\d{3})\\): (\\P{Cc}+)`, "u");
 const STATUS_ERROR = /(?<![A-Z_])([A-Z_]+) \(code (\d{3})\): (\P{Cc}+)/u;
+const TRANSIENT_INVALID_ARGUMENT_MESSAGE = "Request contains an invalid argument.";
+const TRANSIENT_INVALID_ARGUMENT_MAX_RESUMES = 3;
 // Newer Antigravity builds attach the HTTP JSON body (pretty-printed or compact) to the error step.
 const ERROR_JSON_START = /\{\s*"error"\s*:/g;
 const decodeVerificationError = Schema.decodeUnknownOption(
@@ -162,7 +169,7 @@ function resetAtFrom(text: string, now: DateTime.Utc | undefined): string | unde
 
 // Reorders STATUS_ERROR's groups to API_ERROR's: HTTP status, message, status name.
 function statusError(text: string) {
-  const match = STATUS_ERROR.exec(text);
+  const match = KNOWN_STATUS_ERROR.exec(text) ?? STATUS_ERROR.exec(text);
   return match === null ? null : ([match[0], match[2], match[3], match[1]] as const);
 }
 
@@ -217,6 +224,7 @@ function turnFailure(
       readonly failure: OrchestrationV2ProviderFailure;
       readonly threadDisposition: "reusable" | "broken";
       readonly resumeWith?: string;
+      readonly maxResumes?: number;
     }
   | undefined {
   const errorText =
@@ -273,16 +281,32 @@ function turnFailure(
     );
   }
   const [, httpStatus, message, status] = apiError;
+  const trimmedMessage = message!.trim();
   const rateLimited = httpStatus === "429" || status === "RESOURCE_EXHAUSTED";
   // A 404 before the model answered is an unknown or unentitled model; after, a transient edge error.
   const transientNotFound = httpStatus === "404" && step?.reachedModel === true;
+  // A bare 400 INVALID_ARGUMENT after the model was reached is a transient backend error.
+  const transientInvalidArgument =
+    httpStatus === "400" &&
+    status === "INVALID_ARGUMENT" &&
+    trimmedMessage === TRANSIENT_INVALID_ARGUMENT_MESSAGE &&
+    step?.reachedModel === true;
   const failure = makeProviderFailure({
     class: rateLimited ? "usage_limit" : "provider_error",
-    message: message!.trim(),
+    message: trimmedMessage,
     code: status ?? null,
-    retryable: rateLimited || transientNotFound || Number(httpStatus) >= 500,
+    retryable:
+      rateLimited || transientNotFound || transientInvalidArgument || Number(httpStatus) >= 500,
     resetAt: resetAtFrom(text, now) ?? null,
   });
+  if (transientInvalidArgument) {
+    return {
+      failure,
+      threadDisposition: "reusable",
+      resumeWith: "continue",
+      maxResumes: TRANSIENT_INVALID_ARGUMENT_MAX_RESUMES,
+    };
+  }
   return transientNotFound
     ? { failure, threadDisposition: "reusable", resumeWith: "continue" }
     : reusable(failure);
