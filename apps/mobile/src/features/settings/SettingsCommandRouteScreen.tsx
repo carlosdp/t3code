@@ -19,7 +19,6 @@ import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
-import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -201,19 +200,6 @@ export function SettingsCommandModelRouteScreen(
     [config, selectedModel],
   );
   const providerGroups = useMemo(() => groupByProvider(models), [models]);
-  const selectedOption = models.find(
-    (option) =>
-      option.selection.instanceId === selectedModel?.instanceId &&
-      option.selection.model === selectedModel.model,
-  );
-  const optionDescriptors = useMemo(
-    () =>
-      resolveProviderOptionDescriptors({
-        capabilities: selectedOption?.capabilities,
-        selections: selectedModel?.options,
-      }),
-    [selectedOption?.capabilities, selectedModel?.options],
-  );
 
   if (!config) {
     return (
@@ -244,7 +230,6 @@ export function SettingsCommandModelRouteScreen(
       prompt=""
       onPromptChange={() => undefined}
       onSelectModel={(option) => saveModel(option.selection)}
-      optionDescriptors={optionDescriptors}
       onUpdateOptionSelections={(options) => {
         if (!selectedModel) return;
         saveModel({ ...selectedModel, options });

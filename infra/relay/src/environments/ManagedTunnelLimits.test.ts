@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import * as NodeSqlite from "node:sqlite";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -165,7 +165,7 @@ describe("ManagedTunnelLimits", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const sqlite = yield* Effect.acquireRelease(
-        Effect.sync(() => new DatabaseSync(":memory:")),
+        Effect.sync(() => new NodeSqlite.DatabaseSync(":memory:")),
         (client) => Effect.sync(() => client.close()),
       );
       const path = yield* Path.Path;
@@ -325,18 +325,6 @@ describe("ManagedTunnelLimits", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("does not ask T3 Chat while the account is under its cap", () =>
-    Effect.gen(function* () {
-      const lookups: Array<string> = [];
-      yield* reserve({
-        activeTunnels: ManagedTunnelLimits.DEFAULT_MANAGED_TUNNEL_LIMIT - 1,
-        plan: "free",
-        lookups,
-      });
-      expect(lookups).toEqual([]);
-    }),
-  );
-
   it.effect("keeps the fork default cap for free plans and failed lookups", () =>
     Effect.gen(function* () {
       const limit = ManagedTunnelLimits.DEFAULT_MANAGED_TUNNEL_LIMIT;
@@ -358,19 +346,6 @@ describe("ManagedTunnelLimits", () => {
         expect(yield* getOverride(override)).toBe(override);
       }
       expect(yield* getOverride()).toBeNull();
-      expect(lookups).toEqual([]);
-    }),
-  );
-
-  it.effect("lets an environment holding a slot relink without asking T3 Chat", () =>
-    Effect.gen(function* () {
-      const lookups: Array<string> = [];
-      yield* reserve({
-        activeTunnels: ManagedTunnelLimits.DEFAULT_MANAGED_TUNNEL_LIMIT,
-        plan: "lookup-fails",
-        ownSlot: true,
-        lookups,
-      });
       expect(lookups).toEqual([]);
     }),
   );

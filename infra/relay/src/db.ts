@@ -27,20 +27,12 @@ export class RelayTransactions extends Context.Service<
     readonly withTransaction: RelayDb["Service"]["$client"]["withTransaction"];
   }
 >()("t3code-relay/db/RelayTransactions") {
-  /**
-   * D1's Worker binding API has no interactive transactions (the underlying
-   * `@effect/sql-d1` client dies if one is attempted), so `withTransaction`
-   * runs its effect as plain sequential statements. Callers must keep the
-   * grouped statements idempotent and safe to partially apply — the one
-   * existing caller (`revokeEnvironmentLinkRecord`) revokes the environment
-   * link first, and credential authentication always joins against active
-   * links, so a failure between the two statements cannot leave a usable
-   * credential behind.
-   */
+  // D1's Worker binding has no interactive transactions (`@effect/sql-d1` dies on BEGIN),
+  // so grouped statements run sequentially and must stay idempotent/safe to partially apply.
   static readonly layer = Layer.succeed(
     RelayTransactions,
     RelayTransactions.of({
-      // @effect-diagnostics-next-line effectFnOpportunity:off - generic passthrough signature.
+      // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- generic passthrough signature.
       withTransaction: (effect) => effect,
     }),
   );

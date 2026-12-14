@@ -29,7 +29,7 @@ export type AgentActivityPublishError =
   | AgentActivityRows.AgentActivityRowUpsertPersistenceError
   | AgentActivityRows.AgentActivityRowDeletePersistenceError
   | AgentActivityRows.AgentActivityRowListPersistenceError
-  | EnvironmentLinks.EnvironmentLinkUserListPersistenceError
+  | LiveActivities.LiveActivityEnvironmentTargetListPersistenceError
   | LiveActivities.LiveActivityTargetListPersistenceError
   | ApnsDeliveries.ApnsDeliveryError;
 
@@ -59,6 +59,24 @@ class ActivityWebhookDeliveryError extends Schema.TaggedError<ActivityWebhookDel
 
 const encodeWebhookPayload = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
+// Per environment. Normal hosts stay under ~50 publishes a minute (p99); this sheds retry storms
+// before they reach Postgres. Hosts retry rejected publishes with backoff, so state still converges.
+export const AGENT_ACTIVITY_PUBLISH_RATE_LIMIT = { limit: 120, periodSeconds: 60 } as const;
+
+export class AgentActivityPublishRateLimiter extends Context.Service<
+  AgentActivityPublishRateLimiter,
+  { readonly allow: (environmentId: string) => Effect.Effect<boolean> }
+>()("t3code-relay/agentActivity/AgentActivityPublisher/AgentActivityPublishRateLimiter") {}
+
+export class AgentActivityPublishRateLimited extends Schema.TaggedError<AgentActivityPublishRateLimited>()(
+  "AgentActivityPublishRateLimited",
+  {},
+) {
+  override get message(): string {
+    return "Too many agent activity publishes for this environment";
+  }
+}
+
 export class AgentActivityPublisher extends Context.Service<
   AgentActivityPublisher,
   {
@@ -81,7 +99,6 @@ export class AgentActivityPublisher extends Context.Service<
 
 const make = Effect.gen(function* () {
   const rows = yield* AgentActivityRows.AgentActivityRows;
-  const links = yield* EnvironmentLinks.EnvironmentLinks;
   const liveActivities = yield* LiveActivities.LiveActivities;
   const apnsDeliveries = yield* ApnsDeliveries.ApnsDeliveries;
   const fcmDeliveries = yield* FcmDeliveries.FcmDeliveries;
@@ -111,7 +128,7 @@ const make = Effect.gen(function* () {
     }
     yield* Effect.tryPromise({
       try: () =>
-        // @effect-diagnostics-next-line globalFetchInEffect:off - best-effort fork webhook avoids adding HttpClient to AgentActivityPublisher's service requirements.
+        // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- best-effort fork webhook avoids adding HttpClient to AgentActivityPublisher's service requirements.
         fetch(activityWebhook.url, {
           method: "POST",
           headers: {
@@ -144,10 +161,11 @@ const make = Effect.gen(function* () {
 
   const publishForDeliveryUser = Effect.fnUntraced(function* (input: {
     readonly deliveryUser: EnvironmentLinks.AgentAwarenessDeliveryUserRecord;
+    readonly targets: ReadonlyArray<LiveActivities.TargetRow>;
     readonly state: RelayAgentActivityState | null;
     readonly nowMs: number;
   }) {
-    const targets = yield* liveActivities.listTargets({ userId: input.deliveryUser.userId });
+    const { targets } = input;
     // Only iOS targets with a running Live Activity read the aggregate, and few users have one,
     // so skip the per-user activity query otherwise.
     const liveActivityAggregate =
@@ -284,7 +302,7 @@ const make = Effect.gen(function* () {
         });
       }
 
-      const deliveryUsers = yield* links.listDeliveryUsersForEnvironment({
+      const deliveryTargets = yield* liveActivities.listDeliveryTargetsForEnvironment({
         environmentId: input.environmentId,
         environmentPublicKey: input.environmentPublicKey,
       });
@@ -296,10 +314,11 @@ const make = Effect.gen(function* () {
         occurredAtEpochMs: now.epochMilliseconds,
       });
       const deliveriesByUser = yield* Effect.forEach(
-        deliveryUsers,
-        (deliveryUser) =>
+        deliveryTargets,
+        ({ deliveryUser, targets }) =>
           publishForDeliveryUser({
             deliveryUser,
+            targets,
             state: input.state,
             nowMs: now.epochMilliseconds,
           }),

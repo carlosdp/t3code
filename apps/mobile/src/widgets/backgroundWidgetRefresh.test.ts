@@ -179,6 +179,7 @@ describe("backgroundWidgetRefresh", () => {
       ],
       remoteDpopTokens: [],
       disabledEnvironmentIds: [envDisabled],
+      pinnedEnvironmentIds: [],
     };
 
     const targets = extractDirectWidgetRefreshTargets(document);
@@ -313,6 +314,7 @@ describe("backgroundWidgetRefresh", () => {
       ],
       remoteDpopTokens: [],
       disabledEnvironmentIds: [],
+      pinnedEnvironmentIds: [],
     };
 
     secureStoreMock.items.set(CONNECTION_CATALOG_KEY, encodeCatalogDocument(document));
@@ -446,6 +448,7 @@ describe("backgroundWidgetRefresh", () => {
       ],
       remoteDpopTokens: [],
       disabledEnvironmentIds: [],
+      pinnedEnvironmentIds: [],
     };
 
     secureStoreMock.items.set(CONNECTION_CATALOG_KEY, encodeCatalogDocument(document));

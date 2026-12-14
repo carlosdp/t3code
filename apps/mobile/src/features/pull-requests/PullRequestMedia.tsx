@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
+import { mediaReferenceFileName, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import { makePullRequestMediaKindAtom } from "@t3tools/client-runtime/pull-request-markdown";
 import { imageMimeType } from "@t3tools/shared/image";
 import { fetch } from "expo/fetch";
@@ -81,7 +81,7 @@ export function PullRequestMedia(props: {
         accessibilityRole="link"
         onPress={() => void tryOpenWebLink(props.url, "pull-request")}
       >
-        <AppText numberOfLines={1} className="text-accent">
+        <AppText numberOfLines={1} className="text-primary-text">
           {name}
         </AppText>
       </Pressable>
@@ -141,25 +141,21 @@ export function PullRequestMedia(props: {
       </>
     );
   }
-  const resolvedVideoMime =
+  const videoMime =
     videoMimeType({ name: props.url.split(/[?#]/)[0] ?? props.url, mimeType: "" }) ?? "video/mp4";
-  const videoActionsSource =
-    "resource" in media.source &&
-    media.source.resource !== undefined &&
-    media.source.environmentId !== undefined
-      ? {
-          environmentId: media.source.environmentId,
-          resource: media.source.resource,
-          reference: { kind: "url" as const, url: props.url },
-          name,
-          mimeType: resolvedVideoMime,
-        }
-      : {
-          uri: "uri" in media.source ? media.source.uri : props.url,
-          reference: { kind: "url" as const, url: props.url },
-          name,
-          mimeType: resolvedVideoMime,
-        };
+  const videoActionsSource = {
+    reference: mediaUrlReference(props.url),
+    name,
+    mimeType: videoMime,
+    ...media.source,
+  };
+  const videoPreviewSource: VideoPreviewSource = {
+    type: "media",
+    ...media.source,
+    name,
+    mimeType: videoMime,
+    actionsSource: videoActionsSource,
+  };
   return (
     <View style={props.compact ? { width: 176 } : undefined}>
       {props.compact ? (
@@ -167,17 +163,9 @@ export function PullRequestMedia(props: {
           name={name}
           sourceIdentifier={props.url}
           thumbnailSource={visible ? media.uri : null}
-          actionsSource={videoActionsSource}
+          actionsSource={{ ...videoActionsSource, sourceIdentifier: props.url }}
           style={{ width: 176, height: 112, borderRadius: 16 }}
-          onPress={() =>
-            setVideo({
-              type: "media",
-              ...media.source,
-              name,
-              mimeType: resolvedVideoMime,
-              actionsSource: videoActionsSource,
-            })
-          }
+          onPress={() => setVideo(videoPreviewSource)}
         />
       ) : (
         <MediaVideoPlayer

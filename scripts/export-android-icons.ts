@@ -14,7 +14,6 @@ import sharp from "sharp";
 type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
-const SPLASH_CANVAS = 1152;
 const NOTIFICATION_CANVAS = 96;
 const MARK_FRACTION = 0.48;
 const SVG_DENSITY = 300;
@@ -112,18 +111,6 @@ const exportAndroidIcons = Effect.gen(function* () {
     [
       "android-icon-background-nightly.png",
       yield* renderOperatorArtwork(repositoryRoot, "nightly", ADAPTIVE_CANVAS, 0.68),
-    ],
-    [
-      "android-splash-icon-dev.png",
-      yield* renderOperatorArtwork(repositoryRoot, "dev", SPLASH_CANVAS, 1),
-    ],
-    [
-      "android-splash-icon-nightly.png",
-      yield* renderOperatorArtwork(repositoryRoot, "nightly", SPLASH_CANVAS, 1),
-    ],
-    [
-      "android-splash-icon-prod.png",
-      yield* renderOperatorArtwork(repositoryRoot, "prod", SPLASH_CANVAS, 1),
     ],
   ] as const;
   for (const [name, contents] of outputs) {

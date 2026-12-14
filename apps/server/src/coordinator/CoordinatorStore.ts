@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Coordinator member tokens use SHA-256 hashing and timing-safe comparison.
+// oxlint-disable effecttsgo/node-builtin-import -- Coordinator member tokens use SHA-256 hashing and timing-safe comparison.
 import * as NodeCrypto from "node:crypto";
 
 import {

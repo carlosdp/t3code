@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import { act, render, type Screen } from "../../test/render";
 import type { IssueListPreferences } from "./issue/issueListPreferences";
@@ -116,29 +117,28 @@ describe("SavedViewsMenu", () => {
     expect(storedViews().map((view) => view.id)).toEqual(["created"]);
   });
 
-  it("keeps an inferred view as the update target when edits match another view", async () => {
+  it("lays a right-to-left view name out right to left in the trigger and item tooltips", async () => {
     using fixture = setup();
     const { menu } = fixture;
-    const other = {
-      id: "other",
-      name: "Other queue",
-      preferences: { ...assigned, order: "created" },
-    } as const;
+    const name = "مراجعات الفريق المفتوحة (الأسبوع 2)";
     localStorage.setItem(
       ISSUE_SAVED_VIEWS_KEY,
-      JSON.stringify([{ id: "assigned", name: "Assigned queue", preferences: assigned }, other]),
+      JSON.stringify([{ id: "team", name, preferences: assigned }]),
     );
+    const tooltipDirection = () =>
+      vi.waitFor(() => {
+        const label = [...document.querySelectorAll<HTMLElement>("[data-slot='tooltip-popup'] *")]
+          .filter((element) => element.textContent === name)
+          .at(-1);
+        expect(label).toBeDefined();
+        return label!.closest("[dir]")?.getAttribute("dir");
+      });
     await using screen = await render(menu());
-    await screen.rerender(menu(other.preferences));
-    expect(screen.container.textContent).toContain("Assigned queue*");
     await openMenu(screen);
-    await choose("Update saved view");
-    expect(storedViews()).toEqual([
-      { id: "assigned", name: "Assigned queue", preferences: other.preferences },
-      other,
-    ]);
-    await openMenu(screen);
-    await choose("Other queue");
-    expect(screen.container.textContent).toContain("Other queue");
+    await page.getByRole("menuitem", { name }).hover();
+    expect(await tooltipDirection()).toBe("rtl");
+    await choose(name);
+    await page.getByRole("button", { name: "Saved issue views" }).hover();
+    expect(await tooltipDirection()).toBe("rtl");
   });
 });

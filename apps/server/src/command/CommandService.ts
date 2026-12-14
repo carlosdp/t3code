@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Fingerprint hashing uses node:crypto SHA-256.
+// oxlint-disable effecttsgo/node-builtin-import -- Fingerprint hashing uses node:crypto SHA-256.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -369,8 +369,9 @@ const make = Effect.gen(function* () {
     if (Option.isNone(peerLinksOpt) || Option.isNone(peerMcpClientOpt)) {
       return [] as ReadonlyArray<CommandActivityThread>;
     }
-    const enabled = yield* peerLinksOpt.value.enabled.pipe(Effect.orElseSucceed(() => false));
-    if (!enabled) return [] as ReadonlyArray<CommandActivityThread>;
+    if (peerLinksOpt.value.disabled !== undefined) {
+      return [] as ReadonlyArray<CommandActivityThread>;
+    }
     const links = yield* peerLinksOpt.value.names.pipe(Effect.orElseSucceed(() => []));
     if (links.length === 0) return [] as ReadonlyArray<CommandActivityThread>;
 
@@ -1024,6 +1025,7 @@ const make = Effect.gen(function* () {
           threadId: attachmentThreadId,
           title: input.title,
           height: input.height ?? DEFAULT_VIEW_HEIGHT,
+          localImages: true,
         })
         .pipe(
           Effect.mapError(

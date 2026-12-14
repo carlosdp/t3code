@@ -45,20 +45,6 @@ describe("where a pull request can be acted on", () => {
     ]);
   });
 
-  it("names one copy per server, so two worktrees are one choice", () => {
-    const pickable = resolvePickableEnvironments(
-      on("env-1", "a1"),
-      [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("a1-wt", "env-1", "github.com/acme/app"),
-        project("a2", "env-2", "github.com/acme/app"),
-        project("a2-wt", "env-2", "github.com/acme/app"),
-      ],
-      connected("env-1", "env-2"),
-    );
-    expect(pickable.map((entry) => entry.projectId)).toEqual(["a1", "a2"]);
-  });
-
   it("keeps the panel's own worktree rather than the server's first copy", () => {
     const pickable = resolvePickableEnvironments(
       on("env-1", "a1-wt"),

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Member invite tokens use cryptographically secure random bytes.
+// oxlint-disable effecttsgo/node-builtin-import -- Member invite tokens use cryptographically secure random bytes.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -24,7 +24,6 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
-  type RuntimeRequestId,
   type ServerProvider,
   type ThreadId,
   type UsageLimitSourceSnapshot,
@@ -38,7 +37,7 @@ import {
   aggregateAgentAwarenessStates,
   projectThreadAwarenessV2,
   projectThreadsToAgentAwarenessStates,
-  subagentAwaitsUser,
+  subagentUserWait,
   turnItemCanChangeUserWait,
   type AgentActivityAggregateRow,
   type AgentActivityAggregateState,
@@ -214,7 +213,7 @@ interface ThreadNotificationState {
 
 interface SubagentRequestEntry {
   readonly topLevelThreadId: ThreadId;
-  readonly requestId: RuntimeRequestId;
+  readonly requestId: string;
 }
 
 interface MemberUsageSnapshot {
@@ -525,12 +524,10 @@ function parseBearerToken(authorizationHeader: string | undefined): string | nul
   return token && token.length > 0 ? token : null;
 }
 
-function waitingSubagentRequestId(
+function waitingSubagentUserWait(
   thread: AgentAwarenessThread | null,
-): RuntimeRequestId | undefined {
-  return thread !== null && thread.archivedAt === null && subagentAwaitsUser(thread)
-    ? thread.pendingRuntimeRequest?.id
-    : undefined;
+): { readonly id: string; readonly waitsForInput: boolean } | null {
+  return thread !== null && thread.archivedAt === null ? subagentUserWait(thread) : null;
 }
 
 function isSnoozedCompletion(
@@ -1226,9 +1223,9 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     threadShell: AgentAwarenessThread | null,
     enqueueParent: boolean,
   ) {
-    const requestId = waitingSubagentRequestId(threadShell);
+    const wait = waitingSubagentUserWait(threadShell);
     const previous = subagentRequests.get(threadId);
-    if (threadShell === null || requestId === undefined) {
+    if (threadShell === null || wait === null) {
       if (previous === undefined) {
         return;
       }
@@ -1243,7 +1240,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     if (topLevelThreadId === null) {
       return;
     }
-    subagentRequests.set(threadId, { topLevelThreadId, requestId });
+    subagentRequests.set(threadId, { topLevelThreadId, requestId: wait.id });
     if (enqueueParent) {
       yield* enqueueLocalThread(topLevelThreadId);
     }
@@ -1256,19 +1253,19 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
         continue;
       }
       const child = yield* readAwarenessThread(childId);
-      const requestId = waitingSubagentRequestId(child);
-      if (child === null || requestId === undefined) {
+      const wait = waitingSubagentUserWait(child);
+      if (child === null || wait === null) {
         subagentRequests.delete(childId);
         continue;
       }
-      if (requestId !== entry.requestId) {
-        subagentRequests.set(childId, { ...entry, requestId });
+      if (wait.id !== entry.requestId) {
+        subagentRequests.set(childId, { ...entry, requestId: wait.id });
       }
       if (pending === null || DateTime.isGreaterThan(child.updatedAt, pending.updatedAt)) {
         pending = {
-          requestId,
+          requestId: wait.id,
           updatedAt: child.updatedAt,
-          waitsForInput: child.pendingRuntimeRequest?.kind === "user_input",
+          waitsForInput: wait.waitsForInput,
         };
       }
     }

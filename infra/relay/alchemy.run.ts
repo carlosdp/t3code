@@ -1,4 +1,4 @@
-// @effect-diagnostics anyUnknownInErrorContext:off layerMergeAllWithDependencies:off - Alchemy provider helpers expose framework-owned any requirements.
+// oxlint-disable effecttsgo/layer-merge-all-with-dependencies -- Alchemy provider helpers expose framework-owned any requirements.
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as Axiom from "@alchemy.run/axiom";
@@ -8,6 +8,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 
 import { PublishClientConfig, tokenDigest } from "./src/clientConfig.ts";
 import * as RelayDb from "./src/db.ts";
@@ -23,11 +24,11 @@ export default Alchemy.Stack(
     // The Axiom provider eagerly resolves credentials at stack setup, so register it only when
     // Axiom is configured (same gate as RelayObservability).
     providers: Layer.unwrap(
-      Config.String("AXIOM_TOKEN").pipe(
+      Config.Redacted("AXIOM_TOKEN").pipe(
         Config.option,
         Effect.orDie,
         Effect.map((token) =>
-          Option.isSome(token) && token.value.trim().length > 0
+          Option.isSome(token) && Redacted.value(token.value).trim().length > 0
             ? Layer.mergeAll(
                 Axiom.providers(),
                 Cloudflare.providers(),

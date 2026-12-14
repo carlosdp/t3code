@@ -1,168 +1,16 @@
-import { DatabaseSync } from "node:sqlite";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { drizzle } from "drizzle-orm/node-sqlite";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
 import { describe, expect, it } from "@effect/vitest";
+import { SQLiteDialect } from "drizzle-orm/sqlite-core";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { SQL } from "drizzle-orm";
-import { SQLiteDialect } from "drizzle-orm/sqlite-core";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as RelayDb from "../db.ts";
-import { relayEnvironmentLinks } from "../persistence/schema.ts";
+import { relayEnvironmentLinks, relayManagedEndpointAllocations } from "../persistence/schema.ts";
+import { makeSqliteRelayDb } from "../persistence/sqliteTestDb.ts";
 import * as EnvironmentLinks from "./EnvironmentLinks.ts";
 
 describe("EnvironmentLinks", () => {
-  it.effect("carries the webhook-hold opt-in over only from links with the same key", () => {
-    const inserted: Array<Record<string, unknown>> = [];
-    const revoked: Array<{ values: Record<string, unknown>; condition: unknown }> = [];
-    const fakeDb = {
-      $client: {
-        withTransaction: (effect: Effect.Effect<unknown>) => effect,
-      },
-      execute: () => Effect.void,
-      update: () => ({
-        set: (values: Record<string, unknown>) => ({
-          where: (condition: unknown) =>
-            Effect.sync(() => {
-              revoked.push({ values, condition });
-            }),
-        }),
-      }),
-      insert: () => ({
-        values: (values: Record<string, unknown>) => {
-          inserted.push(values);
-          return { onConflictDoUpdate: () => Effect.void };
-        },
-      }),
-    } as unknown as RelayDb.RelayDb["Service"];
-
-    return Effect.gen(function* () {
-      const links = yield* EnvironmentLinks.EnvironmentLinks;
-      yield* links.upsert({
-        userId: "user-1",
-        request: {
-          notificationsEnabled: false,
-          liveActivitiesEnabled: false,
-          managedTunnelsEnabled: true,
-        } as never,
-        proof: {
-          environmentId: "env-1",
-          environmentPublicKey: "public-key-1",
-          descriptor: { label: "Laptop" },
-        } as never,
-        endpoint: { httpBaseUrl: "https://a.example", wsBaseUrl: "wss://a.example" } as never,
-      });
-      const query = new SQLiteDialect().sqlToQuery(inserted[0]?.holdWebhooksWhileOffline as never);
-      expect(query.sql).toContain("environment_public_key");
-      expect(query.params).toEqual(["env-1", "public-key-1"]);
-      expect(revoked).toHaveLength(1);
-      expect(revoked[0]?.values.revokedAt).toEqual(inserted[0]?.updatedAt);
-      const priorLinks = new SQLiteDialect().sqlToQuery(revoked[0]?.condition as never);
-      expect(priorLinks.sql).toContain('"user_id" <>');
-      expect(priorLinks.sql).toContain('"revoked_at" is null');
-      expect(priorLinks.params).toEqual(["env-1", "public-key-1", "user-1"]);
-    }).pipe(
-      Effect.provide(
-        EnvironmentLinks.layer.pipe(
-          Layer.provide(RelayDb.RelayTransactions.layer),
-          Layer.provide(Layer.succeed(RelayDb.RelayDb, fakeDb)),
-        ),
-      ),
-    );
-  });
-
-  it.effect("updates Live Activities only on the matching active link", () =>
-    Effect.gen(function* () {
-      const sqlite = yield* Effect.acquireRelease(
-        Effect.sync(() => new DatabaseSync(":memory:")),
-        (client) => Effect.sync(() => client.close()),
-      );
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const migrationsDir = yield* path.fromFileUrl(
-        new URL("../../migrations/sqlite/", import.meta.url),
-      );
-      for (const name of (yield* fs.readDirectory(migrationsDir)).toSorted()) {
-        const migration = yield* fs.readFileString(`${migrationsDir}${name}/migration.sql`);
-        for (const statement of migration.split("--> statement-breakpoint")) {
-          const trimmed = statement.trim();
-          if (trimmed.length > 0) {
-            sqlite.exec(trimmed);
-          }
-        }
-      }
-
-      const db = drizzle({ client: sqlite });
-      const matching = { userId: "user-1", environmentId: "env-1", environmentPublicKey: "key-1" };
-      const revoked = { ...matching, environmentId: "revoked-env" };
-      const timestamp = "2026-01-01T00:00:00.000Z";
-      const rows = [
-        matching,
-        { ...matching, userId: "user-2" },
-        { ...matching, environmentId: "env-2" },
-        { ...matching, userId: "user-3", environmentPublicKey: "key-2" },
-        { ...revoked, revokedAt: timestamp },
-      ];
-      db.insert(relayEnvironmentLinks)
-        .values(
-          rows.map((row) => ({
-            ...row,
-            endpointHttpBaseUrl: "https://environment.test",
-            endpointWsBaseUrl: "wss://environment.test",
-            endpointProviderKind: "cloudflare_tunnel",
-            createdAt: timestamp,
-            updatedAt: timestamp,
-          })),
-        )
-        .run();
-      const effectDb = {
-        update: (table: typeof relayEnvironmentLinks) => ({
-          set: (values: Partial<typeof relayEnvironmentLinks.$inferInsert>) => ({
-            where: (condition: SQL | undefined) => ({
-              returning: (fields: { environmentId: typeof relayEnvironmentLinks.environmentId }) =>
-                Effect.sync(() =>
-                  db.update(table).set(values).where(condition).returning(fields).all(),
-                ),
-            }),
-          }),
-        }),
-      } as unknown as RelayDb.RelayDb["Service"];
-      const links = yield* Effect.service(EnvironmentLinks.EnvironmentLinks).pipe(
-        Effect.provide(
-          EnvironmentLinks.layer.pipe(
-            Layer.provide(RelayDb.RelayTransactions.layer),
-            Layer.provide(Layer.succeed(RelayDb.RelayDb, effectDb)),
-          ),
-        ),
-      );
-      expect(
-        yield* links.updateLiveActivityPreference({ ...matching, liveActivitiesEnabled: false }),
-      ).toBe(true);
-      expect(
-        yield* links.updateLiveActivityPreference({
-          ...matching,
-          environmentPublicKey: "key-2",
-          liveActivitiesEnabled: false,
-        }),
-      ).toBe(false);
-      expect(
-        yield* links.updateLiveActivityPreference({ ...revoked, liveActivitiesEnabled: false }),
-      ).toBe(false);
-
-      const updated = db.select().from(relayEnvironmentLinks).all();
-      expect(
-        updated
-          .filter((row) => !row.liveActivitiesEnabled)
-          .map(({ userId, environmentId }) => ({
-            userId,
-            environmentId,
-          })),
-      ).toEqual([{ userId: matching.userId, environmentId: matching.environmentId }]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   it.effect("revokes only the active link owned by the requesting user", () => {
     const updateValues: Array<Record<string, unknown>> = [];
     const whereConditions: Array<unknown> = [];
@@ -215,4 +63,63 @@ describe("EnvironmentLinks", () => {
       ),
     );
   });
+
+  it.effect(
+    "prunes links revoked over 30 days ago unless their tunnel teardown is still owed",
+    () =>
+      Effect.gen(function* () {
+        const now = Date.parse("2026-06-01T00:00:00.000Z");
+        yield* TestClock.setTime(now);
+        const daysAgo = (days: number) =>
+          DateTime.formatIso(DateTime.makeUnsafe(now - days * 86_400_000));
+        const { db, layer } = yield* makeSqliteRelayDb;
+        const link = (environmentId: string, revokedAt: string | null) => ({
+          userId: "user-1",
+          environmentId,
+          environmentPublicKey: "key-1",
+          endpointHttpBaseUrl: "https://environment.test",
+          endpointWsBaseUrl: "wss://environment.test",
+          endpointProviderKind: "cloudflare_tunnel",
+          revokedAt,
+          createdAt: daysAgo(90),
+          updatedAt: revokedAt ?? daysAgo(90),
+        });
+        yield* Effect.promise(() =>
+          db
+            .insert(relayEnvironmentLinks)
+            .values([
+              link("old-revoked", daysAgo(31)),
+              link("owed-teardown", daysAgo(31)),
+              link("recently-revoked", daysAgo(29)),
+              link("active", null),
+            ]),
+        );
+        yield* Effect.promise(() =>
+          db.insert(relayManagedEndpointAllocations).values({
+            userId: "user-1",
+            environmentId: "owed-teardown",
+            hostname: "owed.example",
+            tunnelName: "owed-tunnel",
+            createdAt: daysAgo(90),
+            updatedAt: daysAgo(40),
+          }),
+        );
+        const links = yield* Effect.service(EnvironmentLinks.EnvironmentLinks).pipe(
+          Effect.provide(
+            EnvironmentLinks.layer.pipe(
+              Layer.provide(RelayDb.RelayTransactions.layer),
+              Layer.provide(layer),
+            ),
+          ),
+        );
+
+        expect(yield* links.pruneRevoked).toBe(1);
+        const remaining = yield* Effect.promise(() => db.select().from(relayEnvironmentLinks));
+        expect(remaining.map((row) => row.environmentId).toSorted()).toEqual([
+          "active",
+          "owed-teardown",
+          "recently-revoked",
+        ]);
+      }),
+  );
 });

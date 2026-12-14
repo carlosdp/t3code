@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - one sha256 inside a synchronous Output.map.
+// oxlint-disable effecttsgo/node-builtin-import -- one sha256 inside a synchronous Output.map.
 import * as NodeCrypto from "node:crypto";
 
 import * as Alchemy from "alchemy";
@@ -29,16 +29,8 @@ const relayRecentSpansQuery = (dataset: string) =>
     `| limit 200`,
   ].join("\n");
 
-/**
- * Whether Axiom-backed tracing is configured for this deployment. Axiom is
- * optional: when no Axiom credential is present in the environment, no Axiom
- * resources are provisioned and the relay Worker runs without an OTLP trace
- * exporter.
- *
- * Note: this read happens inside the Worker's init effect, so Alchemy's
- * config interceptor binds the value it observes into the Worker environment,
- * keeping the plan-time and runtime branches consistent.
- */
+// Axiom is optional: reading inside the Worker init effect lets Alchemy's config interceptor
+// bind the observed value so plan-time and runtime branches stay consistent.
 const axiomConfigured = Effect.gen(function* () {
   // CI passes missing secrets through as empty strings, so treat blank
   // credentials the same as absent ones.

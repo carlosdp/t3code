@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - APNs requires ES256 IEEE-P1363 JWT signing and persistent HTTP/2 sessions.
+// oxlint-disable effecttsgo/node-builtin-import -- APNs requires ES256 IEEE-P1363 JWT signing and persistent HTTP/2 sessions.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 

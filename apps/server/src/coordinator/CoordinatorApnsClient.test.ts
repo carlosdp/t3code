@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Tests generate EC P-256 keys and run a local HTTP/2 mock APNs server.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests generate EC P-256 keys and run a local HTTP/2 mock APNs server.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 

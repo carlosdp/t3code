@@ -17,7 +17,7 @@ import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
 
 import ChatMarkdown from "../ChatMarkdown";
-import { markdownImageCopy } from "../chat/ChatMarkdownMedia";
+import { markdownImageSource } from "../chat/ChatMarkdownMedia";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import {
   pullRequestFootnoteExtensions,
@@ -156,7 +156,7 @@ function PullRequestBodySegmentView({
         text={
           segment.kind === "markdown"
             ? segment.text
-            : markdownImageCopy(segment.label ?? "", segment.url, undefined)
+            : markdownImageSource(segment.label ?? "", segment.url)
         }
         cwd={cwd}
         threadRef={threadRef}
