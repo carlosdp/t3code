@@ -3,8 +3,8 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Dialog from "../components/ui/Dialog";
 import type { AttachPreviewFile, MediaActionsSource } from "../lib/mediaActionsSource";
 import { useNavigation } from "@react-navigation/native";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { mSource, useMessages, msg, useGT } from "gt-react-native";
+
 import {
   formatFilePathForClipboard,
   type MediaActionId,
@@ -51,7 +51,7 @@ function canReadHostMedia(environmentId: EnvironmentId | null): boolean {
 
 function decodeDataUriBytes(uri: string): Uint8Array {
   const comma = uri.indexOf(",");
-  if (comma < 0) throw new Error(m(msg("The file could not be loaded.")));
+  if (comma < 0) throw new Error(mSource(msg("The file could not be loaded.")));
   const meta = uri.slice(5, comma);
   const payload = uri.slice(comma + 1).split("#", 1)[0] ?? "";
   if (/;base64(?:$|;)/i.test(meta)) {
@@ -70,6 +70,7 @@ export function useMediaActions(
     readonly onAttachFile?: AttachPreviewFile | undefined;
   },
 ) {
+  const m = useMessages();
   const navigation = useNavigation();
   const gt = useGT();
   const hostEnvironmentId =

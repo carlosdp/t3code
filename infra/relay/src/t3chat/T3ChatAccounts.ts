@@ -12,6 +12,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { RelayT3ChatLink } from "@t3tools/contracts/relay";
 
+import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as RelayConfiguration from "../Config.ts";
 
 const LINK_TOKEN_TTL_SECONDS = 10 * 60;
@@ -87,6 +88,7 @@ export const signLinkToken = (
 
 export const make = Effect.gen(function* () {
   const config = yield* RelayConfiguration.RelayConfiguration;
+  const identityProvider = yield* IdentityProvider.IdentityProvider;
   const client = yield* HttpClient.HttpClient;
   const settings = config.t3Chat;
 
@@ -112,13 +114,29 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  // Fork: Clerk is removed in this self-hosted relay fork, so Clerk email lookup is unavailable.
   const lookupClerkPrimaryEmail = Effect.fn("relay.t3chat.lookup_clerk_primary_email")(function* (
-    _userId: string,
+    userId: string,
   ) {
-    return yield* new ClerkUserLookupFailed({
-      cause: "Clerk is disabled in this self-hosted relay fork",
-    });
+    return yield* identityProvider.getUserEmails(userId).pipe(
+      Effect.flatMap(({ primaryEmail }) =>
+        primaryEmail
+          ? Effect.succeed(primaryEmail)
+          : Effect.fail(
+              new ClerkUserLookupFailed({
+                cause: new Error("Clerk user has no primary email address."),
+              }),
+            ),
+      ),
+      Effect.mapError((error) =>
+        error._tag === "ClerkUserLookupFailed"
+          ? error
+          : new ClerkUserLookupFailed({ cause: error.cause }),
+      ),
+      Effect.timeoutOrElse({
+        duration: T3CHAT_REQUEST_TIMEOUT,
+        orElse: () => Effect.fail(new ClerkUserLookupFailed({ cause: "timed out" })),
+      }),
+    );
   });
 
   return T3ChatAccounts.of({

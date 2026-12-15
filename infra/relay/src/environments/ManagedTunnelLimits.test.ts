@@ -53,20 +53,31 @@ function makeFakeDb(input: FakeDbInput) {
 }
 
 const t3ChatLayer = (plan: RelayT3ChatPlan | "lookup-fails", lookups?: Array<string>) =>
-  Layer.mock(T3ChatAccounts.T3ChatAccounts, {
-    available: true,
-    getLink: ({ userId }) => {
-      lookups?.push(userId);
-      return plan === "lookup-fails"
-        ? Effect.fail(
-            new T3ChatAccounts.T3ChatRequestFailed({
-              operation: "get-link",
-              cause: new Error("down"),
-            }),
-          )
-        : Effect.succeed({ email: "theo@example.com", plan });
-    },
-  });
+  Layer.succeed(
+    T3ChatAccounts.T3ChatAccounts,
+    T3ChatAccounts.T3ChatAccounts.of({
+      available: true,
+      createLinkUrl: () => Effect.fail(new T3ChatAccounts.T3ChatNotConfigured({})),
+      getLink: ({ userId }) => {
+        lookups?.push(userId);
+        return plan === "lookup-fails"
+          ? Effect.fail(
+              new T3ChatAccounts.T3ChatRequestFailed({
+                operation: "get-link",
+                cause: new Error("down"),
+              }),
+            )
+          : Effect.succeed({ email: "theo@example.com", plan });
+      },
+      unlink: () =>
+        Effect.fail(
+          new T3ChatAccounts.T3ChatRequestFailed({
+            operation: "unlink",
+            cause: new Error("unused"),
+          }),
+        ),
+    }),
+  );
 
 const reserve = (
   input: Omit<FakeDbInput, "otherSlots"> & {

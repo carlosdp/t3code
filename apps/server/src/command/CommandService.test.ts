@@ -19,6 +19,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
@@ -63,15 +64,7 @@ function makeCommandTestLayer(initialSettings: Partial<ServerSettings> = {}) {
 
   const htmlRenderLayer = HtmlRender.layer.pipe(
     Layer.provideMerge(ThreadViewers.layer),
-    Layer.provide(
-      Layer.succeed(
-        PreviewBrowser.PreviewBrowser,
-        PreviewBrowser.PreviewBrowser.of({
-          executable: Effect.die("No headless browser in unit test"),
-          installed: Effect.succeedNone,
-        }),
-      ),
-    ),
+    Layer.provide(PreviewBrowser.layer.pipe(Layer.provide(FetchHttpClient.layer))),
     Layer.provideMerge(McpProviderSessions.layer),
     Layer.provideMerge(serverConfigLayer),
     Layer.provideMerge(NodeServices.layer),

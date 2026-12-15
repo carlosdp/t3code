@@ -234,11 +234,51 @@ describe("runMigrations", () => {
       assert.strictEqual(state?.thread_id, "thread-command-existing");
       const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM effect_sql_migrations
-        WHERE migration_id IN (128, 146) ORDER BY migration_id
+        WHERE migration_id IN (128, 146, 150) ORDER BY migration_id
       `;
       assert.deepStrictEqual(recorded, [
         { migration_id: 128, name: "RunRestartContinuationIndex" },
-        { migration_id: 146, name: "CommandViews" },
+        { migration_id: 146, name: "EffectOutboxPruneIndex" },
+        { migration_id: 150, name: "CommandViews" },
+      ]);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("reconciles legacy fork 146_CommandViews onto 150_CommandViews without data loss", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 145 });
+      yield* sql`
+        CREATE TABLE command_state (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          thread_id TEXT,
+          project_id TEXT,
+          last_checked_at TEXT,
+          last_refreshed_at TEXT,
+          last_fingerprint TEXT,
+          last_error TEXT
+        )
+      `;
+      yield* sql`
+        INSERT INTO command_state (id, thread_id) VALUES (1, 'thread-command-146')
+      `;
+      yield* sql`
+        INSERT INTO effect_sql_migrations (migration_id, name) VALUES (146, 'CommandViews')
+      `;
+
+      yield* runMigrations();
+
+      const [state] = yield* sql<{ readonly thread_id: string }>`
+        SELECT thread_id FROM command_state WHERE id = 1
+      `;
+      assert.strictEqual(state?.thread_id, "thread-command-146");
+      const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+        SELECT migration_id, name FROM effect_sql_migrations
+        WHERE migration_id IN (146, 150) ORDER BY migration_id
+      `;
+      assert.deepStrictEqual(recorded, [
+        { migration_id: 146, name: "EffectOutboxPruneIndex" },
+        { migration_id: 150, name: "CommandViews" },
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );

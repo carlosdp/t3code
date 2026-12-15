@@ -1,7 +1,8 @@
 import { requireOptionalNativeModule } from "expo";
 import * as Linking from "expo-linking";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import { getMessages } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 import {
   agentActivityWidgetTimeline,
   type AgentActivityWidgetSource,
@@ -15,7 +16,7 @@ function resolveAppUrlScheme(): string | undefined {
 
 export async function publishAgentActivityWidget(
   source: AgentActivityWidgetSource,
-  resolve: MessageResolver = m,
+  resolve?: MessageResolver,
 ) {
   await updateTimeline(source, Date.now(), resolve);
 }
@@ -23,11 +24,16 @@ export async function publishAgentActivityWidget(
 async function updateTimeline(
   source: AgentActivityWidgetSource,
   publishedAt: number,
-  resolve: MessageResolver,
+  resolve: MessageResolver | undefined,
 ) {
   if (!requireOptionalNativeModule("ExpoWidgets")) return;
   const { default: widget } = await import("./AgentActivityWidget");
   widget.updateTimeline(
-    agentActivityWidgetTimeline(source, publishedAt, resolve, resolveAppUrlScheme()),
+    agentActivityWidgetTimeline(
+      source,
+      publishedAt,
+      resolve ?? (await getMessages()),
+      resolveAppUrlScheme(),
+    ),
   );
 }

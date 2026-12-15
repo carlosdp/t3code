@@ -39,7 +39,8 @@ import { Platform } from "react-native";
 import { environmentCatalog } from "../connection/catalog";
 import { CONNECTION_CATALOG_KEY } from "../connection/catalog-store";
 import * as Dpop from "../features/cloud/dpop";
-import { m, type MessageResolver } from "../i18n/messages";
+import { mSource } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 import { isAppActive, subscribeAppState } from "../lib/appState";
 import { BACKGROUND_READABLE_KEYCHAIN_OPTIONS } from "../persistence/mobile-secure-storage";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -153,7 +154,7 @@ export function buildWidgetUpdatesFromSnapshots(input: {
   readonly agentActivitySource: AgentActivityWidgetSource;
   readonly subscriptionUsageSnapshot: SubscriptionUsageSnapshot;
 } {
-  const resolve = input.resolve ?? m;
+  const resolve = input.resolve ?? mSource;
   const allActivities = input.snapshots.flatMap((snapshot) => snapshot.activities);
   const aggregate = aggregateAgentAwarenessStates(allActivities, input.nowMs);
 

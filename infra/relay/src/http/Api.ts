@@ -1,4 +1,3 @@
-import { sha256 } from "@noble/hashes/sha2";
 import { sql as drizzleSql } from "drizzle-orm";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
@@ -68,6 +67,7 @@ import {
 import * as DeliveryAttempts from "../agentActivity/DeliveryAttempts.ts";
 import * as AgentActivityRows from "../agentActivity/AgentActivityRows.ts";
 import * as Devices from "../agentActivity/Devices.ts";
+import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as DpopProofs from "../auth/DpopProofs.ts";
 import * as RelayTokens from "../auth/RelayTokens.ts";
 import * as EnvironmentCredentials from "../environments/EnvironmentCredentials.ts";
@@ -314,10 +314,11 @@ export const layerClientAuth = Layer.effect(
   RelayClientAuth,
   Effect.gen(function* () {
     const config = yield* RelayConfiguration.RelayConfiguration;
+    const identityProvider = yield* IdentityProvider.IdentityProvider;
     return {
       clientBearer: Effect.fn("relay.auth.client.bearer")(function* (httpEffect, { credential }) {
         const token = readHttpAuthorizationCredential(credential);
-        const verified = yield* verifyRelayClientBearerToken(config, token).pipe(
+        const verified = yield* verifyRelayClientBearerToken(config, identityProvider, token).pipe(
           Effect.tapError((error) =>
             Effect.annotateCurrentSpan(
               "relay.auth.token_verification_failure",
@@ -1270,6 +1271,7 @@ export const layerTokenApi = HttpApiBuilder.group(
   "token",
   Effect.fnUntraced(function* (handlers) {
     const config = yield* RelayConfiguration.RelayConfiguration;
+    const identityProvider = yield* IdentityProvider.IdentityProvider;
     const random = yield* SecureRandom.SecureRandom;
     const dpopProofs = yield* DpopProofs.DpopProofReplay;
     const relayTokens = yield* RelayTokens.RelayTokens;
@@ -1293,6 +1295,7 @@ export const layerTokenApi = HttpApiBuilder.group(
 
         const verified = yield* verifyRelayClientBearerToken(
           config,
+          identityProvider,
           args.payload.subject_token,
         ).pipe(Effect.catch(() => relayAuthInvalidError("invalid_bearer")));
         const proofKeyThumbprint = yield* requireDpopProof().pipe(
@@ -1931,32 +1934,24 @@ function tokenVerificationFailureReason(cause: unknown): string {
   return "unknown";
 }
 
-// Digest both sides before comparing so equality checks are constant-time regardless of where
-// the first differing byte falls, without needing node:crypto.
-function timingSafeStringEqual(a: string, b: string): boolean {
-  const encoder = new TextEncoder();
-  const digestA = sha256(encoder.encode(a));
-  const digestB = sha256(encoder.encode(b));
-  let diff = 0;
-  for (let i = 0; i < digestA.length; i++) {
-    diff |= (digestA[i] ?? 0) ^ (digestB[i] ?? 0);
-  }
-  return diff === 0;
-}
-
 export function verifyRelayClientBearerToken(
-  config: RelayConfiguration.RelayConfiguration["Service"],
+  _config: RelayConfiguration.RelayConfiguration["Service"],
+  identityProvider: IdentityProvider.IdentityProvider["Service"],
   token: string,
 ) {
-  return Effect.suspend(() => {
-    const match = config.serviceTokens.find(
-      (candidate) =>
-        token.length > 0 && timingSafeStringEqual(Redacted.value(candidate.token), token),
-    );
-    return match !== undefined
-      ? Effect.succeed({ sub: match.userId, mode: "service_token" as const })
-      : Effect.fail(new ServiceTokenVerificationFailed({ cause: "unknown_token" }));
-  }).pipe(
+  return identityProvider.verifySessionToken(token).pipe(
+    Effect.mapError((error) => new ServiceTokenVerificationFailed({ cause: error.cause })),
+    Effect.flatMap((verified) =>
+      verified.sub
+        ? Effect.succeed({ sub: verified.sub, mode: "service_token" as const })
+        : Effect.fail(new ServiceTokenVerificationFailed({ cause: "missing_subject" })),
+    ),
+    Effect.catch(() =>
+      identityProvider.verifyOAuthToken(token).pipe(
+        Effect.mapError((error) => new ServiceTokenVerificationFailed({ cause: error.cause })),
+        Effect.map((verified) => ({ ...verified, mode: "service_token" as const })),
+      ),
+    ),
     Effect.withSpan("verify_relay_service_token", {
       attributes: { "relay.auth.token_length": token.length },
     }),

@@ -28,6 +28,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as DpopProofs from "../auth/DpopProofs.ts";
 import * as RelayTokens from "../auth/RelayTokens.ts";
 import * as RelayConfiguration from "../Config.ts";
@@ -319,15 +320,20 @@ export class AccountAddresses extends Context.Service<
   }
 >()("t3code-relay/environments/HostRequests/AccountAddresses") {}
 
-// Fork: Clerk is removed in this self-hosted relay fork, so Clerk address lookup is unavailable.
-export const layerClerkAccountAddresses = Layer.succeed(
+export const layerAccountAddresses = Layer.effect(
   AccountAddresses,
-  AccountAddresses.of({
-    verifiedDigests: Effect.fn("AccountAddresses.verifiedDigests")(function* (_userId) {
-      return yield* new HostRequestDirectoryError({
-        cause: "Clerk is disabled in this self-hosted relay fork",
-      });
-    }),
+  Effect.gen(function* () {
+    const identityProvider = yield* IdentityProvider.IdentityProvider;
+    return AccountAddresses.of({
+      verifiedDigests: Effect.fn("AccountAddresses.verifiedDigests")(function* (userId) {
+        return yield* identityProvider.getUserEmails(userId).pipe(
+          Effect.map(({ verifiedEmails }) =>
+            verifiedEmails.map((email) => hostRequestAddressDigest(email)),
+          ),
+          Effect.mapError((error) => new HostRequestDirectoryError({ cause: error.cause })),
+        );
+      }),
+    });
   }),
 );
 

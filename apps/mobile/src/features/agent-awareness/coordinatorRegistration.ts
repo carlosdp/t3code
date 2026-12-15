@@ -14,10 +14,9 @@ import { aggregateAgentAwarenessStates } from "@t3tools/shared/agentAwareness";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import type { LiveActivity } from "expo-widgets";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { Platform } from "react-native";
 
-import { m } from "../../i18n/messages";
 import { runtime } from "../../lib/runtime";
 import {
   loadAgentAwarenessDeviceId,
@@ -343,6 +342,7 @@ async function syncCoordinatorLiveActivity(input: {
     activities = activities.slice(0, 1);
   }
 
+  const m = await getMessages();
   const snapshot = await refreshCoordinatorWidgetSnapshot(input.coordinatorEnvironmentId);
   const nowMs = Date.now();
   const aggregate = snapshot ? aggregateAgentAwarenessStates(snapshot.activities, nowMs) : null;

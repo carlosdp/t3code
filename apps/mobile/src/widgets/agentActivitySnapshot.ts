@@ -10,9 +10,8 @@ import {
   type ProjectableAwarenessThread,
 } from "@t3tools/shared/agentAwareness";
 
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m } from "../i18n/messages";
 import type { AgentActivityWidgetSource } from "./agentActivityWidgetTimeline";
 
 export interface LocalAgentActivityEnvironmentInput {
@@ -80,7 +79,9 @@ export function mergeAgentActivityAggregates(input: {
     return {
       title: "Wade",
       subtitle:
-        newest.phase === "failed" ? m(msg("Agent work failed")) : m(msg("Agent work completed")),
+        newest.phase === "failed"
+          ? mSource(msg("Agent work failed"))
+          : mSource(msg("Agent work completed")),
       activeCount: 0,
       updatedAt: newest.updatedAt,
       activities: terminalRows.slice(0, AGENT_ACTIVITY_MAX_ROWS),
@@ -99,7 +100,7 @@ export function mergeAgentActivityAggregates(input: {
 
   return {
     title: "Wade",
-    subtitle: m(msg("Agent work in progress")),
+    subtitle: mSource(msg("Agent work in progress")),
     activeCount: Math.max(localActiveCount + relayOnlyActiveCount, activeRows.length),
     updatedAt,
     activities: displayed,

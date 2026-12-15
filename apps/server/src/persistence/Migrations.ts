@@ -161,7 +161,11 @@ import Migration0142 from "./Migrations/142_ThreadWorktreeLookupIndex.ts";
 import Migration0143 from "./Migrations/143_IssueThreadIndex.ts";
 import Migration0144 from "./Migrations/144_ScheduledTaskSendMode.ts";
 import Migration0145 from "./Migrations/145_SubagentResultTransferIndex.ts";
-import Migration0146 from "./Migrations/146_CommandViews.ts";
+import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
+import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
+import Migration0148 from "./Migrations/148_HomeWidgets.ts";
+import Migration0149 from "./Migrations/149_HomeWidgetInlineWorkOutput.ts";
+import Migration0150 from "./Migrations/150_CommandViews.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -310,7 +314,11 @@ const migrationEntries = [
   [143, "IssueThreadIndex", Migration0143],
   [144, "ScheduledTaskSendMode", Migration0144],
   [145, "SubagentResultTransferIndex", Migration0145],
-  [146, "CommandViews", Migration0146],
+  [146, "EffectOutboxPruneIndex", Migration0146],
+  [147, "WorkflowStepThreadIndex", Migration0147],
+  [148, "HomeWidgets", Migration0148],
+  [149, "HomeWidgetInlineWorkOutput", Migration0149],
+  [150, "CommandViews", Migration0150],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -318,7 +326,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Each of these scans or rewrites every turn item, event, or message: 139 took 38s on a 10 GB
 // database while the rest took milliseconds. Startup screens warn before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
-  60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 134, 139,
+  60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 134, 139, 149,
 ]);
 
 const makeMigrationLoader = (throughId?: number) =>
@@ -331,14 +339,20 @@ const makeMigrationLoader = (throughId?: number) =>
   );
 
 const FIRST_V2_MIGRATION_ID = 55;
-// Wade's fork originally shipped CommandViews at id 128 before upstream took 128..145.
-const LEGACY_FORK_COMMAND_VIEWS_ID = 128;
+// Wade's fork shipped CommandViews at ids 128 and 146 before upstream claimed those ids.
+const LEGACY_FORK_COMMAND_VIEWS_IDS: ReadonlySet<number> = new Set([128, 146]);
 const manifestNames = new Map<number, string>(migrationManifest);
 export const BUILD_MIGRATION_HEAD = Math.max(...migrationManifest.map(([id]) => id));
 type MigrationRow = { readonly id: number; readonly name: string };
 
-const isLegacyForkCommandViews = (history: ReadonlyArray<MigrationRow>) =>
-  history.at(-1)?.id === LEGACY_FORK_COMMAND_VIEWS_ID && history.at(-1)?.name === "CommandViews";
+const legacyForkCommandViewsId = (history: ReadonlyArray<MigrationRow>) => {
+  const last = history.at(-1);
+  return last !== undefined &&
+    last.name === "CommandViews" &&
+    LEGACY_FORK_COMMAND_VIEWS_IDS.has(last.id)
+    ? last.id
+    : undefined;
+};
 
 // A track switch is safe only when this build knows the recorded V2 history. Older
 // databases can have site-local migrations before V2, so those remain warnings.
@@ -364,9 +378,12 @@ export function checkMigrationHistory(
         "Cannot upgrade V2 preview with unexpected later migrations. Start the build that wrote this database.",
     };
   }
-  const legacyCommandViews =
-    throughId >= LEGACY_FORK_COMMAND_VIEWS_ID && isLegacyForkCommandViews(previewHistory);
-  const history = legacyCommandViews ? previewHistory.slice(0, -1) : previewHistory;
+  const detectedLegacyCommandViewsId = legacyForkCommandViewsId(previewHistory);
+  const legacyCommandViewsId =
+    detectedLegacyCommandViewsId !== undefined && throughId >= detectedLegacyCommandViewsId
+      ? detectedLegacyCommandViewsId
+      : undefined;
+  const history = legacyCommandViewsId !== undefined ? previewHistory.slice(0, -1) : previewHistory;
   const latest = history.at(-1)?.id ?? 0;
   const names = new Map(history.map(({ id, name }) => [id, name]));
   for (const [id, name] of migrationManifest) {
@@ -378,7 +395,7 @@ export function checkMigrationHistory(
       };
     }
   }
-  return { history, latest, preview: previewHistory !== recorded, legacyCommandViews };
+  return { history, latest, preview: previewHistory !== recorded, legacyCommandViewsId };
 }
 
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
@@ -386,7 +403,7 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
-  if (tables.length === 0) return { latest: 0, preview: false, legacyCommandViews: false };
+  if (tables.length === 0) return { latest: 0, preview: false, legacyCommandViewsId: undefined };
   const recorded = yield* sql<MigrationRow>`
     SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
   `;
@@ -406,7 +423,7 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   return {
     latest: result.latest,
     preview: result.preview,
-    legacyCommandViews: result.legacyCommandViews,
+    legacyCommandViewsId: result.legacyCommandViewsId,
   };
 });
 
@@ -416,10 +433,20 @@ export const isDatabaseBusy = (cause: unknown) =>
 // Closing a writer can checkpoint a WAL left by a crashed server, even without a single write.
 export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
   filename: string,
-  options?: { readonly writerWorker: boolean },
+  options?: {
+    readonly writerWorker?: boolean;
+    readonly sqliteClientLayer?: typeof NodeSqliteClient.layer;
+  },
 ) {
+  const clientLayer = options?.sqliteClientLayer ?? NodeSqliteClient.layer;
   yield* checkMigrations().pipe(
-    Effect.provide(NodeSqliteClient.layer({ ...options, filename, readonly: true })),
+    Effect.provide(
+      clientLayer({
+        ...(options?.writerWorker === undefined ? {} : { writerWorker: options.writerWorker }),
+        filename,
+        readonly: true,
+      }),
+    ),
   );
 });
 
@@ -436,22 +463,22 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   const {
     latest: latestRecordedId,
     preview,
-    legacyCommandViews,
+    legacyCommandViewsId,
   } = yield* checkMigrations(toMigrationInclusive);
   // The desktop waits past its readiness budget until the finished line follows this one.
   if (
     preview ||
-    legacyCommandViews ||
+    legacyCommandViewsId !== undefined ||
     latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)
   ) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
-  if (legacyCommandViews) {
+  if (legacyCommandViewsId !== undefined) {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`
       DELETE FROM effect_sql_migrations
-      WHERE migration_id = ${LEGACY_FORK_COMMAND_VIEWS_ID} AND name = 'CommandViews'
+      WHERE migration_id = ${legacyCommandViewsId} AND name = 'CommandViews'
     `;
   }
   const pending = migrationEntries.filter(

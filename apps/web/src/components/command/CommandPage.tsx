@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShells } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -74,7 +74,7 @@ export function CommandPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: "/_chat/command" });
   const { environments } = useEnvironments();
-  const allThreadShells = useThreadShells();
+  const allThreadShells = useQuietThreadShells(true);
   const allProjects = useProjects();
 
   const connectedEnvironments = environments.filter(

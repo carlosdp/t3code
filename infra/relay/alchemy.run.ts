@@ -11,6 +11,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { PublishClientConfig, tokenDigest } from "./src/clientConfig.ts";
+import { AnnotateDeploy } from "./src/deployAnnotation.ts";
 import * as RelayDb from "./src/db.ts";
 import { MobileSourceMapsUploadCredentials, RelayObservability } from "./src/observability.ts";
 import { isPreviewStage } from "./src/previewStages.ts";
@@ -65,6 +66,11 @@ export default Alchemy.Stack(
       });
     }
     if (observability !== undefined) {
+      yield* AnnotateDeploy({
+        stage,
+        versionId: api.versionId,
+        datasets: [observability.traces.name],
+      });
       yield* PublishClientConfig({
         url: api.url,
         mobileTracingUrl: observability.traces.otelTracesEndpoint,

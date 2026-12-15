@@ -10,10 +10,10 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { RefreshCwIcon } from "lucide-react";
-import { T, part, plural, useGT } from "gt-react";
+import { T, mSource, part, plural, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { m as resolveMessage } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import {
   clearCoordinatorUpstreamCommand,
   fetchCoordinatorStateCommand,
@@ -113,7 +113,11 @@ export function selectConnectableCoordinatorMembers<T>(
   );
 }
 
-function coordinatorFailureMessage(cause: unknown, fallback: string): string {
+function coordinatorFailureMessage(
+  cause: unknown,
+  fallback: string,
+  resolveMessage: MessageResolver = mSource,
+): string {
   if (cause instanceof Error) {
     return errorDisplayMessage(cause, resolveMessage) ?? cause.message;
   }
