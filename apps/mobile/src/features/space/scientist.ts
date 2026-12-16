@@ -4,7 +4,6 @@ import {
   box,
   cyl,
   geo,
-  go,
   ink,
   line,
   mix,
@@ -20,6 +19,7 @@ import {
   tau,
   type Team,
 } from "./geometry";
+import { makeIdle } from "./idle";
 
 type Pose = "working" | "attention" | "idle" | "walk" | "talk" | "pack";
 
@@ -140,7 +140,7 @@ function addCoat(body: T.Group, team: Team, lead: boolean) {
   box(flask, 0, -3.7, 0.15, 9, 3.7, 1, paper, 0.5);
 }
 
-function addBuddy(site: T.Group, color: number, phase: number, side: number) {
+function addBuddy(site: T.Group, color: number, side: number) {
   const hull = node(site);
   const anchor = shade(site, 0, 15, 38, 25, 0.24, 0.8);
   const light = geo("buddy-light", () => new T.MeshBasicMaterial({ color: 0x95ffff }));
@@ -163,7 +163,7 @@ function addBuddy(site: T.Group, color: number, phase: number, side: number) {
   });
 
   return (t: number, look: number, talk: number, walk: number, hop: number) => {
-    const wave = 3.7 * t + phase;
+    const wave = 3.7 * t;
     const chat = talk * sin(15 * t);
     const bob = 2.55 * sin(wave) + 1.8 * chat + 10 * hop;
     hull.position.set(
@@ -179,7 +179,7 @@ function addBuddy(site: T.Group, color: number, phase: number, side: number) {
       "YXZ",
     );
     antenna.rotation.z = -0.22 - 0.16 * cos(wave) - 0.19 * talk * sin(t * 13);
-    const blink = 1 - 0.87 * max(0, cos(t * 2.55 + 1 + phase)) ** 110;
+    const blink = 1 - 0.87 * max(0, cos(t * 2.55 + 1)) ** 110;
     for (const { sign, eye, fin } of parts) {
       eye.scale.y = blink * (1 + 0.16 * look + 0.22 * chat);
       const salute = sign === side ? look * (1.72 + 0.31 * sin(t * 13)) : 0;
@@ -188,11 +188,29 @@ function addBuddy(site: T.Group, color: number, phase: number, side: number) {
   };
 }
 
+const direction = new T.Vector3();
+const up = new T.Vector3(0, 1, 0);
+
+function segment(mesh: T.Mesh, start: T.Vector3, end: T.Vector3) {
+  mesh.position.lerpVectors(start, end, 0.5);
+  direction.subVectors(end, start);
+  mesh.scale.y = direction.length() * 0.5 + 3;
+  mesh.quaternion.setFromUnitVectors(up, direction.normalize());
+}
+
+function makeTablet(body: T.Group) {
+  const tablet = node(body, 0, 13, 25);
+  box(tablet, 0, 0, 0, 24, 17, 2.6, ink);
+  box(tablet, 0, 0, -1.55, 21, 14, 0.9, 0x72f9ff);
+  box(tablet, 0, 0, 1, 22, 14, 1, navy);
+  orb(tablet, 0, 0, 1.5, 2.3, 2.3, 1, paper);
+  return tablet;
+}
+
 export function makeScientist(parent: T.Group, team: Team, seed: number, lead: boolean) {
   const variant = abs(Math.trunc(seed));
   const face = faces[variant % faces.length] ?? faces[0];
   const { skin, hair, style } = face;
-  const phase = (variant % 97) * 0.72;
   const side = variant % 2 === 0 ? 1 : -1;
   const site = node(parent);
   const turn = node(site);
@@ -209,10 +227,11 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   orb(head, 0, 0, 0, 25.1, 24.8, 23, skin);
   const cheek = style === "curls" || style === "puffs" ? 0xd26b52 : 0xff8d74;
   const parts = sides.map((sign) => {
-    const leg = node(body, sign * 7, 1, 0);
-    cyl(leg, 0, -7, 0, 5.1, 14, navy);
-    orb(leg, 0, -13, 2, 6.4, 5.4, 8.1, ink);
-    orb(leg, 0, -15, 2.5, 6.5, 3.2, 8.1, team.hue);
+    const thigh = orb(root, 0, 0, 0, 5.1, 7, 5.1, navy);
+    const shin = orb(root, 0, 0, 0, 5, 7, 5, navy);
+    const shoe = node(root);
+    orb(shoe, 0, 0, 2, 6.4, 5.4, 8.1, ink);
+    orb(shoe, 0, -2, 2.5, 6.5, 3.2, 8.1, team.hue);
 
     const arm = node(body, sign * 14, 19, 0);
     orb(arm, 0, -7.2, 0, 5.8, 11.6, 6.4, lead ? team.hue : paper);
@@ -222,7 +241,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     } else {
       cyl(arm, 0, -14.5, 0, 5, 3, team.hue);
     }
-    orb(arm, 0, -19, 0, 5.1, 5.7, 5.5, skin);
+    const hand = orb(arm, 0, -19, 0, 5.1, 5.7, 5.5, skin);
 
     orb(head, sign * 24, -2, 0, 4.7, 6.3, 4.5, skin);
     orb(head, sign * 26, -2, 1, 2, 3.7, 3.5, 0xef9170);
@@ -245,7 +264,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     );
     const brow = orb(head, sign * 9.3, 5.8, 21.1, 3.9, 1.13, 1, hair);
     brow.rotation.y = sign * 0.41;
-    return { sign, leg, arm, eye, closed, brow };
+    return { sign, thigh, shin, shoe, arm, hand, eye, closed, brow };
   });
   const smile = node(head, 0, -6.35, 22.6);
   line(
@@ -262,21 +281,17 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   );
   const mouth = orb(head, 0, -6.8, 22.6, 2.8, 2.4, 0.95, 0x622937);
 
-  const tablet = node(body, 0, 13, 25);
-  box(tablet, 0, 0, 0, 24, 17, 2.6, ink);
-  box(tablet, 0, 0, -1.55, 21, 14, 0.9, 0x72f9ff);
-  box(tablet, 0, 0, 1, 22, 14, 1, navy);
-  orb(tablet, 0, 0, 1.5, 2.3, 2.3, 1, paper);
-  function makePebble() {
-    const group = node(turn);
-    const stone = orb(group, 0, 4, 0, 6, 4.5, 5, 0x8996a8);
-    shade(group, 0, 0, 19, 14, 0.4);
-    return { group, stone };
-  }
-  let pebble: ReturnType<typeof makePebble> | undefined;
+  const idle = makeIdle(root, body);
+  const hip = new T.Vector3();
+  const knee = new T.Vector3();
+  const target = new T.Vector3();
+  const key = new T.Vector3();
+  let tablet: T.Group | undefined;
   const buddySide = style === "headset" ? -1 : 1;
-  const buddy = lead ? addBuddy(site, team.hue, phase, buddySide) : undefined;
+  const buddy = lead ? addBuddy(site, team.hue, buddySide) : undefined;
   const sleepSide = lead ? buddySide : side;
+  // Side clearance differs for the ear cups, bob and exposed ears.
+  const restingAngle = style === "headset" ? 1.274 : style === "bob" ? 1.38 : 1.388;
 
   let previous: Pose | undefined;
   let lastTime = 0;
@@ -288,15 +303,15 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let walk = 0;
   let toss = 0;
   let wave = 0;
-  let play = 0;
-  let sleep = 0;
-  let stretch = 0;
+  let lastIdentity: number | undefined;
 
-  function pose(t: number, state: Pose, facing: number) {
-    const reset = previous === undefined || t < lastTime;
+  function pose(t: number, state: Pose, facing: number, identity = seed, recycled = false) {
+    const reset = recycled || identity !== lastIdentity || t < lastTime;
+    const dt = reset ? 0 : t - lastTime;
+    lastIdentity = identity;
     if (state !== previous || reset) entered = t;
     const age = t - entered;
-    const blend = reset ? 1 : 1 - Math.exp(-12 * (t - lastTime));
+    const blend = reset ? 1 : 1 - Math.exp(-12 * dt);
     previous = state;
     lastTime = t;
     const delta = facing - turn.rotation.y;
@@ -312,79 +327,128 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     walk = mix(walk, state === "walk" ? 1 : packing ? pulse(age, 0.05, 0.78, 0.2) : 0, blend);
     toss = mix(toss, packing ? pulse(age, 0.35, 1.29, 0.31) : 0, blend);
     wave = mix(wave, packing ? pulse(age, 1.28, 2, 0.26) : 0, blend);
-    const idle = (age + (variant % 2) * 9 + (variant % 5) * 0.47) % 19;
-    play = mix(play, state === "idle" ? pulse(idle, 0, 8.9, 0.55) : 0, blend);
-    sleep = mix(sleep, state === "idle" ? pulse(idle, 10.2, 17.9, 1.45) : 0, blend);
-    stretch = mix(stretch, state === "idle" ? pulse(idle, 17.55, 18.95, 0.52) : 0, blend);
-
+    const motion = idle(t, identity, state === "idle", reset, dt);
+    const { squat, sit, brace, curl, sleep, stretch, sip, phase } = motion;
     const time = t + phase;
     const stride = walk ? sin(time * 14.3) : 0;
-    let kick = 0;
-    if (play > 0.01) {
-      pebble ??= makePebble();
-      const { group, stone } = pebble;
-      group.visible = true;
-      const cycle = (time * 2.6 + tau - 0.18) % tau;
-      kick = play * max(0, sin(cycle)) ** 5;
-      const roll = go(cycle, 1.38, 2.45) - go(cycle, 3, 6.23);
-      group.scale.setScalar(play * size);
-      group.position.set(side * (9 + 30 * roll) * size, 0, (21 + 26 * roll) * size);
-      stone.position.y = 4 + 6 * sin(pi * roll);
-      stone.rotation.x = roll * tau;
-    } else if (pebble) pebble.group.visible = false;
-
-    shadow.scale.set(91 + sleep * 41, 62, 1);
-    contact.scale.set(47 + sleep * 47, 29 + sleep * 16, 1);
-    shadow.position.z = 14 * sleep * size;
-    contact.position.z = shadow.position.z;
-    root.rotation.set(-0.26 * sleep, 0, sleepSide * 1.37 * sleep, "YZX");
-    const lift = 4 * walk * abs(stride) + 7 * hop + 5 * wave;
-    root.position.set(sleepSide * 27 * sleep * size, (lift + 18 * sleep) * size, 33 * sleep * size);
-    body.position.y = 18 + 0.78 * sin(time * 3.7) + talk * abs(sin(9 * t)) * 3 - 3 * toss;
-    body.rotation.z =
-      walk * stride * 0.09 + sin(time * 2.6) * 0.032 - side * kick * 0.126 - toss * 0.13;
+    const footPhase = walk ? cos(time * 14.3) : 0;
+    const standing = 1 - squat;
+    const breath = sin(time * 3.7);
+    const typing = lead ? 0 : work * standing;
+    const sway = (walk * stride * 0.09 + sin(time * 2.6) * 0.032 - toss * 0.13) * (1 - typing);
+    const roll = restingAngle * curl;
+    const c = cos(roll);
+    const s = sin(roll);
+    // Roll over the rim of the seated coat. The hips stay on the floor as weight moves to the arm.
+    const rim = 3.6 * c + 17 * s;
+    const lift = (1.6 * walk * abs(stride) + 7 * hop + 5 * wave) * standing;
+    const bob = 0.78 * breath + talk * abs(sin(9 * t)) * 3 - 3 * toss;
+    const height = mix(mix(18 + bob * (1 - typing), 11, squat), rim, sit) + lift;
+    const shift = sleepSide * 17 * curl;
+    body.position.set(shift, height, -4 * squat - 2 * sit);
+    body.rotation.set(
+      0.27 * (squat - sit),
+      0,
+      standing * (sway + motion.lean) + sleepSide * roll,
+      "ZXY",
+    );
+    head.position.y = 48 + sleep * 0.6 * sin(time * 2.3);
     head.rotation.set(
       -0.2 +
         0.05 * sin(time * 2.4) +
         0.27 * work -
         0.26 * look +
         0.15 * talk * sin(t * 16) +
-        kick * 0.22 -
-        0.12 * sleep -
+        motion.pitch -
         0.55 * stretch +
         0.38 * toss,
-      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look) * (1 - sleep),
-      0.052 * cos(time * 2.3) + 0.075 * look + 0.14 * sleep,
+      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look) * (1 - motion.hold) + motion.yaw,
+      0.052 * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
     );
-    tablet.visible = work > 0.02;
-    if (tablet.visible) {
-      tablet.scale.setScalar(work);
+    shadow.scale.set(91 + curl * 41, 62 + sit * 14, 1);
+    contact.scale.set(47 + sit * 22 + curl * 33, 29 + sit * 27, 1);
+    shadow.position.x = contact.position.x = -sleepSide * 9 * curl * size;
+    shadow.position.z = contact.position.z = 4 * sit * size;
+
+    if (lead && work * standing > 0.02) {
+      tablet ??= makeTablet(body);
+      tablet.visible = true;
+      tablet.scale.setScalar(work * standing);
       tablet.rotation.x = -0.66 + sin(t * 6.1) * 0.046;
-    }
-    const tapping = work ? 0.19 * sin(time * 13) : 0;
-    const rest = 0.22 + 0.14 * sin(time * 3.2) + 2.34 * stretch;
+    } else if (tablet) tablet.visible = false;
+
+    const tapping = work ? sin(time * 13) : 0;
+    const fold = 4 * typing * (1 - typing) * (1 - motion.hold);
+    const rest = 0.22 + 0.14 * sin(time * 3.2) + 1.93 * stretch + 0.55 * (squat - sit);
     const blink = 1 - 0.94 * max(0, cos(time * 2.53)) ** 110;
-    for (const { sign, arm, leg, eye, closed, brow } of parts) {
+    for (const { sign, arm, hand, thigh, shin, shoe, eye, closed, brow } of parts) {
       const right = sign === 1;
+      const upper = sign === sleepSide;
+      const swing = walk * standing * sign;
+      const step = swing * stride;
+      const footLift = max(0, swing * footPhase) * 5;
+      // Plant each sole independently. Knees fold forward before the feet slide out to sit.
+      hip.set(shift + sign * 7 * c, height + 2 + sign * sleepSide * 7 * s, body.position.z);
+      shoe.position.set(
+        mix(sign * (7 + 4 * sit), shift + sleepSide * 4, curl),
+        5.4 + (7 * hop + 5 * wave) * standing + footLift + (upper ? 12 * curl : 0),
+        11 * step + 14 * sit,
+      );
+      shoe.rotation.y = mix(sign * 0.31 * sit, sleepSide * 1.1, curl);
+      knee.lerpVectors(hip, shoe.position, 0.5);
+      knee.x += sign * (3 * squat + 2 * sit) * (1 - curl) - sleepSide * 11 * curl;
+      knee.y += 4 * sit * (1 - curl);
+      knee.z += 1 + 6 * squat - 4 * sit + footLift;
+      segment(thigh, hip, knee);
+      segment(shin, knee, shoe.position);
+
       const raise = right
         ? look * (1.95 + 0.23 * sin(t * 15)) + wave * (2.14 + 0.38 * sin(t * 20))
         : look * 0.1;
-      const roll =
+      let twist =
         sign *
-        (mix(rest, -0.14, work) + 0.3 * sleep + talk * (right ? 0.92 : 0.23) + raise + 0.34 * toss);
-      const reach =
-        (-1.14 - tapping * sign) * work +
-        sign * walk * stride * 0.82 -
+        (mix(rest, -0.14, lead ? work : 0) + talk * (right ? 0.92 : 0.23) + raise + 0.34 * toss);
+      let reach =
+        (lead ? (-1.14 - tapping * 0.19 * sign) * work : 0) +
+        step * 0.82 -
+        0.8 * sit -
         talk * (right ? 0.89 : 0.22) -
         look * 0.32 -
         toss * 1.27 -
         wave * 0.55;
-      arm.rotation.set(reach, 0, roll);
-      leg.rotation.x =
-        -sign * stride * 0.86 * walk - (sign === side ? kick * 1.05 : 0) - 0.16 * sleep * sign;
-      leg.position.y = 1 + max(0, sign * stride) * walk * 2;
-      eye.visible = sleep < 0.28 && stretch < 0.6;
-      eye.scale.y = blink * (1 + 0.1 * look - 0.37 * play);
+      let weight = motion.hold;
+      if (brace) {
+        if (upper) target.set(sign * (20 - 19 * curl), 3 + 4 * curl, 9 + 13 * curl);
+        else {
+          const x = 22 + 9 * curl;
+          target.set(sign * (x * c + (rim - 5.7) * s), x * s + (5.7 - rim) * c, 9 + 5 * curl);
+        }
+      } else if (weight) {
+        target.copy(right ? motion.right : motion.left);
+      }
+      if (typing > 0.001) {
+        const tap = max(0, sign * tapping);
+        key.set(sign * (8 + 1.1 * sin(time * 4)), 30.96 + tap * 2.7 - height, 23.1);
+        const amount = typing * (1 - weight);
+        weight += amount;
+        if (motion.hold) target.lerp(key, amount / weight);
+        else target.copy(key);
+      }
+      let length = 1;
+      if (weight) {
+        target.sub(arm.position);
+        const yz = Math.hypot(target.y, target.z);
+        twist = mix(twist, Math.atan2(target.x, yz), weight);
+        reach = mix(reach, -Math.atan2(target.z, -target.y), weight);
+        // Draw the forearm in to clear the near edge of the desk before reaching across it.
+        reach -= 0.58 * fold;
+        length = mix(1, Math.hypot(target.x, yz) / 19, weight) - 0.53 * fold;
+      }
+      arm.rotation.set(reach, 0, twist);
+      arm.scale.y = length;
+      hand.scale.y = 5.7 / length;
+      eye.visible = sleep < 0.28 && stretch < 0.6 && sip < 0.8;
+      eye.scale.y = blink * (1 + 0.1 * look);
       closed.visible = !eye.visible;
       brow.position.y = 5.8 + 2 * look + talk * 1.1;
       brow.rotation.z = sign * (0.08 - 0.28 * look);
@@ -392,7 +456,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     smile.visible = sleep < 0.35 && stretch < 0.4 && talk < 0.35 && look < 0.4;
     mouth.visible = !smile.visible;
     if (mouth.visible) mouth.scale.y = 1.2 + 1.5 * stretch + talk * (2 + 1.5 * sin(t * 22));
-    buddy?.(t, look + wave, talk, walk, hop);
+    buddy?.(time, look + wave, talk, walk, hop);
     return sleep;
   }
 

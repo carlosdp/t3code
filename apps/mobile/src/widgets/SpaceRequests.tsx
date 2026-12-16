@@ -57,16 +57,28 @@ export function SpaceRequests(
   const waiting = rows.filter(
     (row) => row.phase === "waiting_for_approval" || row.phase === "waiting_for_input",
   );
-  const requests = [...waiting, ...rows.filter((row) => row.phase === "failed")];
-  const hero = requests[0];
-  const stale = rows.find((row) => row.phase === "stale");
-  const heading = text?.handsUp ?? "Hands up";
-  const summary = stale
-    ? (text?.outOfDate ?? "Out of date")
-    : (text?.needYou?.[String(requests.length)] ??
-      `${requests.length} need${requests.length === 1 ? "s" : ""} you`);
-  const solo = requests.length === 1;
-  const dense = requests.length >= 4;
+  const attention = waiting.length > 0;
+  const displayed = attention
+    ? [...waiting, ...rows.filter((row) => row.phase === "failed")]
+    : rows;
+  const grid = displayed.length > 5;
+  const hero = grid ? undefined : displayed[0];
+  const stale = rows.some((row) => row.phase === "stale");
+  const active =
+    props?.activeCount ??
+    rows.filter((row) => row.phase === "running" || row.phase === "starting").length;
+  const heading =
+    attention || !rows.length ? (text?.handsUp ?? "Hands up") : (text?.labRoster ?? "Lab roster");
+  const summary = attention
+    ? (text?.needYou?.[String(waiting.length)] ??
+      `${waiting.length} need${waiting.length === 1 ? "s" : ""} you`)
+    : stale
+      ? (text?.outOfDate ?? "Out of date")
+      : active
+        ? (text?.active?.[String(active)] ?? `${active} active`)
+        : "";
+  const solo = displayed.length === 1;
+  const dense = displayed.length >= 4;
   const dark = environment.colorScheme === "dark";
   const tinted =
     environment.widgetRenderingMode === "accented" ||
@@ -79,7 +91,23 @@ export function SpaceRequests(
   const clear = tinted ? primary : dark ? "#73e7c4" : "#007460";
   const title = (size: number) => font({ size, weight: "bold", design: "rounded" });
   const artwork = [resizable(), widgetAccentedRenderingMode("accentedDesaturated")];
+  const ink = (row: Lead) =>
+    row.phase === "completed"
+      ? clear
+      : row.phase === "stale"
+        ? secondary
+        : row.phase === "starting" || row.phase === "running"
+          ? tinted
+            ? primary
+            : dark
+              ? "#9fcdff"
+              : "#18559d"
+          : accent;
   const status = (row: Lead) => {
+    if (row.phase === "running") return text?.working ?? row.status;
+    if (row.phase === "starting") return text?.connecting ?? row.status;
+    if (row.phase === "completed") return text?.done ?? row.status;
+    if (row.phase === "stale") return text?.outOfDate ?? row.status;
     if (row.phase === "failed") return text?.failed ?? row.status;
     if (row.phase === "waiting_for_input") return text?.input ?? row.status;
     return text?.approval ?? row.status;
@@ -88,7 +116,7 @@ export function SpaceRequests(
     row.deepLink.startsWith("/") && !row.deepLink.startsWith("//") ? (
       <Link
         key={row.deepLink}
-        destination={`${props?.urlScheme ?? "t3code"}://${row.deepLink.slice(1)}`}
+        destination={`${props?.urlScheme ?? "wade"}://${row.deepLink.slice(1)}`}
       >
         {content}
       </Link>
@@ -101,21 +129,23 @@ export function SpaceRequests(
       <HStack modifiers={[frame({ width: size, height: size })]}>
         <Image assetName={`crew-${lead.leadAvatar ?? 0}`} modifiers={artwork} />
       </HStack>
-      <HStack
-        modifiers={[
-          frame({ width: size * 0.22, height: size * 0.22 }),
-          background(tinted ? faint : "#ffcb47", shapes.circle()),
-        ]}
-      >
-        <Text
+      {attention ? (
+        <HStack
           modifiers={[
-            font({ size: size * 0.18, weight: "black", design: "rounded" }),
-            foregroundStyle(tinted ? primary : "#553211"),
+            frame({ width: size * 0.22, height: size * 0.22 }),
+            background(tinted ? faint : "#ffcb47", shapes.circle()),
           ]}
         >
-          !
-        </Text>
-      </HStack>
+          <Text
+            modifiers={[
+              font({ size: size * 0.18, weight: "black", design: "rounded" }),
+              foregroundStyle(tinted ? primary : "#553211"),
+            ]}
+          >
+            !
+          </Text>
+        </HStack>
+      ) : null}
     </ZStack>
   );
 
@@ -139,9 +169,20 @@ export function SpaceRequests(
         <HStack
           spacing={5}
           modifiers={[
-            foregroundStyle(accent),
+            foregroundStyle(ink(lead)),
             padding({ horizontal: 10, vertical: 4 }),
-            background(tinted ? faint : dark ? "#53371e" : "#ffe4af", shapes.capsule()),
+            background(
+              tinted
+                ? faint
+                : !attention
+                  ? dark
+                    ? "#233934"
+                    : "#ffffff"
+                  : dark
+                    ? "#53371e"
+                    : "#ffe4af",
+              shapes.capsule(),
+            ),
           ]}
         >
           <Text modifiers={[title(14), lineLimit(1), minimumScaleFactor(0.8)]}>{status(lead)}</Text>
@@ -169,9 +210,10 @@ export function SpaceRequests(
       row,
       <HStack
         key={row.threadTitle}
-        spacing={8}
+        spacing={grid ? 5 : 8}
         modifiers={[
-          padding({ horizontal: 9, vertical: dense ? 3 : 7 }),
+          frame({ minWidth: 0, maxWidth: Infinity, alignment: "leading" }),
+          padding({ horizontal: grid ? 6 : 9, vertical: grid ? 6 : dense ? 3 : 7 }),
           background(
             tinted ? faint : dark ? "#34323e" : "#ffffff",
             shapes.roundedRectangle({ cornerRadius: 16 }),
@@ -187,52 +229,75 @@ export function SpaceRequests(
         >
           <Image assetName={`lead-${row.leadAvatar ?? 0}`} modifiers={artwork} />
         </HStack>
-        <Text
-          modifiers={[title(14), foregroundStyle(primary), lineLimit(1), minimumScaleFactor(0.85)]}
-        >
-          {row.threadTitle}
-        </Text>
-        <Spacer minLength={0} />
-        <Text
-          modifiers={[
-            title(12),
-            foregroundStyle(accent),
-            lineLimit(1),
-            minimumScaleFactor(0.8),
-            layoutPriority(1),
-          ]}
-        >
-          {status(row)}
-        </Text>
-        <Image
-          systemName="chevron.right"
-          size={11}
-          modifiers={[foregroundStyle(secondary), accessibilityHidden()]}
-        />
+        {grid ? (
+          <VStack alignment="leading" spacing={2}>
+            <Text
+              modifiers={[
+                title(12),
+                foregroundStyle(primary),
+                lineLimit(1),
+                minimumScaleFactor(0.85),
+              ]}
+            >
+              {row.threadTitle}
+            </Text>
+            <Text
+              modifiers={[
+                title(11),
+                foregroundStyle(ink(row)),
+                lineLimit(1),
+                minimumScaleFactor(0.8),
+              ]}
+            >
+              {status(row)}
+            </Text>
+          </VStack>
+        ) : (
+          <HStack spacing={6}>
+            <Text
+              modifiers={[
+                title(14),
+                foregroundStyle(primary),
+                lineLimit(1),
+                minimumScaleFactor(0.85),
+              ]}
+            >
+              {row.threadTitle}
+            </Text>
+            <Spacer minLength={0} />
+            <Text
+              modifiers={[
+                title(12),
+                foregroundStyle(ink(row)),
+                lineLimit(1),
+                minimumScaleFactor(0.8),
+                layoutPriority(1),
+              ]}
+            >
+              {status(row)}
+            </Text>
+            <Image
+              systemName="chevron.right"
+              size={11}
+              modifiers={[foregroundStyle(secondary), accessibilityHidden()]}
+            />
+          </HStack>
+        )}
       </HStack>,
     );
 
-  const renderQuiet = () => {
-    const lead = stale ?? rows[0];
-    const message = !lead
-      ? (props?.subtitle ??
-        (props?.activities
-          ? (text?.noActiveAgents ?? "No active agents")
-          : (text?.connecting ?? "Connecting")))
-      : stale
-        ? (text?.statusOutOfDate ?? "Agent status out of date")
-        : (text?.allClear ?? "All clear");
+  const renderEmpty = () => {
+    const message =
+      props?.subtitle ??
+      (props?.activities
+        ? (text?.noActiveAgents ?? "No active agents")
+        : (text?.connecting ?? "Connecting"));
     return (
       <VStack spacing={12}>
-        {lead ? (
-          <HStack modifiers={[frame({ width: 154, height: 154 }), accessibilityHidden()]}>
-            <Image assetName={`crew-${lead.leadAvatar ?? 0}`} modifiers={artwork} />
-          </HStack>
-        ) : null}
         <Image
-          systemName={!lead ? "flask" : stale ? "clock.arrow.circlepath" : "checkmark.seal.fill"}
+          systemName="flask"
           size={30}
-          modifiers={[foregroundStyle(!lead || stale ? secondary : clear), accessibilityHidden()]}
+          modifiers={[foregroundStyle(secondary), accessibilityHidden()]}
         />
         <Text
           modifiers={[
@@ -255,7 +320,7 @@ export function SpaceRequests(
         containerBackground(
           {
             type: "linearGradient",
-            colors: hero
+            colors: attention
               ? dark
                 ? ["#37271f", "#211e30"]
                 : ["#fff2cc", "#ffe8e0"]
@@ -271,24 +336,44 @@ export function SpaceRequests(
     >
       <HStack spacing={6}>
         <Image
-          systemName="hand.raised.fill"
+          systemName={attention || !rows.length ? "hand.raised.fill" : "person.2.fill"}
           size={16}
-          modifiers={[foregroundStyle(hero ? accent : secondary), accessibilityHidden()]}
+          modifiers={[foregroundStyle(attention ? accent : clear), accessibilityHidden()]}
         />
         <Text modifiers={[title(17), lineLimit(1), minimumScaleFactor(0.8)]}>{heading}</Text>
         <Spacer minLength={0} />
-        {hero ? (
+        {summary ? (
           <Text
-            modifiers={[title(13), foregroundStyle(accent), lineLimit(1), minimumScaleFactor(0.8)]}
+            modifiers={[
+              title(13),
+              foregroundStyle(attention ? accent : secondary),
+              lineLimit(1),
+              minimumScaleFactor(0.8),
+            ]}
           >
             {summary}
           </Text>
         ) : null}
       </HStack>
       <Spacer minLength={0} />
-      {hero ? renderHero(hero) : renderQuiet()}
+      {grid ? (
+        <VStack spacing={7}>
+          {Array.from({ length: Math.ceil(displayed.length / 2) }, (_, index) => (
+            <HStack key={String(index)} spacing={7}>
+              {displayed.slice(index * 2, index * 2 + 2).map(renderRow)}
+              {index * 2 + 1 === displayed.length ? (
+                <Spacer minLength={0} modifiers={[frame({ minWidth: 0, maxWidth: Infinity })]} />
+              ) : null}
+            </HStack>
+          ))}
+        </VStack>
+      ) : hero ? (
+        renderHero(hero)
+      ) : (
+        renderEmpty()
+      )}
       <Spacer minLength={0} />
-      {requests.slice(1).map(renderRow)}
+      {grid ? null : displayed.slice(1).map(renderRow)}
     </VStack>
   );
 }

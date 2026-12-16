@@ -103,6 +103,8 @@ async function prepareStreamScripts() {
           "lab.ts",
           "teams.ts",
           "scientist.ts",
+          "idle.ts",
+          "workstation.ts",
           "space-stage.ts",
         ],
         generateSpaceStreamScript,

@@ -126,6 +126,7 @@ function WorkspaceRootContent() {
   const { state } = workspace;
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
+  const showMap = state.selectedTab === "space" && !settingsOpen && enabled.length > 0;
   const activity = use(NativeWorkspaceTabActivityContext);
   const headerOnly = activity?.headerOnly === true;
   const renderHeaderTitle = () => (
@@ -177,20 +178,21 @@ function WorkspaceRootContent() {
             enabled.length,
           ]}
           options={{
-            title: settingsOpen
-              ? gt`Settings`
-              : enabled.length
-                ? m(TAB_TITLES[state.selectedTab])
-                : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
-            headerShown: true,
+            title: showMap
+              ? ""
+              : settingsOpen
+                ? gt`Settings`
+                : enabled.length
+                  ? m(TAB_TITLES[state.selectedTab])
+                  : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
+            headerShown: !showMap,
+            nativeContentInsetHorizontally: !showMap,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED
               ? { backgroundColor: "transparent" }
               : undefined,
             contentStyle: undefined,
-            ...(state.selectedTab === "space" && !settingsOpen
-              ? { headerSearchBarOptions: undefined }
-              : {}),
+            ...(showMap ? { headerSearchBarOptions: undefined } : {}),
             ...(enabled.length === 0
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
@@ -198,7 +200,8 @@ function WorkspaceRootContent() {
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+              !showMap &&
+              (sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab)))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -231,7 +234,7 @@ function WorkspaceRootContent() {
           workspaceUsesColumns(state.selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
-          <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
+          <WorkspaceSectionToolbar showCompose={!showMap && state.selectedTab !== "usage"} />
         )}
       </View>
     </WorkspaceTabsContext>

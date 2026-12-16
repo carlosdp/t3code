@@ -502,16 +502,19 @@ export function makeStage(canvas: HTMLCanvasElement) {
   }
 
   // Pre-register primitive batches in shader-grouped scene insertion order.
-  const headBatch = bindStandardGeo(stageShapes.headHi, true, 128);
-  const limbBatch = bindStandardGeo(stageShapes.limbHi, true, 512);
-  const detailBatch = bindStandardGeo(stageShapes.detailHi, false, 256);
-  const cubeShadowBatch = bindStandardGeo(stageShapes.cube, true, 256);
-  const cubeFlatBatch = bindStandardGeo(stageShapes.cube, false, 256);
-  const cylThinBatch = bindStandardGeo(stageShapes.cylThin, false, 256);
+  // Size capacities for phone vs tablet viewports so steady pans and pinch-to-overview avoid VBO/VAO reallocation.
+  const capScale =
+    typeof window !== "undefined" && Math.max(window.innerWidth, window.innerHeight) > 900 ? 2 : 1;
+  const headBatch = bindStandardGeo(stageShapes.headHi, true, 512 * capScale);
+  const limbBatch = bindStandardGeo(stageShapes.limbHi, true, 4096 * capScale);
+  const detailBatch = bindStandardGeo(stageShapes.detailHi, false, 2048 * capScale);
+  const cubeShadowBatch = bindStandardGeo(stageShapes.cube, true, 1024 * capScale);
+  const cubeFlatBatch = bindStandardGeo(stageShapes.cube, false, 1024 * capScale);
+  const cylThinBatch = bindStandardGeo(stageShapes.cylThin, false, 1024 * capScale);
 
   const roundedBoxBatch = createBatch({
     stride: 17,
-    capacity: 128,
+    capacity: 256 * capScale,
     baseHi: stageShapes.roundedBox,
     baseLo: stageShapes.roundedBox,
     mainMat: boxMat,
@@ -523,7 +526,7 @@ export function makeStage(canvas: HTMLCanvasElement) {
   });
   const cylBatch = createBatch({
     stride: 14,
-    capacity: 256,
+    capacity: 1024 * capScale,
     baseHi: stageShapes.cylHi,
     baseLo: stageShapes.cylLo,
     mainMat: cylMat,
@@ -535,7 +538,7 @@ export function makeStage(canvas: HTMLCanvasElement) {
   });
   const torusBatch = createBatch({
     stride: 15,
-    capacity: 64,
+    capacity: 128 * capScale,
     baseHi: stageShapes.torusHi,
     baseLo: stageShapes.torusLo,
     mainMat: torusMat,
@@ -543,7 +546,7 @@ export function makeStage(canvas: HTMLCanvasElement) {
   });
   const shadeBatch = createBatch({
     stride: 13,
-    capacity: 128,
+    capacity: 512 * capScale,
     baseHi: stageShapes.shade,
     baseLo: stageShapes.shade,
     mainMat: shadeMat,
@@ -561,6 +564,61 @@ export function makeStage(canvas: HTMLCanvasElement) {
     if (b.shadowMesh) scene.add(b.shadowMesh);
   }
   scene.add(shadeBatch.mesh);
+
+  // Prewarm all shader programs, static/instance VBOs, Hi/Lo VAOs, and GPU pipeline states using
+  // one offscreen clipped instance per batch so panning and pinching never stall on lazy GL setup.
+  for (let i = 0; i < batches.length; i++) {
+    const b = batches[i]!;
+    const a = b.array;
+    a[0] = 1e-4;
+    a[3] = 1e6;
+    a[5] = 1e-4;
+    a[7] = 1e6;
+    a[10] = 1e-4;
+    for (let k = 13; k < b.stride; k++) a[k] = 1;
+    b.mesh.visible = true;
+    b.mesh.geometry = b.geoHi;
+    b.geoHi.instanceCount = 1;
+    if (b.shadowMesh && b.shadowGeoHi) {
+      b.shadowMesh.visible = true;
+      b.shadowMesh.geometry = b.shadowGeoHi;
+      b.shadowGeoHi.instanceCount = 1;
+    }
+  }
+  renderer.render(scene, camera);
+  for (let i = 0; i < batches.length; i++) {
+    const b = batches[i]!;
+    const hasLo = b.geoLo !== b.geoHi;
+    b.mesh.visible = hasLo;
+    if (hasLo) {
+      b.mesh.geometry = b.geoLo;
+      b.geoLo.instanceCount = 1;
+    }
+    if (b.shadowMesh && b.shadowGeoHi && b.shadowGeoLo) {
+      const hasShadowLo = b.shadowGeoLo !== b.shadowGeoHi;
+      b.shadowMesh.visible = hasShadowLo;
+      if (hasShadowLo) {
+        b.shadowMesh.geometry = b.shadowGeoLo;
+        b.shadowGeoLo.instanceCount = 1;
+      }
+    }
+  }
+  renderer.render(scene, camera);
+  for (let i = 0; i < batches.length; i++) {
+    const b = batches[i]!;
+    b.array.fill(0, 0, b.stride);
+    b.geoHi.instanceCount = 0;
+    b.geoLo.instanceCount = 0;
+    b.mesh.geometry = b.geoHi;
+    b.mesh.visible = false;
+    if (b.shadowMesh && b.shadowGeoHi && b.shadowGeoLo) {
+      b.shadowGeoHi.instanceCount = 0;
+      b.shadowGeoLo.instanceCount = 0;
+      b.shadowMesh.geometry = b.shadowGeoHi;
+      b.shadowMesh.visible = false;
+    }
+  }
+  renderer.clear();
 
   // Fallback for meshes with custom transparent/textured materials not covered by baseMat.
   const fallbackBatches = new Map<string, T.InstancedMesh>();
@@ -594,6 +652,25 @@ export function makeStage(canvas: HTMLCanvasElement) {
   let cullTop = 0;
   let cullBottom = 0;
 
+  const limbHiGeo = stageShapes.limbHi;
+  const detailHiGeo = stageShapes.detailHi;
+  const cubeGeo = stageShapes.cube;
+  const cylThinGeo = stageShapes.cylThin;
+  const headHiGeo = stageShapes.headHi;
+  const shadeGeo = stageShapes.shade;
+
+  function resolveExtraBatch(geometry: T.BufferGeometry, cast: boolean): Batch {
+    const map = cast ? extraShadowBatches : extraFlatBatches;
+    let batch = map.get(geometry);
+    if (!batch) {
+      batch = bindStandardGeo(geometry, cast, 32);
+      map.set(geometry, batch);
+      scene.add(batch.mesh);
+      if (batch.shadowMesh) scene.add(batch.shadowMesh);
+    }
+    return batch;
+  }
+
   function writeAffine(batch: Batch, me: readonly number[], colorVal: number) {
     if (batch.count === batch.capacity) growBatch(batch);
     const arr = batch.array;
@@ -614,78 +691,255 @@ export function makeStage(canvas: HTMLCanvasElement) {
     return o;
   }
 
+  function emitMeshFromMatrix(meshObj: T.Mesh, me: readonly number[]) {
+    const wx = me[12]!;
+    const sy = me[13]! * vertical - me[14]! * depth;
+    if (sy > cullTop || sy < cullBottom || wx > cullRight || wx < cullLeft) return;
+    const geometry = meshObj.geometry;
+    const matObj = meshObj.material as T.Material;
+    if (geometry === shadeGeo) {
+      writeAffine(shadeBatch, me, (matObj as T.MeshBasicMaterial).opacity);
+      return;
+    }
+    const packed = getPackedColor(matObj);
+    if (Number.isNaN(packed)) {
+      submitFallback(meshObj);
+      return;
+    }
+    const cast = meshObj.castShadow;
+    if (geometry === limbHiGeo && cast) {
+      writeAffine(limbBatch, me, packed);
+      return;
+    }
+    if (geometry === detailHiGeo && !cast) {
+      writeAffine(detailBatch, me, packed);
+      return;
+    }
+    if (geometry === cubeGeo) {
+      writeAffine(cast ? cubeShadowBatch : cubeFlatBatch, me, packed);
+      return;
+    }
+    if (geometry === cylThinGeo && !cast) {
+      writeAffine(cylThinBatch, me, packed);
+      return;
+    }
+    if (geometry === headHiGeo && cast) {
+      writeAffine(headBatch, me, packed);
+      return;
+    }
+    const p3 = meshObj.userData.p3 as ParamShapeTag | undefined;
+    if (p3 !== undefined) {
+      const batch =
+        p3.kind === ShapeKind.RoundedBox
+          ? roundedBoxBatch
+          : p3.kind === ShapeKind.Cyl
+            ? cylBatch
+            : torusBatch;
+      const o = writeAffine(batch, me, packed);
+      const arr = batch.array;
+      arr[o + 13] = p3.s0;
+      if (p3.kind === ShapeKind.RoundedBox) {
+        arr[o + 14] = p3.s1;
+        arr[o + 15] = p3.s2;
+        arr[o + 16] = p3.s3;
+      } else if (p3.kind === ShapeKind.Torus) {
+        arr[o + 14] = p3.s1;
+      }
+      return;
+    }
+    writeAffine(resolveExtraBatch(geometry, cast), me, packed);
+  }
+
   function walk(parent: T.Object3D, pMat: readonly number[]) {
     const children = parent.children;
     const len = children.length;
+    const p0 = pMat[0]!,
+      p1 = pMat[1]!,
+      p2 = pMat[2]!,
+      p4 = pMat[4]!,
+      p5 = pMat[5]!,
+      p6 = pMat[6]!,
+      p8 = pMat[8]!,
+      p9 = pMat[9]!,
+      p10 = pMat[10]!,
+      p12 = pMat[12]!,
+      p13 = pMat[13]!,
+      p14 = pMat[14]!;
+
     for (let i = 0; i < len; i++) {
       const obj = children[i]!;
       if (!obj.visible) continue;
-      if (obj.matrixAutoUpdate) obj.updateMatrix();
-      const me = obj.matrixWorld.elements;
-      if (obj.matrixWorldAutoUpdate) {
-        mulAffine(pMat, obj.matrix.elements, me);
-        obj.matrixWorldNeedsUpdate = false;
-      }
 
-      if ((obj as T.Mesh).isMesh) {
-        const wx = me[12]!;
-        const sy = me[13]! * vertical - me[14]! * depth;
-        if (sy <= cullTop && sy >= cullBottom && wx <= cullRight && wx >= cullLeft) {
-          const meshObj = obj as T.Mesh;
-          const geometry = meshObj.geometry;
-          const matObj = meshObj.material as T.Material;
-          if (geometry === stageShapes.shade) {
-            writeAffine(shadeBatch, me, (matObj as T.MeshBasicMaterial).opacity);
-          } else {
-            const packed = getPackedColor(matObj);
-            if (Number.isNaN(packed)) {
-              submitFallback(meshObj);
+      const hasChildren = obj.children.length > 0;
+      if (
+        !hasChildren &&
+        (obj as T.Mesh).isMesh &&
+        obj.matrixAutoUpdate &&
+        obj.matrixWorldAutoUpdate
+      ) {
+        // Fuse local compose + parent multiply directly into the instance buffer for leaf meshes.
+        const pos = obj.position;
+        const px = pos.x,
+          py = pos.y,
+          pz = pos.z;
+        const wx = p0 * px + p4 * py + p8 * pz + p12;
+        const wy = p1 * px + p5 * py + p9 * pz + p13;
+        const wz = p2 * px + p6 * py + p10 * pz + p14;
+        const sy = wy * vertical - wz * depth;
+        if (sy > cullTop || sy < cullBottom || wx > cullRight || wx < cullLeft) continue;
+
+        const meshObj = obj as T.Mesh;
+        const geometry = meshObj.geometry;
+        const matObj = meshObj.material as T.Material;
+        let batch: Batch;
+        let colorVal: number;
+        let p3: ParamShapeTag | undefined;
+
+        if (geometry === shadeGeo) {
+          batch = shadeBatch;
+          colorVal = (matObj as T.MeshBasicMaterial).opacity;
+        } else {
+          const cachedColor = matObj.userData._pc as number | undefined;
+          colorVal = cachedColor !== undefined ? cachedColor : getPackedColor(matObj);
+          if (Number.isNaN(colorVal)) {
+            obj.updateMatrix();
+            mulAffine(pMat, obj.matrix.elements, obj.matrixWorld.elements);
+            obj.matrixWorldNeedsUpdate = false;
+            submitFallback(meshObj);
+            continue;
+          }
+          const cast = meshObj.castShadow;
+          if (geometry === limbHiGeo && cast) batch = limbBatch;
+          else if (geometry === detailHiGeo && !cast) batch = detailBatch;
+          else if (geometry === cubeGeo) batch = cast ? cubeShadowBatch : cubeFlatBatch;
+          else if (geometry === cylThinGeo && !cast) batch = cylThinBatch;
+          else if (geometry === headHiGeo && cast) batch = headBatch;
+          else {
+            p3 = meshObj.userData.p3 as ParamShapeTag | undefined;
+            if (p3 !== undefined) {
+              batch =
+                p3.kind === ShapeKind.RoundedBox
+                  ? roundedBoxBatch
+                  : p3.kind === ShapeKind.Cyl
+                    ? cylBatch
+                    : torusBatch;
             } else {
-              const p3 = meshObj.userData.p3 as ParamShapeTag | undefined;
-              if (p3 !== undefined) {
-                if (p3.kind === ShapeKind.RoundedBox) {
-                  const o = writeAffine(roundedBoxBatch, me, packed);
-                  const arr = roundedBoxBatch.array;
-                  arr[o + 13] = p3.s0;
-                  arr[o + 14] = p3.s1;
-                  arr[o + 15] = p3.s2;
-                  arr[o + 16] = p3.s3;
-                } else if (p3.kind === ShapeKind.Cyl) {
-                  const o = writeAffine(cylBatch, me, packed);
-                  cylBatch.array[o + 13] = p3.s0;
-                } else {
-                  const o = writeAffine(torusBatch, me, packed);
-                  const arr = torusBatch.array;
-                  arr[o + 13] = p3.s0;
-                  arr[o + 14] = p3.s1;
-                }
-              } else {
-                const cast = meshObj.castShadow;
-                let batch: Batch | undefined;
-                if (geometry === stageShapes.limbHi && cast) batch = limbBatch;
-                else if (geometry === stageShapes.detailHi && !cast) batch = detailBatch;
-                else if (geometry === stageShapes.cube) {
-                  batch = cast ? cubeShadowBatch : cubeFlatBatch;
-                } else if (geometry === stageShapes.cylThin && !cast) batch = cylThinBatch;
-                else if (geometry === stageShapes.headHi && cast) batch = headBatch;
-                else {
-                  const map = cast ? extraShadowBatches : extraFlatBatches;
-                  batch = map.get(geometry);
-                  if (!batch) {
-                    batch = bindStandardGeo(geometry, cast, 32);
-                    map.set(geometry, batch);
-                    scene.add(batch.mesh);
-                    if (batch.shadowMesh) scene.add(batch.shadowMesh);
-                  }
-                }
-                writeAffine(batch, me, packed);
-              }
+              batch = resolveExtraBatch(geometry, cast);
             }
           }
         }
+
+        if (batch.count === batch.capacity) growBatch(batch);
+        const arr = batch.array;
+        const o = batch.count++ * batch.stride;
+        const scl = obj.scale;
+        const sx = scl.x,
+          syS = scl.y,
+          sz = scl.z;
+        const q = obj.quaternion;
+        const qx = q.x,
+          qy = q.y,
+          qz = q.z;
+
+        if (qx === 0 && qy === 0 && qz === 0) {
+          arr[o] = p0 * sx;
+          arr[o + 1] = p4 * syS;
+          arr[o + 2] = p8 * sz;
+          arr[o + 3] = wx;
+          arr[o + 4] = p1 * sx;
+          arr[o + 5] = p5 * syS;
+          arr[o + 6] = p9 * sz;
+          arr[o + 7] = wy;
+          arr[o + 8] = p2 * sx;
+          arr[o + 9] = p6 * syS;
+          arr[o + 10] = p10 * sz;
+          arr[o + 11] = wz;
+        } else {
+          const qw = q.w;
+          const x2 = qx + qx,
+            y2 = qy + qy,
+            z2 = qz + qz;
+          const xx = qx * x2,
+            xy = qx * y2,
+            xz = qx * z2;
+          const yy = qy * y2,
+            yz = qy * z2,
+            zz = qz * z2;
+          const wx2 = qw * x2,
+            wy2 = qw * y2,
+            wz2 = qw * z2;
+          const b0 = (1 - (yy + zz)) * sx,
+            b1 = (xy + wz2) * sx,
+            b2 = (xz - wy2) * sx;
+          const b4 = (xy - wz2) * syS,
+            b5 = (1 - (xx + zz)) * syS,
+            b6 = (yz + wx2) * syS;
+          const b8 = (xz + wy2) * sz,
+            b9 = (yz - wx2) * sz,
+            b10 = (1 - (xx + yy)) * sz;
+          arr[o] = p0 * b0 + p4 * b1 + p8 * b2;
+          arr[o + 1] = p0 * b4 + p4 * b5 + p8 * b6;
+          arr[o + 2] = p0 * b8 + p4 * b9 + p8 * b10;
+          arr[o + 3] = wx;
+          arr[o + 4] = p1 * b0 + p5 * b1 + p9 * b2;
+          arr[o + 5] = p1 * b4 + p5 * b5 + p9 * b6;
+          arr[o + 6] = p1 * b8 + p5 * b9 + p9 * b10;
+          arr[o + 7] = wy;
+          arr[o + 8] = p2 * b0 + p6 * b1 + p10 * b2;
+          arr[o + 9] = p2 * b4 + p6 * b5 + p10 * b6;
+          arr[o + 10] = p2 * b8 + p6 * b9 + p10 * b10;
+          arr[o + 11] = wz;
+        }
+        arr[o + 12] = colorVal;
+        if (p3 !== undefined) {
+          arr[o + 13] = p3.s0;
+          if (p3.kind === ShapeKind.RoundedBox) {
+            arr[o + 14] = p3.s1;
+            arr[o + 15] = p3.s2;
+            arr[o + 16] = p3.s3;
+          } else if (p3.kind === ShapeKind.Torus) {
+            arr[o + 14] = p3.s1;
+          }
+        }
+        continue;
       }
 
-      if (obj.children.length > 0) walk(obj, me);
+      const me = obj.matrixWorld.elements;
+      if (obj.matrixAutoUpdate && obj.matrixWorldAutoUpdate) {
+        const q = obj.quaternion;
+        if (q.x === 0 && q.y === 0 && q.z === 0) {
+          const pos = obj.position;
+          const scl = obj.scale;
+          const sx = scl.x,
+            syS = scl.y,
+            sz = scl.z;
+          me[0] = p0 * sx;
+          me[1] = p1 * sx;
+          me[2] = p2 * sx;
+          me[4] = p4 * syS;
+          me[5] = p5 * syS;
+          me[6] = p6 * syS;
+          me[8] = p8 * sz;
+          me[9] = p9 * sz;
+          me[10] = p10 * sz;
+          me[12] = p0 * pos.x + p4 * pos.y + p8 * pos.z + p12;
+          me[13] = p1 * pos.x + p5 * pos.y + p9 * pos.z + p13;
+          me[14] = p2 * pos.x + p6 * pos.y + p10 * pos.z + p14;
+        } else {
+          obj.updateMatrix();
+          mulAffine(pMat, obj.matrix.elements, me);
+        }
+        obj.matrixWorldNeedsUpdate = false;
+      } else {
+        if (obj.matrixAutoUpdate) obj.updateMatrix();
+        if (obj.matrixWorldAutoUpdate) {
+          mulAffine(pMat, obj.matrix.elements, me);
+          obj.matrixWorldNeedsUpdate = false;
+        }
+      }
+
+      if ((obj as T.Mesh).isMesh) emitMeshFromMatrix(obj as T.Mesh, me);
+      if (hasChildren) walk(obj, me);
     }
   }
 

@@ -6,7 +6,7 @@ import {
   threadTitleSnoozes,
 } from "@t3tools/client-runtime/state/thread-list";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { leadAvatar } from "@t3tools/shared/leadAvatar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -66,6 +66,7 @@ function centeredAt(center: number, size: number, available: number) {
 
 export function SpaceMenu(props: {
   readonly thread: EnvironmentThreadShell;
+  readonly tint: number;
   readonly anchor: { readonly x: number; readonly y: number };
   readonly onOpen: () => void;
   readonly onClose: () => void;
@@ -81,7 +82,7 @@ export function SpaceMenu(props: {
   const { environmentId, id } = props.thread;
   const live = useQuietThreadShell(scopeThreadRef(environmentId, id));
   const thread = pending?.thread ?? live ?? props.thread;
-  const team = teams[Math.floor(leadAvatar(thread.id) / 6)]!;
+  const team = teams[props.tint] ?? teams[0]!;
   const title = thread.title.trim() || gt`Untitled thread`;
   const config = useEnvironmentServerConfig(environmentId);
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
@@ -155,7 +156,9 @@ export function SpaceMenu(props: {
   const available = bounds.height - top - bottom;
   const { fontScale } = useWindowDimensions();
   const scale = Math.max(1, fontScale);
-  const width = Math.min(244 * scale, bounds.width - 24);
+  const insets = useSafeAreaInsets();
+  const safeWidth = bounds.width - insets.left - insets.right;
+  const width = Math.min(244 * scale, safeWidth - 24);
   const stackTime = width < 230 * scale;
   const rowHeight = Math.max(49, Math.ceil(40 * scale));
   const headerHeight = rowHeight + 5;
@@ -186,7 +189,7 @@ export function SpaceMenu(props: {
             {
               width,
               height,
-              left: centeredAt(props.anchor.x, width, bounds.width),
+              left: insets.left + centeredAt(props.anchor.x - insets.left, width, safeWidth),
               top: top + centeredAt(props.anchor.y - top, height, available),
             },
           ]}

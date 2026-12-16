@@ -9,9 +9,10 @@ import {
   resolveThreadRequest,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
-import { scopedThreadKey } from "../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 
 export interface SpaceMember {
   readonly key: string;
@@ -28,11 +29,109 @@ export interface SpaceGroup {
 }
 
 const rank = { attention: 0, working: 1, idle: 2 };
+const EMPTY_MEMBERS: readonly SpaceMember[] = [];
+
+function compareStrings(left: string, right: string) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
 
 function byCreation(left: SpaceMember, right: SpaceMember) {
   return (
-    left.thread.createdAt.localeCompare(right.thread.createdAt) || left.key.localeCompare(right.key)
+    compareStrings(left.thread.createdAt, right.thread.createdAt) ||
+    compareStrings(left.key, right.key)
   );
+}
+
+export function isSpaceCandidate(
+  thread: EnvironmentThreadShell,
+  deniedEnvironments: ReadonlySet<EnvironmentId>,
+): boolean {
+  return (
+    thread.settledOverride !== "settled" &&
+    thread.archivedAt === null &&
+    thread.deletedAt === null &&
+    thread.workflowRun == null &&
+    thread.lineage.workflowStep !== true &&
+    thread.lineage.commandMonitor !== true &&
+    thread.lineage.sideChat !== true &&
+    (deniedEnvironments.size === 0 || !deniedEnvironments.has(thread.environmentId))
+  );
+}
+
+function sameSpaceMember(left: SpaceMember, right: SpaceMember): boolean {
+  if (left === right) return true;
+  const a = left.thread.source.latestThreadSend;
+  const b = right.thread.source.latestThreadSend;
+  return (
+    left.key === right.key &&
+    left.state === right.state &&
+    left.activity === right.activity &&
+    left.thread.title === right.thread.title &&
+    (a === b ||
+      (a?.at === b?.at && a?.threadId === b?.threadId && a?.environmentId === b?.environmentId))
+  );
+}
+
+function sameSpaceMembers(left: readonly SpaceMember[], right: readonly SpaceMember[]): boolean {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    if (!sameSpaceMember(left[i]!, right[i]!)) return false;
+  }
+  return true;
+}
+
+function sameSpaceGroup(left: SpaceGroup, right: SpaceGroup): boolean {
+  if (left === right) return true;
+  return (
+    left.key === right.key &&
+    left.title === right.title &&
+    sameSpaceMember(left.lead, right.lead) &&
+    sameSpaceMembers(left.members, right.members)
+  );
+}
+
+/**
+ * Reuses `previous` when no Space-visible room fields changed (including order-only
+ * `updatedAt` shuffles, which the mounted lab floor ignores), and preserves unchanged
+ * `SpaceGroup` references when only a subset of rooms changed.
+ */
+export function reconcileSpaceGroups(
+  previous: readonly SpaceGroup[],
+  next: readonly SpaceGroup[],
+): readonly SpaceGroup[] {
+  if (previous === next) return previous;
+  if (previous.length === 0 && next.length === 0) return previous;
+  if (previous.length === next.length) {
+    let exactMatch = true;
+    for (let i = 0; i < next.length; i++) {
+      if (!sameSpaceGroup(previous[i]!, next[i]!)) {
+        exactMatch = false;
+        break;
+      }
+    }
+    if (exactMatch) return previous;
+  }
+
+  const prevByKey = new Map<string, SpaceGroup>();
+  for (const group of previous) prevByKey.set(group.key, group);
+
+  let allSame = previous.length === next.length;
+  let reusedAny = false;
+  const reconciled = new Array<SpaceGroup>(next.length);
+  for (let i = 0; i < next.length; i++) {
+    const candidate = next[i]!;
+    const existing = prevByKey.get(candidate.key);
+    if (existing !== undefined && sameSpaceGroup(existing, candidate)) {
+      reconciled[i] = existing;
+      reusedAny = true;
+    } else {
+      reconciled[i] = candidate;
+      allSame = false;
+    }
+  }
+  if (allSame) return previous;
+  return reusedAny ? reconciled : next;
 }
 
 export function selectSpaceGroups(input: {
@@ -47,16 +146,6 @@ export function selectSpaceGroups(input: {
     thread: EnvironmentThreadShell,
   ) => string | undefined;
 }): readonly SpaceGroup[] {
-  const active = (thread: EnvironmentThreadShell) =>
-    !input.deniedEnvironments.has(thread.environmentId) &&
-    thread.deletedAt === null &&
-    thread.archivedAt === null &&
-    thread.workflowRun == null &&
-    thread.lineage.workflowStep !== true &&
-    thread.lineage.commandMonitor !== true &&
-    thread.lineage.sideChat !== true &&
-    thread.settledOverride !== "settled" &&
-    !effectiveSnoozed(thread, input);
   const member = (thread: EnvironmentThreadShell): SpaceMember => {
     const status = resolveThreadListRowStatus(thread);
     const activity = input.activity(status, thread);
@@ -76,37 +165,79 @@ export function selectSpaceGroups(input: {
     };
   };
 
+  const { delegatedUnderParent, deniedEnvironments, environmentId, scopedProjectKeys } = input;
+
   // Index by the two original IDs so walking idle intermediates needs no string keys.
   const children = new Map<EnvironmentId, Map<ThreadId, EnvironmentThreadShell[]>>();
+  const leadThreads: EnvironmentThreadShell[] = [];
+  let hasHandoff = false;
+
   for (const thread of input.threads) {
-    const { relationshipToParent, parentThreadId } = thread.lineage;
-    const parent =
-      relationshipToParent === "subagent" && parentThreadId !== null
-        ? { environmentId: thread.environmentId, threadId: parentThreadId }
-        : thread.delegatedFrom;
-    if (!parent || !active(thread)) continue;
-    const { environmentId, threadId: parentId } = parent;
-    let byParent = children.get(environmentId);
-    if (!byParent) {
-      byParent = new Map();
-      children.set(environmentId, byParent);
+    if (
+      !isSpaceCandidate(thread, deniedEnvironments) ||
+      (thread.snoozedUntil != null && effectiveSnoozed(thread, input))
+    ) {
+      continue;
     }
-    const siblings = byParent.get(parentId);
-    if (siblings) siblings.push(thread);
-    else byParent.set(parentId, [thread]);
+
+    const { relationshipToParent, parentThreadId } = thread.lineage;
+    const isSubagent = relationshipToParent === "subagent";
+    const parentEnvId =
+      isSubagent && parentThreadId !== null
+        ? thread.environmentId
+        : thread.delegatedFrom?.environmentId;
+    const parentId =
+      isSubagent && parentThreadId !== null ? parentThreadId : thread.delegatedFrom?.threadId;
+    if (parentEnvId !== undefined && parentId !== undefined) {
+      let byParent = children.get(parentEnvId);
+      if (!byParent) {
+        byParent = new Map();
+        children.set(parentEnvId, byParent);
+      }
+      const siblings = byParent.get(parentId);
+      if (siblings) siblings.push(thread);
+      else byParent.set(parentId, [thread]);
+    }
+
+    if (
+      isSubagent ||
+      (environmentId !== null && thread.environmentId !== environmentId) ||
+      (scopedProjectKeys !== null &&
+        !scopedProjectKeys.has(scopedProjectKey(thread.environmentId, thread.projectId))) ||
+      isShownUnderParent(
+        { environmentId: thread.environmentId, threadId: thread.id },
+        thread.lineage,
+        delegatedUnderParent,
+      )
+    ) {
+      continue;
+    }
+
+    if (thread.handoff?.state === "departed") hasHandoff = true;
+    leadThreads.push(thread);
   }
 
-  const leads = filterVisibleThreadListThreads(input.threads, input)
-    .filter(active)
-    .map(member)
-    .sort((left, right) => {
-      return (
-        rank[left.state] - rank[right.state] ||
-        right.thread.updatedAt.localeCompare(left.thread.updatedAt) ||
-        byCreation(left, right)
-      );
-    });
+  // A continuation can hide a departed copy even if it is snoozed or settled.
+  // Apply the shared list's visibility rules to the unfiltered shells in that case.
+  let visibleLeadThreads = leadThreads;
+  if (hasHandoff) {
+    const listed = new Set(filterVisibleThreadListThreads(input.threads, input));
+    visibleLeadThreads = leadThreads.filter((thread) => listed.has(thread));
+  }
+
+  const leads = visibleLeadThreads.map(member).sort((left, right) => {
+    return (
+      rank[left.state] - rank[right.state] ||
+      compareStrings(right.thread.updatedAt, left.thread.updatedAt) ||
+      byCreation(left, right)
+    );
+  });
+
   return leads.map((lead) => {
+    const rootChildren = children.get(lead.thread.environmentId)?.get(lead.thread.id);
+    if (!rootChildren) {
+      return { key: lead.key, title: lead.thread.title, lead, members: EMPTY_MEMBERS };
+    }
     const members: SpaceMember[] = [];
     // An idle child can still connect a running grandchild to the listed thread.
     const queue = [lead.thread];
@@ -127,6 +258,12 @@ export function selectSpaceGroups(input: {
         }
       }
     }
-    return { key: lead.key, title: lead.thread.title, lead, members: members.sort(byCreation) };
+    if (members.length > 1) members.sort(byCreation);
+    return {
+      key: lead.key,
+      title: lead.thread.title,
+      lead,
+      members: members.length === 0 ? EMPTY_MEMBERS : members,
+    };
   });
 }

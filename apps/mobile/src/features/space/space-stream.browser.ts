@@ -1,6 +1,7 @@
 import { depth, go, mix, node, type Team } from "./geometry";
 import { makeLab } from "./lab";
 import { makeScientist } from "./scientist";
+import { makeWorkstation } from "./workstation";
 import { makeStage } from "./space-stage";
 import type { SpaceAgent, SpaceRoom, SpaceSnapshot } from "./space-document";
 
@@ -25,6 +26,7 @@ function post(event: object) {
 type Position = { x: number; y: number };
 type Bay = Position & {
   room: SpaceRoom;
+  tint: number;
   index: number;
   height: number;
   col: number;
@@ -42,6 +44,7 @@ type Pose = Parameters<Scientist["pose"]>[1];
 
 type PooledActor = {
   actor: Scientist;
+  desk?: Group3D;
   poolKey: number;
 };
 type PooledLab = {
@@ -86,6 +89,7 @@ type RingDom = {
 };
 type MountedPerson = {
   actorPool: PooledActor;
+  identity: number;
   dom: PersonDom;
   ox: number;
   oy: number;
@@ -164,9 +168,15 @@ function setTeamVars(el: HTMLElement, team: Team) {
 }
 
 function makeScene() {
+  const entropy = (Math.random() * 0x100000000) >>> 0;
+  function identity(key: string) {
+    let seed = entropy;
+    for (let i = 0; i < key.length; i++) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619);
+    return seed >>> 0;
+  }
   const canvas = document.querySelector("canvas")!;
   const scroll = document.getElementById("scroll")!;
-  const board = document.getElementById("board")!;
+  const peopleLayer = document.getElementById("people")!;
   const floor = document.getElementById("floor")!;
   const zoomButton = document.querySelector<HTMLButtonElement>("#zoom")!;
   const empty = document.createElement("div");
@@ -184,8 +194,8 @@ function makeScene() {
   const ringToBay = new WeakMap<HTMLButtonElement, Bay>();
   const personToKey = new WeakMap<HTMLButtonElement, string>();
 
-  const actorPools: PooledActor[][] = Array.from({ length: 48 }, () => []);
-  const labPools: PooledLab[][] = Array.from({ length: 32 }, () => []);
+  const actorPools: PooledActor[][] = Array.from({ length: teams.length * 6 * 2 }, () => []);
+  const labPools: PooledLab[][] = Array.from({ length: teams.length * icons.length * 2 }, () => []);
   const personDomPool: PersonDom[] = [];
   const ringDomPool: RingDom[] = [];
   let pooledActorCount = 0;
@@ -197,6 +207,13 @@ function makeScene() {
   let snapshot: SpaceSnapshot;
   let width = 0,
     height = 0,
+    insetLeft = 0,
+    insetRight = 0,
+    usableWidth = 0,
+    padX = 0,
+    padY = 0,
+    drawLeft = NaN,
+    drawTop = NaN,
     closeScale = 1,
     gridScale = 1,
     scale = 1,
@@ -258,11 +275,11 @@ function makeScene() {
     const count = Math.max(1, bays.size);
     columns = Math.min(
       count,
-      Math.max(2, Math.floor(width / 190)),
+      Math.max(2, Math.floor(usableWidth / 190)),
       Math.max(
         1,
-        Math.floor(width / 360),
-        Math.round(Math.sqrt(((count * width) / height) * 0.75)),
+        Math.floor(usableWidth / 360),
+        Math.round(Math.sqrt(((count * usableWidth) / height) * 0.75)),
       ),
     );
     colBays = Array.from({ length: columns }, () => []);
@@ -322,11 +339,16 @@ function makeScene() {
       pooledActorCount--;
       pooled.actor.site.visible = true;
       root.add(pooled.actor.site);
+      if (pooled.desk) root.add(pooled.desk);
       return { pooled, reused: true };
     }
     const actor = makeScientist(root, teams[teamIdx]!, face, lead);
     return {
-      pooled: { actor, poolKey },
+      pooled: {
+        actor,
+        poolKey,
+        ...(!lead ? { desk: makeWorkstation(root, teams[teamIdx]!, face) } : {}),
+      },
       reused: false,
     };
   }
@@ -338,7 +360,7 @@ function makeScene() {
     side: number,
     dense: boolean,
   ) {
-    const poolKey = (teamIdx * 4 + variant) * 2 + (side > 0 ? 1 : 0);
+    const poolKey = (teamIdx * icons.length + variant) * 2 + (side > 0 ? 1 : 0);
     const bucket = labPools[poolKey]!;
     const pooled = bucket.pop();
     if (pooled) {
@@ -465,30 +487,42 @@ function makeScene() {
     };
   }
 
-  function mount(bay: Bay, frag: DocumentFragment): MountedModel {
-    const variant = bay.index % teams.length;
+  function mount(bay: Bay, frag: DocumentFragment, buttons: DocumentFragment): MountedModel {
+    const variant = bay.index % icons.length;
     const teamIdx = Math.floor(bay.room.avatar / 6);
     const side = bay.index % 2 ? 1 : -1;
     const agents = bay.room.agents;
     const total = agents.length;
     const dense = total > 2;
     const root = node(stage.world);
-    const labPool = acquireLab(root, teamIdx, variant, side, dense);
+    const labPool = acquireLab(root, bay.tint, variant, side, dense);
     const extra = overflow(total);
-    const ringDom = acquireRingDom(frag, teamIdx, variant, extra);
+    const ringDom = acquireRingDom(frag, bay.tint, variant, extra);
     ringToBay.set(ringDom.ring, bay);
     const berthSide = -side;
     const people: MountedPerson[] = Array.from({ length: total });
     for (let i = 0; i < total; i++) {
       const agent = agents[i]!;
-      const { pooled, reused } = acquireActor(root, teamIdx, (bay.room.avatar + i) % 6, i === 0);
+      const { pooled, reused } = acquireActor(
+        root,
+        i === 0 ? teamIdx : bay.tint,
+        (bay.room.avatar + i) % 6,
+        i === 0,
+      );
       const compact = dense && i > 0;
       const className =
         "person" + (i === 0 ? " lead" : compact ? " compact" : "") + (total === 2 ? " duo" : "");
-      const dom = acquirePersonDom(frag, teamIdx, className);
+      const dom = acquirePersonDom(buttons, bay.tint, className);
       personToKey.set(dom.target, agent.key);
       berthOffset(berthSide, total, bay.height, i, scratchPos);
+      if (pooled.desk) {
+        pooled.desk.rotation.y = -Math.sign(scratchPos.x || berthSide) * 0.51;
+        pooled.desk.position.set(scratchPos.x, 0, (scratchPos.y + bay.height / 2 - 82) / depth);
+        pooled.desk.scale.setScalar(0.71 * (dense ? 0.77 : 1));
+        pooled.desk.visible = true;
+      }
       people[i] = {
+        identity: identity(agent.key),
         actorPool: pooled,
         dom,
         ox: scratchPos.x,
@@ -535,6 +569,7 @@ function makeScene() {
       const person = people[i]!;
       if (pooledActorCount < maxActorPool) {
         model.root.remove(person.actorPool.actor.site);
+        if (person.actorPool.desk) model.root.remove(person.actorPool.desk);
         actorPools[person.actorPool.poolKey]!.push(person.actorPool);
         pooledActorCount++;
       }
@@ -569,12 +604,12 @@ function makeScene() {
     const dense = total > 2;
     const compact = dense && i > 0;
     const { actorPool, dom } = person;
-    const { actor } = actorPool;
+    const { actor, desk } = actorPool;
     const { target, bubble } = dom;
     const actorMustStep = stepAnim || !person.posed || exit >= 0 || visits.size > 0;
 
-    let x = person.x;
-    let y = person.y;
+    let x = bx + person.x;
+    let y = by + person.y;
     let message = person.baseMessage;
     let style = person.baseStyle;
     let sleep = person.sleep;
@@ -582,7 +617,8 @@ function makeScene() {
     if (actorMustStep || forceBubble) {
       x = bx + person.ox;
       y = by + person.oy;
-      let facing = agent.state === "attention" ? 0 : -Math.sign(x - bx) * 0.36;
+      let facing =
+        agent.state === "attention" ? 0 : (desk?.rotation.y ?? -Math.sign(person.ox) * 0.36);
       let pose: Pose = agent.state;
       message =
         agent.state === "attention" ? "!" : agent.state === "working" ? (agent.activity ?? "") : "";
@@ -592,8 +628,19 @@ function makeScene() {
         style = "task";
       }
       let size = dense ? (i === 0 ? 0.94 : 0.77) : 1;
+      if (desk && exit < 0) desk.visible = agent.state !== "idle";
       if (exit >= 0) {
         const delay = 0.12 * Math.min(i, 11);
+        if (desk) {
+          const pack = go(exit, delay * 0.35, delay * 0.35 + 0.68);
+          desk.visible = agent.state !== "idle" && pack < 1;
+          desk.position.set(
+            person.ox * (1 - pack),
+            58 * Math.sin(pack * Math.PI) + 20 * pack,
+            mix(person.oy + bay.height / 2 - 82, 25, pack) / depth,
+          );
+          desk.scale.setScalar(0.71 * size * (1 - pack));
+        }
         const leave = go(exit, 1.85 + delay, 4.05 + delay);
         const gather = go(exit, 0, 0.72);
         x =
@@ -609,7 +656,7 @@ function makeScene() {
         const host = visit && positions.get(visit.target);
         const visitor = guests.get(agent.key);
         if (visit && host) {
-          const age = t - visit.start;
+          const age = last - visit.start;
           const progress = go(age, 0, 1.65) - go(age, 4.4, 6.05);
           const side = host.x > 0 ? -1 : 1;
           const dx = host.x + side * 69 - x,
@@ -624,38 +671,37 @@ function makeScene() {
           message = chatting && age < 3.1 ? "•••" : "";
           style = "reply";
         } else if (visitor) {
-          const age = t - visitor.start;
+          const age = last - visitor.start;
           if (age > 1.65 && age < 4.4) {
             pose = "talk";
             facing = x > 0 ? -1.07 : 1.07;
             message = age > 3.1 ? "•••" : "";
             style = "reply";
           }
-        } else if (agent.state === "working") {
+        } else if (agent.state === "working" && !desk) {
           const age = (t + bay.index * 3 + i * 4) % 12;
           const step = go(age, 2, 3.15) - go(age, 5, 6.15);
-          const dir = i === 0 ? direction : -direction;
-          x += dir * step * (total > 1 ? 7 : 21);
+          x += direction * step * (total > 1 ? 7 : 21);
           y += step * (dense ? 5 : 10);
           if (step > 0 && step < 1) {
             pose = "walk";
-            facing = (age > 5 ? -2.15 : 1) * dir;
+            facing = (age > 5 ? -2.15 : 1) * direction;
             if (!dense) message = "";
           }
         }
       }
-      person.x = x;
-      person.y = y;
+      person.x = x - bx;
+      person.y = y - by;
 
       const px = center + x * scale;
       const py = y * scale;
       const actorVisible =
         exit >= 0 ||
         visits.size > 0 ||
-        (py + 55 * scale >= offset &&
-          py - 115 * scale <= offset + height &&
-          px + 115 * scale >= left &&
-          px - 115 * scale <= left + width);
+        (py + 55 * scale >= drawTop - padY &&
+          py - 115 * scale <= drawTop + padY + height &&
+          px + 115 * scale >= drawLeft - padX &&
+          px - 115 * scale <= drawLeft + padX + width);
       if (actorVisible) {
         const justShown = !person.visible3d;
         person.visible3d = true;
@@ -663,11 +709,8 @@ function makeScene() {
         if (actorMustStep || justShown) {
           actor.site.position.set(x - bx, 0, (y - by + bay.height / 2 - 82) / depth);
           actor.site.scale.setScalar(size);
-          if (person.needsReset) {
-            person.needsReset = false;
-            actor.pose(t + 1, pose, facing);
-          }
-          sleep = actor.pose(t, pose, facing);
+          sleep = actor.pose(t, pose, facing, person.identity, person.needsReset);
+          person.needsReset = false;
           person.sleep = sleep;
           person.posed = true;
         }
@@ -689,10 +732,10 @@ function makeScene() {
       const px = center + x * scale;
       const py = y * scale;
       const actorVisible =
-        py + 55 * scale >= offset &&
-        py - 115 * scale <= offset + height &&
-        px + 115 * scale >= left &&
-        px - 115 * scale <= left + width;
+        py + 55 * scale >= drawTop - padY &&
+        py - 115 * scale <= drawTop + padY + height &&
+        px + 115 * scale >= drawLeft - padX &&
+        px - 115 * scale <= drawLeft + padX + width;
       if (actorVisible) {
         if (!person.visible3d) {
           person.visible3d = true;
@@ -754,8 +797,8 @@ function makeScene() {
     }
     if (shownMessage) {
       const bound = Math.min((total === 2 ? 53 : 75) * scale, width / 2);
-      const localX = px - left;
-      const clamped = Math.max(bound, Math.min(width - bound, localX));
+      const localX = px - left - insetLeft;
+      const clamped = Math.max(bound, Math.min(usableWidth - bound, localX));
       const dx = (clamped - localX) / scale;
       const dy = style === "sleep" ? sleep * (compact ? 20 : 40) : 0;
       if (dom.dx !== dx || dom.dy !== dy) {
@@ -773,10 +816,11 @@ function makeScene() {
     ensureLayout();
     let found: Bay | undefined;
     let distance = Infinity;
+    const scrollX = scroll.scrollLeft;
     const offset = scroll.scrollTop;
     for (const bay of bays.values()) {
       if (bay.departure) continue;
-      const dx = center - left + bayX(bay) * scale - x;
+      const dx = center - scrollX + bayX(bay) * scale - x;
       const dy = Math.max(0, Math.abs(bayY(bay) * scale - offset - y) - (bay.height * scale) / 2);
       const d = dx * dx + dy * dy;
       if (d < distance) {
@@ -793,11 +837,12 @@ function makeScene() {
     | (Anchor & { start: number; from: number; to: number; endX: number; endY: number })
     | undefined;
   let scrolling = false;
+  let lastScrollY = 0;
   function focus(to: number, selected?: Bay) {
     ensureLayout();
-    const bay = selected ?? nearest(width / 2, midY());
+    const bay = selected ?? nearest(insetLeft + usableWidth / 2, midY());
     if (!bay) return;
-    const x = center - left + bayX(bay) * scale;
+    const x = center - scroll.scrollLeft + bayX(bay) * scale;
     const y = bayY(bay) * scale - scroll.scrollTop;
     glide = {
       bay,
@@ -806,7 +851,7 @@ function makeScene() {
       to,
       x,
       y,
-      endX: selected ? width / 2 : x,
+      endX: selected ? insetLeft + usableWidth / 2 : x,
       endY: selected ? midY() : y,
     };
     pinch = undefined;
@@ -833,6 +878,7 @@ function makeScene() {
     post({
       type: "menu",
       key: bay.room.key,
+      tint: bay.tint,
       x: rect.x + rect.width / 2,
       y: rect.y + rect.height / 2,
     });
@@ -861,6 +907,7 @@ function makeScene() {
       event.preventDefault();
       suppressClick = true;
       glide = undefined;
+      scroll.addEventListener("touchmove", movePinch, { passive: false });
       pinch = {
         ...point,
         bay,
@@ -871,24 +918,21 @@ function makeScene() {
     },
     { passive: false },
   );
-  scroll.addEventListener(
-    "touchmove",
-    (event) => {
-      if (!pinch || event.touches.length !== 2) return;
-      event.preventDefault();
-      const point = fingers(event.touches);
-      pinch.x = point.x;
-      pinch.y = point.y;
-      scale = Math.max(
-        gridScale,
-        Math.min(Math.max(1.85, closeScale * 1.85), (scale * point.distance) / pinch.distance),
-      );
-      pinch.distance = point.distance;
-      wake();
-    },
-    { passive: false },
-  );
+  function movePinch(event: TouchEvent) {
+    if (!pinch || event.touches.length !== 2) return;
+    event.preventDefault();
+    const point = fingers(event.touches);
+    pinch.x = point.x;
+    pinch.y = point.y;
+    scale = Math.max(
+      gridScale,
+      Math.min(Math.max(1.85, closeScale * 1.85), (scale * point.distance) / pinch.distance),
+    );
+    pinch.distance = point.distance;
+    wake();
+  }
   function release() {
+    scroll.removeEventListener("touchmove", movePinch);
     if (!pinch || pinch.released) return;
     // Apply the final touch sample even if touchend arrived before the next animation frame.
     pinch.released = true;
@@ -1041,13 +1085,13 @@ function makeScene() {
       guests.clear();
     }
 
-    center = Math.max(width, columns * pitch * scale) / 2;
+    center = insetLeft + Math.max(usableWidth, columns * pitch * scale) / 2;
     let maxStack = topPx;
     for (let c = 0; c < columns; c++) {
       const s = topPx + colHeightSum[c]! * scale + colBays[c]!.length * rowGapPx;
       if (s > maxStack) maxStack = s;
     }
-    const nextBoardWidth = center * 2;
+    const nextBoardWidth = center * 2 - insetLeft + insetRight;
     const nextFloorHeight = Math.max(height, maxStack + snapshot.bottom);
     const maxScrollLeft = Math.max(0, Math.round(nextBoardWidth) - width);
     const maxScrollTop = Math.max(0, Math.round(nextFloorHeight) - height);
@@ -1079,14 +1123,11 @@ function makeScene() {
       );
       writeScroll = true;
       if (progress === 1) glide = undefined;
-    } else {
-      if (left > maxScrollLeft) left = maxScrollLeft;
-      if (offset > maxScrollTop) offset = maxScrollTop;
     }
 
     if (nextBoardWidth !== lastBoardWidth) {
       lastBoardWidth = nextBoardWidth;
-      board.style.width = nextBoardWidth + "px";
+      floor.style.width = nextBoardWidth + "px";
     }
     if (nextFloorHeight !== lastFloorHeight) {
       lastFloorHeight = nextFloorHeight;
@@ -1118,12 +1159,21 @@ function makeScene() {
       empty.textContent = emptyTitle;
     }
 
-    const pan = center - left - width / 2;
+    // WebKit scrolls off the JS thread. Keep the overscanned canvas in the same
+    // scrolling layer as the floor, moving its origin and camera together.
+    if (!inBuffer(left, offset)) {
+      drawLeft = Math.round(left);
+      const ahead = Math.max(-0.3 * padY, Math.min(0.3 * padY, offset - drawTop));
+      drawTop = Math.round(offset + (Number.isFinite(ahead) ? ahead : 0));
+      canvas.style.transform =
+        "translate3d(" + (drawLeft - padX) + "px," + (drawTop - padY) + "px,0)";
+    }
+    const pan = center - drawLeft - width / 2;
     const topMargin = padding / 2 + 40 * scale + 15;
     const bottomMargin = 95 * scale + 25;
-    const minVisY = offset - topMargin;
-    const maxVisY = offset + height + bottomMargin;
-    const maxVisX = width / 2 + 190 * scale;
+    const minVisY = drawTop - padY - topMargin;
+    const maxVisY = drawTop + padY + height + bottomMargin;
+    const maxVisX = width / 2 + padX + 190 * scale;
 
     renderStamp++;
     visibleBays.length = 0;
@@ -1192,20 +1242,23 @@ function makeScene() {
     }
 
     let frag: DocumentFragment | undefined;
+    let buttons: DocumentFragment | undefined;
     for (let i = 0; i < visibleBays.length; i++) {
       const bay = visibleBays[i]!;
       if (!models.has(bay.room.key)) {
         frag ??= document.createDocumentFragment();
-        models.set(bay.room.key, mount(bay, frag));
+        buttons ??= document.createDocumentFragment();
+        models.set(bay.room.key, mount(bay, frag, buttons));
       }
     }
     if (frag) floor.append(frag);
+    if (buttons) peopleLayer.append(buttons);
 
     const stepAnim =
       !snapshot.reduced && (lastAnim < 0 || t - lastAnim >= 1 / 30 - 0.002 || visits.size > 0);
     if (stepAnim) {
+      animTime += lastAnim < 0 ? 0 : Math.min(0.1, t - lastAnim);
       lastAnim = t;
-      animTime = t;
     } else if (snapshot.reduced) {
       animTime = 0;
     }
@@ -1223,15 +1276,15 @@ function makeScene() {
       root.position.set(
         bx + pan / scale,
         0,
-        ((cy - offset - height / 2) / scale - bay.height / 2 + 82) / depth,
+        ((cy - drawTop - height / 2) / scale - bay.height / 2 + 82) / depth,
       );
 
       const exit = bay.departure ? t - bay.departure.start : -1;
       const bayTop = cy - (bay.height * scale) / 2;
       const labVisible =
         exit >= 0 ||
-        (bayTop + 185 * scale >= offset &&
-          bayTop - 85 * scale <= offset + height &&
+        (bayTop + 185 * scale >= drawTop - padY &&
+          bayTop - 85 * scale <= drawTop + padY + height &&
           Math.abs(bx * scale + pan) <= maxVisX);
       if (labVisible) {
         const justShown = !model.labVisible3d;
@@ -1257,7 +1310,9 @@ function makeScene() {
         ringDom.ring.inert = ringInert;
       }
       // Partly visible bays may still have a tappable name above the native dock.
-      const hidden = covered(cy + padding / 2 - offset) || Math.abs(bx * scale + pan) > width / 2;
+      const hidden =
+        covered(cy + padding / 2 - offset) ||
+        Math.abs(bx * scale + center - left - width / 2) > width / 2;
       if (ringDom.hidden !== hidden) {
         ringDom.hidden = hidden;
         ringDom.ring.tabIndex = hidden ? -1 : 0;
@@ -1323,14 +1378,34 @@ function makeScene() {
     return moving || visits.size > 0;
   }
 
+  function inBuffer(x: number, y: number) {
+    return Math.abs(x - drawLeft) < padX * 0.37 && Math.abs(y - drawTop) < padY * 0.37;
+  }
   function tick() {
     frame = 0;
     if (!snapshot?.active || document.hidden || !width || !height) return;
     const t = seconds();
-    if (t - last < 1 / 30 - 0.002 && !snapshot.reduced && !scrolling && !pinch && !glide) {
+    // Native pan is independent of ambient animation. Redraw on a fresh scroll
+    // sample as soon as it crosses the buffer threshold, even between poses.
+    const scrollY = scrolling ? scroll.scrollTop : lastScrollY;
+    const refreshPan = scrolling && !inBuffer(scroll.scrollLeft, scrollY);
+    const fastPan =
+      scrolling &&
+      Math.abs(scrollY - lastScrollY) > 12 &&
+      !departing.size &&
+      !visits.size &&
+      !settling;
+    if (
+      !pinch &&
+      !glide &&
+      !refreshPan &&
+      !snapshot.reduced &&
+      t - last < (fastPan ? 1 / 15 : 1 / 30) - 0.002
+    ) {
       frame = requestAnimationFrame(tick);
       return;
     }
+    lastScrollY = scrollY;
     scrolling = false;
     const moving = render(t);
     if (snapshot.reduced || !bays.size) return;
@@ -1349,28 +1424,58 @@ function makeScene() {
   function resize() {
     const nextWidth = scroll.clientWidth;
     const nextHeight = scroll.clientHeight;
-    if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return;
+    const nextLeft = snapshot?.left ?? 0;
+    const nextRight = snapshot?.right ?? 0;
+    if (
+      !nextWidth ||
+      !nextHeight ||
+      (nextWidth === width &&
+        nextHeight === height &&
+        insetLeft === nextLeft &&
+        insetRight === nextRight)
+    )
+      return;
     const ratio = scale / closeScale;
-    const selected = width && height && snapshot ? nearest(width / 2, midY()) : undefined;
+    const selected =
+      width && height && snapshot ? nearest(insetLeft + usableWidth / 2, midY()) : undefined;
+    scroll.removeEventListener("touchmove", movePinch);
     pinch = glide = undefined;
     width = nextWidth;
     height = nextHeight;
-    const across = Math.max(1, Math.floor(width / 360));
-    closeScale = Math.min(width / (pitch * across), 1.35);
-    gridScale = Math.min(width / (Math.max(2, Math.floor(width / 190)) * pitch), 0.64);
+    insetLeft = nextLeft;
+    insetRight = nextRight;
+    usableWidth = Math.max(1, width - insetLeft - insetRight);
+    zoomButton.style.right = insetRight + 12 + "px";
+    const across = Math.max(1, Math.floor(usableWidth / 360));
+    closeScale = Math.min(usableWidth / (pitch * across), 1.35);
+    gridScale = Math.min(usableWidth / (Math.max(2, Math.floor(usableWidth / 190)) * pitch), 0.64);
     scale = overview ? gridScale : Math.max(gridScale, closeScale * ratio);
     layoutDirty = true;
     materializeBeforeRebuild = false;
     settling = false;
-    canvas.style.width = width + "px";
-    canvas.style.height = height + "px";
-    canvas.style.marginBottom = -height + "px";
+    // Reserve about two fast fling frames on each side, capped on large iPads.
+    const maxArea = 7_500_000 / Math.min(devicePixelRatio, 2) ** 2;
+    padX = Math.min(
+      104,
+      Math.ceil(width * 0.14),
+      Math.max(36, Math.floor((maxArea / (height + 244) - width) / 2)),
+    );
+    padY = Math.min(
+      258,
+      Math.ceil(height * 0.4),
+      Math.max(36, Math.floor((maxArea / (width + 2 * padX) - height) / 2)),
+    );
+    drawLeft = drawTop = NaN;
+    const bufferWidth = width + 2 * padX;
+    const bufferHeight = height + 2 * padY;
+    canvas.style.width = bufferWidth + "px";
+    canvas.style.height = bufferHeight + "px";
     if (selected) focus(scale, selected);
     // The tilted floor spans a much deeper frustum on tall, zoomed-out maps.
-    const distance = height / (2 * gridScale * depth) + 300;
+    const distance = bufferHeight / (2 * gridScale * depth) + 300;
     stage.camera.position.setLength(distance);
     stage.camera.far = 2 * distance;
-    stage.resize(width, height, closeScale);
+    stage.resize(bufferWidth, bufferHeight, closeScale);
     wake();
   }
   window.addEventListener("resize", resize);
@@ -1390,7 +1495,10 @@ function makeScene() {
       if (snapshot) snapshot = { ...snapshot, active: false };
     },
     update(next: SpaceSnapshot) {
+      const motionChanged = snapshot?.reduced !== next.reduced;
+      if (next.reduced) visits.clear();
       snapshot = next;
+      if (insetLeft !== (next.left ?? 0) || insetRight !== (next.right ?? 0)) resize();
       roomMap.clear();
       for (const room of next.rooms) roomMap.set(room.key, room);
       let layoutChanged = false;
@@ -1429,11 +1537,12 @@ function makeScene() {
         } else {
           const model = models.get(key);
           if (model) {
-            model.dirty = true;
             for (let i = 0; i < nextAgents.length; i++) {
-              if (prevAgents[i]!.state !== nextAgents[i]!.state) {
+              if (motionChanged || prevAgents[i]!.state !== nextAgents[i]!.state) {
                 model.people[i]!.posed = false;
+                model.people[i]!.needsReset ||= next.reduced;
               }
+              if (prevAgents[i]!.activity !== nextAgents[i]!.activity) model.dirty = true;
             }
           }
         }
@@ -1444,11 +1553,22 @@ function makeScene() {
           layoutChanged = true;
         }
       }
+      const uses = teams.map(() => 0);
+      for (const bay of bays.values()) uses[bay.tint]!++;
       for (const room of next.rooms) {
         if (bays.has(room.key)) continue;
+        // Prefer the portrait family, distributing new bays without recoloring existing ones.
+        const family = Math.floor(room.avatar / 6);
+        let tint = family;
+        for (let i = 1; i < teams.length; i++) {
+          const candidate = (family + i) % teams.length;
+          if (uses[candidate]! < uses[tint]!) tint = candidate;
+        }
+        uses[tint]!++;
         const index = serial++;
         bays.set(room.key, {
           room,
+          tint,
           index,
           x: index % 2 ? 17 : -17,
           y: NaN,

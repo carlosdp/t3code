@@ -25,6 +25,9 @@ import {
 } from "./geometry";
 
 const crateZ = 25 / depth;
+const beltSpeed = 24;
+const beltTop = 12.67;
+const cadence = 4.8;
 const steel = 0xa9b9ce;
 const slate = 0x475976;
 const aluminum = 0xe3ebf7;
@@ -33,6 +36,8 @@ const safety = 0xffad13;
 const signal = 0x5bffca;
 const yellow = 0xffb229;
 const red = 0xff653e;
+
+type Machine = { model: T.Group; floor: T.Group };
 
 function joint(parent: T.Group, y: number, radius: number, facingFront = false, color = graphite) {
   const axle = node(parent, 0, y, 0);
@@ -45,7 +50,11 @@ function joint(parent: T.Group, y: number, radius: number, facingFront = false, 
 }
 
 function walkingRobot(parent: T.Group) {
-  const torso = node(parent, 0, 68, 1);
+  const thighLength = 24;
+  const shinLength = 23;
+  const ankleHeight = beltTop + 5.75;
+  const pelvis = node(parent, 0, ankleHeight + thighLength + shinLength + 3, 1);
+  const torso = node(pelvis);
   box(torso, 0, -1, 0, 24, 12, 16, graphite, 4);
   cyl(torso, 0, 6, 0, 8, 13, navy);
   cyl(torso, 0, 10, 0, 9, 4, steel);
@@ -63,15 +72,15 @@ function walkingRobot(parent: T.Group) {
   const limbs = [-1, 1].map((sign) => {
     box(head, sign * 10.5, 0, 0, 3.6, 9, 8, slate, 0);
     box(torso, sign * 8.4, 17, 10, 2.4, 5.2, 2.4, slate, 0.6).rotation.z = -sign * 0.7;
-    const thigh = node(torso, sign * 7, -3, 0);
+    const thigh = node(pelvis, sign * 7, -3, 0);
     joint(thigh, 0, 6);
     box(thigh, 0, -12, 0, 11, 20, 12, aluminum, 3.8);
     box(thigh, 0, -11, 5, 8, 14, 4, paper, 0);
-    const shin = node(thigh, 0, -24, 0);
+    const shin = node(thigh, 0, -thighLength, 0);
     joint(shin, 0, 5.2);
     box(shin, 0, -12, -1, 8.7, 19, 10, steel, 3);
     box(shin, 0, -11, 3, 9, 17, 5, paper, 0);
-    const foot = node(shin, 0, -23, 0);
+    const foot = node(shin, 0, -shinLength, 0);
     joint(foot, 0, 4);
     box(foot, 0, -3, 3.5, 11, 5.5, 20, graphite);
     box(foot, 0, -1.4, 5, 10.3, 3, 15, steel, 1.3);
@@ -83,39 +92,53 @@ function walkingRobot(parent: T.Group) {
     box(elbow, 0, -10, 0, 8, 15, 9, aluminum, 3);
     cyl(elbow, 0, -17, 0, 4.3, 5, slate);
     box(elbow, 0, -21, 1, 7, 8, 7, graphite, 2.5);
-    return { sign, thigh, shin, foot, arm, elbow };
+    const contact = shade(parent, sign * 7, 4.5, 20, 30, 0.38, beltTop + 0.02);
+    return { sign, thigh, shin, foot, arm, elbow, contact };
   });
 
   return (t: number) => {
-    const stride = Math.sin(t * 4.8 + 0.7);
-    let reach = 0;
-    for (const { sign, thigh, shin, foot, arm, elbow } of limbs) {
-      const step = sign * stride;
-      thigh.rotation.x = -0.32 * step - 0.13;
-      shin.rotation.x = 0.23 + Math.max(0, -step) * 0.67;
+    const phase = t * cadence + 0.7;
+    const stride = Math.sin(phase);
+    const armSwing = Math.cos(phase);
+    const reach = thighLength + shinLength - 2 + stride * stride;
+    pelvis.position.y = ankleHeight + reach + 3;
+    for (const { sign, thigh, shin, foot, arm, elbow, contact } of limbs) {
+      // The planted foot travels with the belt. Solve the two leg links back to the hip.
+      const cycle = (phase + (sign < 0 ? pi : 0)) % tau;
+      const z = (beltSpeed / cadence) * (pi / 2 - cycle + tau * go(cycle, pi, tau));
+      const lift = 9 * Math.min(0, sign * stride) ** 2;
+      const y = reach - lift;
+      const knee = Math.acos(
+        (y * y + z * z - thighLength ** 2 - shinLength ** 2) / (2 * thighLength * shinLength),
+      );
+      thigh.rotation.x =
+        -Math.atan2(z, y) -
+        Math.atan2(shinLength * Math.sin(knee), thighLength + shinLength * Math.cos(knee));
+      shin.rotation.x = knee;
       foot.rotation.x = -thigh.rotation.x - shin.rotation.x;
-      reach = Math.max(reach, 24 * Math.cos(thigh.rotation.x) + 23 * Math.cos(foot.rotation.x));
+      contact.position.z = z + 4.5;
+      contact.scale.set(20 - lift, 30 - lift, 1);
+      const step = sign * armSwing;
       arm.rotation.z = sign * (0.24 + 0.065 * Math.sin(t * 3.2));
       arm.rotation.x = step * 0.28;
       elbow.rotation.x = -0.5 - 0.23 * step;
     }
-    // Keep the lower sole on the belt as the knees bend.
-    torso.position.y = 12.67 + 5.75 + reach + 3;
-    torso.rotation.y = 0.06 * Math.sin(t * 4.8);
+    torso.rotation.y = 0.06 * Math.sin(t * cadence);
     head.rotation.y = 0.48 * Math.sin(t * 1.7);
   };
 }
 
-function gantry(parent: T.Group, side: number) {
-  box(parent, 0, 6, 1, 88, 10, 86, slate, 5);
+function gantry({ model: parent, floor }: Machine, side: number) {
+  box(parent, 0, 5.5, 1, 88, 11, 86, slate, 5);
   box(parent, 0, 11, 1, 73, 2, 84, graphite, 1);
   const treads = Array.from({ length: 8 }, () =>
-    box(parent, 0, 12.32, 0, 67, 0.7, 1.3, 0x607694, 0),
+    box(parent, 0, beltTop - 0.35, 0, 67, 0.7, 1.3, 0x607694, 0),
   );
   for (const sign of [-1, 1]) {
     box(parent, sign * 42, 11, 1, 5, 2, 80, yellow, 0);
     const post = node(parent, sign * 60, 0, 0);
     for (const end of [-1, 1]) {
+      shade(floor, sign * 60, end * 33, 33, 28, 0.38);
       box(post, 0, 3, end * 33, 16, 6, 13, graphite, 0);
       rod(post, [0, 8, end * 26], [0, 44, 0], 2.65, steel);
     }
@@ -153,19 +176,21 @@ function gantry(parent: T.Group, side: number) {
   const walk = walkingRobot(parent);
   return (t: number) => {
     walk(t);
-    for (let i = 0; i < treads.length; i++) treads[i]!.position.z = 40 - ((t * 24 + i * 10) % 80);
+    for (let i = 0; i < treads.length; i++)
+      treads[i]!.position.z = 40 - ((t * beltSpeed + i * 10) % 80);
     for (let i = 0; i < waves.length; i++)
       waves[i]!.scale.y = 3 + Math.abs(12 * Math.sin(i * 0.56 - t * 3.7));
   };
 }
 
-function cameraRig(parent: T.Group, side: number) {
+function cameraRig({ model: parent, floor }: Machine, side: number) {
   for (let i = 0; i < 3; i++) {
     const angle = (i * tau) / 3;
     const x = 25 * Math.sin(angle);
     const z = 25 * Math.cos(angle);
     rod(parent, [0, 52, 0], [x, 2, z], 2.2, navy);
-    orb(parent, x, 3, z, 4, 3, 4, ink);
+    cyl(parent, x, 2.5, z, 4, 5, ink, 4, 10);
+    shade(floor, x, z, 20, 17, 0.4);
   }
   cyl(parent, 0, 51, 0, 5, 16, steel);
   const head = node(parent, 0, 65, 0);
@@ -178,19 +203,23 @@ function cameraRig(parent: T.Group, side: number) {
     cyl(lens, 0, 3, 0, 4, 1, 0x3f80ab);
     cyl(lens, 0, 4, 0, 2.3, 1, ink);
   }
-  box(head, 0, 0, 10, 4, 3, 1, signal, 0);
+  box(head, 0, 0, 9.5, 4, 3, 1, signal, 0);
   return (t: number) => {
     head.rotation.y = side * 0.42 * Math.sin(1.3 * t);
   };
 }
 
-function manipulator(base: T.Group, side: number, accent: number) {
+function manipulator({ model: base, floor }: Machine, side: number, accent: number) {
   box(base, 0, 11, 0, 122, 21, 59, paper, 4);
   box(base, 0, 21, 0, 124, 4, 61, steel);
   box(base, 0, 8, 29, 104, 9, 2, slate, 1);
   for (let i = 0; i < 4; i++) box(base, side * (39 - i * 6), 8, 30, 2, 4, 1.3, signal);
-  for (const sign of [-1, 1]) box(base, sign * 53, 4, 2, 11, 6, 61, navy, 0);
-  cyl(base, side * 31, 27, -6, 23, 11, graphite);
+  for (const sign of [-1, 1]) {
+    box(base, sign * 53, 3.5, 2, 11, 7, 61, navy, 0);
+    shade(floor, sign * 53, 2, 32, 92, 0.36);
+  }
+  shade(base, side * 31, -6, 61, 49, 0.36, 23.02);
+  cyl(base, side * 31, 27.5, -6, 23, 9, graphite);
   cyl(base, side * 31, 35, -6, 20, 8, safety);
   const arm = node(base, side * 31, 41, -6);
   joint(arm, 0, 10, true);
@@ -206,9 +235,10 @@ function manipulator(base: T.Group, side: number, accent: number) {
   box(hand, 0, -20, 0, 23, 6, 8, navy);
   const left = box(hand, -8, -27, 0, 4, 13, 7, graphite);
   const right = box(hand, 8, -27, 0, 4, 13, 7, graphite);
+  shade(base, -side * 36, 3, 52, 53, 0.36, 23.02);
   box(base, -side * 36, 25, 3, 35, 4, 35, graphite, 0);
   for (let i = 0; i < 3; i++)
-    box(base, -side * 35, 29 + i * 3, 1, 25, 3, 25, i === 1 ? slate : accent, 0);
+    box(base, -side * 35, 28.5 + i * 3, 1, 25, 3, 25, i === 1 ? slate : accent, 0);
 
   return (t: number) => {
     const grip = 0.5 + 0.5 * Math.sin(t * 1.8);
@@ -220,28 +250,35 @@ function manipulator(base: T.Group, side: number, accent: number) {
   };
 }
 
-function serverRack(parent: T.Group) {
+function serverRack({ model: parent, floor }: Machine) {
+  shade(floor, 0, 0, 87, 76, 0.36);
   box(parent, 0, 40, 0, 60, 80, 54, 0x51617d, 8);
-  box(parent, 0, 40, -6, 63, 84, 44, 0xe2e8f1, 6);
+  box(parent, 0, 42, -6, 63, 84, 44, 0xe2e8f1, 6);
   for (let i = 0; i < 5; i++) {
     const y = 11 + i * 14;
     box(parent, 0, y, 27, 50, 11, 3, ink, 0);
     box(parent, -12, y, 29, 19, 2, 2, 0xa8d1e8);
     box(parent, 17, y, 29, 4, 4, 2, i === 3 ? red : signal);
   }
-  box(parent, 0, 88, 0, 21, 7, 21, navy, 0);
+  box(parent, 0, 87.5, 0, 21, 7, 21, navy, 0);
   box(parent, 0, 96, 0, 12, 10, 12, yellow);
 }
 
-function desk(parent: T.Group, accent: number) {
+function desk({ model: parent, floor }: Machine, accent: number) {
   for (const sign of [-1, 1]) {
-    box(parent, sign * 43, 15, 0, 13, 32, 46, 0xa9bcc6, 4);
+    shade(floor, sign * 43, 0, 41, 81, 0.4);
+    box(parent, sign * 43, 18, 0, 13, 26, 46, 0xa9bcc6, 4);
     box(parent, sign * 43, 4, 0, 17, 8, 52, accent, 0);
   }
   box(parent, 0, 33, 0, 120, 9, 58, paper, 4);
   box(parent, 0, 29, 0, 120, 3, 57, accent, 1);
-  const display = node(parent, 1, 38, -10);
-  box(display, 0, 10, 0, 5, 22, 7, navy, 0);
+  const top = 37.5;
+  shade(parent, 1, -10, 37, 23, 0.36, top + 0.02);
+  shade(parent, 0, 14, 56, 26, 0.36, top + 0.02);
+  shade(parent, 42, 7, 25, 22, 0.36, top + 0.02);
+  shade(parent, -41, 2, 36, 45, 0.36, top + 0.02);
+  const display = node(parent, 1, top, -10);
+  box(display, 0, 11, 0, 5, 20, 7, navy, 0);
   box(display, 0, 1, 0, 20, 2, 11, navy);
   box(display, 0, 24, 0, 56, 36, 6, 0x283954, 3);
   box(display, 0, 24, 3.1, 49, 29, 1, 0x16384d);
@@ -260,13 +297,13 @@ function desk(parent: T.Group, accent: number) {
   const bars = Array.from({ length: 4 }, (_, i) =>
     box(display, 6 + i * 4, 18 + i * 1.5, 4, 2.5, 5 + 3 * i, 1, signal),
   );
-  box(parent, 0, 38, 14, 40, 2.3, 14, 0x60758c, 0);
-  for (let i = 0; i < 3; i++) box(parent, -3, 39.5, 10 + i * 3.4, 30, 1, 1.6, paper);
-  cyl(parent, 42, 44, 7, 6, 13, red);
+  box(parent, 0, top + 0.75, 14, 40, 1.5, 14, 0x60758c, 0);
+  for (let i = 0; i < 3; i++) box(parent, -3, top + 2, 10 + i * 3.4, 30, 1, 1.6, paper);
+  cyl(parent, 42, top + 6.5, 7, 6, 13, red);
   cyl(parent, 42, 50.7, 7, 4.9, 1, 0x57381c);
   ring(parent, 48, 45, 7, 3.4, 1.3, red, false);
   for (const [i, color] of [red, 0x94d849, yellow].entries()) {
-    box(parent, -41, 39 + i * 3, 2, 19, 3, 29, color).rotation.y = i * 0.18;
+    box(parent, -41, top + 1.5 + i * 3, 2, 19, 3, 29, color).rotation.y = i * 0.18;
   }
   return (t: number) => {
     for (let i = 0; i < bars.length; i++) {
@@ -277,12 +314,13 @@ function desk(parent: T.Group, accent: number) {
   };
 }
 
-function vineWall(parent: T.Group) {
+function vineWall({ model: parent, floor }: Machine) {
+  for (const sign of [-1, 1]) shade(floor, sign * 58, 6, 93, 52, 0.36);
   box(parent, 0, 56, -1, 171, 110, 9, navy, 4);
   box(parent, 0, 56, 4, 161, 103, 4, 0x23554c, 0);
   for (let i = -3; i <= 3; i++) box(parent, i * 21, 53, 7, 2, 102, 2, 0x56907a);
   for (let i = 0; i < 5; i++) box(parent, 0, 20 + i * 18, 7, 162, 2, 2, 0x62927d);
-  box(parent, 0, 10, 6, 175, 19, 30, aluminum);
+  box(parent, 0, 9.75, 6, 175, 19.5, 30, aluminum);
   box(parent, 0, 108, 4, 174, 9, 15, paper);
   box(parent, 0, 105, 12, 148, 4, 5, 0xe7ffa2, 0);
   for (const [i, count] of [6, 4, 5, 3, 6, 4, 7].entries()) {
@@ -309,10 +347,11 @@ function vineWall(parent: T.Group) {
 function makeCrate(parent: T.Group, accent: number, side: number) {
   const site = node(parent, 0, 0, crateZ);
   site.visible = false;
-  shade(site, 0, 1, 77, 56, 0.36);
-  shade(site, 0, 1, 53, 35, 0.4);
-  const cart = node(site);
-  cart.rotation.y = side * 0.24;
+  const chassis = node(site);
+  chassis.rotation.y = side * 0.24;
+  shade(chassis, 0, 1, 77, 56, 0.36);
+  shade(chassis, 0, 1, 53, 35, 0.4);
+  const cart = node(chassis);
   const lid = node(cart, 0, 25, -12);
   const handle = node(cart, 0, 30, 0);
   box(cart, 0, 6, 0, 42, 5, 26, navy);
@@ -377,8 +416,9 @@ function makeCrate(parent: T.Group, accent: number, side: number) {
       0.06 * pulse(t, 1.74, 1.89, 0.075);
     site.scale.setScalar(pop);
     cart.scale.set(1 + 0.48 * squash, 1 - squash, 1 + 0.35 * squash);
-    cart.position.y = 6 * hop;
     cart.rotation.z = 0.09 * hop - 0.035 * pulse(t, 1.72, 1.87, 0.075);
+    const wheelDrop = 15 * cart.scale.x * Math.abs(Math.sin(cart.rotation.z));
+    cart.position.y = Math.max(6 * hop, wheelDrop);
     lid.rotation.x =
       -1.98 * go(t, 0.14, 0.46) * (1 - go(t, 1.19, 1.45)) -
       0.22 * pulse(t, 0.32, 0.61, 0.14) -
@@ -411,11 +451,15 @@ export function makeLab(parent: T.Group, team: Team, variant: number, side: numb
     const root = node(parent, x, 0, z);
     root.rotation.y = -side * angle;
     root.scale.setScalar(size);
-    const shadow = shade(root, 0, 2, width, length, 0.32, 0.72);
+    const floor = node(parent, x, 0, z);
+    floor.rotation.y = root.rotation.y;
+    floor.scale.setScalar(size);
+    shade(floor, 0, 2, width, length, 0.32);
     const start = items.length * 0.34;
     items.push((elapsed) => {
       const u = clamp((elapsed - start) / 0.84);
       root.visible = u < 1;
+      floor.visible = u < 0.28;
       if (root.visible) {
         const dip = pulse(u, 0, 0.23, 0.105);
         const flight = go(u, 0.11, 0.82);
@@ -423,19 +467,18 @@ export function makeLab(parent: T.Group, team: Team, variant: number, side: numb
         const drop = go(u, 0.78, 1);
         const scale = size * (1 - 0.82 * go(u, 0.1, 0.68)) * (1 - drop);
         root.position.set(
-          x * (1 - flight) + side * 5 * dip,
+          x * (1 - flight),
           46 * lift + 30 * flight - 20 * drop,
           mix(z, crateZ, flight),
         );
-        root.rotation.set(0, side * (0.83 * lift - angle), side * (0.28 * lift - 0.1 * dip));
+        root.rotation.set(0, side * (0.83 * lift - angle), side * 0.28 * lift);
         root.scale.set(scale * (1 + 0.1 * dip), scale * (1 - 0.19 * dip + 0.1 * lift), scale);
-        const fade = 1 - go(u, 0.1, 0.28);
-        shadow.visible = fade > 0;
-        shadow.scale.set(width * fade, length * fade, 1);
+        const fade = 1 - go(u, 0.11, 0.28);
+        floor.scale.set(root.scale.x * fade, size, scale * fade);
       }
       return pulse(elapsed, start + 0.76, start + 0.96, 0.09);
     });
-    return root;
+    return { model: root, floor };
   }
 
   let update: (t: number) => void;

@@ -24,6 +24,8 @@ export interface SpaceSnapshot {
   readonly menuLabel: string;
   readonly emptyLabel: string;
   readonly top: number;
+  readonly left?: number;
+  readonly right?: number;
   readonly bottom: number;
 }
 export function parseSpaceEvent(data: string) {
@@ -42,7 +44,11 @@ export function parseSpaceEvent(data: string) {
       Number.isFinite(event.x) &&
       Number.isFinite(event.y)
     ) {
-      return { type: event.type, key: event.key, x: event.x, y: event.y } as const;
+      const tint =
+        "tint" in event && typeof event.tint === "number" && Number.isInteger(event.tint)
+          ? event.tint
+          : 0;
+      return { type: event.type, key: event.key, tint, x: event.x, y: event.y } as const;
     }
   } catch {
     return null;
@@ -54,11 +60,12 @@ export function spaceDocument(script: string) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;color:#192437;overflow:hidden;background:#f9f9ff}
-#scroll{position:absolute;inset:0;overflow:auto;scrollbar-width:none;overscroll-behavior-y:none;overflow-anchor:none;touch-action:pan-x pan-y}
+#scroll{position:absolute;inset:0;overflow:auto;scrollbar-width:none;overscroll-behavior:none;overflow-anchor:none;touch-action:pan-x pan-y}
 #floor{position:relative;overflow:clip;background-image:repeating-linear-gradient(22deg,#dfe6f0 0 .75px,transparent 1px 70px),repeating-linear-gradient(-31deg,#dfe6f0 0 .75px,transparent 1px 63px)}
-canvas{display:block;position:sticky;top:0;left:0;pointer-events:none;z-index:1}
+#people{position:absolute;inset:0;pointer-events:none;z-index:2}
+canvas{display:block;position:absolute;top:0;left:0;pointer-events:none;z-index:1}
 button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font:inherit}
 #zoom{z-index:3;right:12px;width:44px;height:44px;display:grid;place-items:center;background:transparent;color:#384767}
 #zoom[hidden],#zoom.overview .grid,#zoom:not(.overview) .focus{display:none}
@@ -75,7 +82,7 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 .plate span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plate svg{width:27px;height:27px;flex:none;background:var(--color);border-radius:50%;padding:4px}
 .pad:active .plate{background:var(--wash)}
-.person{left:0;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:center;width:55px;height:77px;transform-origin:50% 100%;background:transparent;contain:layout style}
+.person{left:0;top:0;pointer-events:auto;display:flex;align-items:flex-start;justify-content:center;width:55px;height:77px;transform-origin:50% 100%;background:transparent;contain:layout style}
 .person span{pointer-events:none;position:absolute;bottom:65px;padding:7px 11px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;background:white;box-shadow:0 2px 9px #202d4824;border-radius:16px;font-size:13px;font-weight:640}
 .person.lead span{bottom:84px}
 .person.duo span{max-width:96px}
@@ -95,7 +102,7 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 <g class="grid" fill="currentColor" stroke="none"><rect x="1.5" y="1.5" width="6.5" height="6.5" rx="1.2"/><rect x="12" y="1.5" width="6.5" height="6.5" rx="1.2"/><rect x="1.5" y="12" width="6.5" height="6.5" rx="1.2"/><rect x="12" y="12" width="6.5" height="6.5" rx="1.2"/></g>
 <g class="focus"><circle cx="8.5" cy="8.5" r="6.75"/><path d="M13.5 13.5L18 18M5.5 8.5H11.5M8.5 5.5V11.5"/></g>
 </svg></button>
-<div id="scroll"><div id="board"><canvas aria-hidden="true"></canvas><div id="floor"></div></div></div><script>
+<div id="scroll"><div id="floor"><canvas aria-hidden="true"></canvas><div id="people"></div></div></div><script>
 function failed(){window.ReactNativeWebView.postMessage('{"type":"error"}')}
 window.addEventListener("error",failed);window.addEventListener("unhandledrejection",failed);
 ${safe}

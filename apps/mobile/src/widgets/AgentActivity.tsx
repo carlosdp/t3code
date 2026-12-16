@@ -119,8 +119,6 @@ function AgentActivity(
   const text = props.text;
   // Pushed updates carry no catalog, so they read the server's English words.
   const english = {
-    labRoster: "Lab roster",
-    handsUp: "Hands up",
     allClear: "All clear",
     workFailed: "Agent work failed",
     noActiveAgents: "No active agents",
@@ -285,22 +283,6 @@ function AgentActivity(
           ? "failed"
           : "completed"
         : null;
-  const headerSymbol: SFName = attention.length
-    ? "hand.raised.fill"
-    : stale
-      ? "clock.fill"
-      : allDone
-        ? anyFailed
-          ? "xmark.octagon.fill"
-          : "checkmark.seal.fill"
-        : "flask.fill";
-  const heading = attention.length
-    ? (text?.handsUp ?? english.handsUp)
-    : allDone
-      ? anyFailed
-        ? (text?.workFailed ?? english.workFailed)
-        : (text?.allClear ?? english.allClear)
-      : (text?.labRoster ?? english.labRoster);
   const summary = attention.length
     ? (text?.needYou?.[String(attention.length)] ??
       `${attention.length} need${attention.length === 1 ? "s" : ""} you`)
@@ -308,8 +290,12 @@ function AgentActivity(
       ? (text?.outOfDate ?? english.outOfDate)
       : activeCount
         ? (text?.active?.[String(activeCount)] ?? `${activeCount} active`)
-        : "";
-  const spoken = [heading, summary, hidden ? `+${hidden}` : ""].filter(Boolean).join(", ");
+        : allDone
+          ? anyFailed
+            ? (text?.workFailed ?? english.workFailed)
+            : (text?.allClear ?? english.allClear)
+          : "";
+  const spoken = ["Wade", summary, hidden ? `+${hidden}` : ""].filter(Boolean).join(", ");
   const empty = str(props.subtitle) || (text?.noActiveAgents ?? english.noActiveAgents);
   const dense = shown.length > 5;
   const headerInk = (dark: boolean): Style =>
@@ -557,24 +543,39 @@ function AgentActivity(
         {`+${hidden}`}
       </Text>
     ) : null;
-  const headline = (size: number, dark: boolean) => (
-    <Text
-      modifiers={[
-        font({ size, weight: "heavy", design: "rounded" }),
-        foregroundStyle(attention.length || allDone ? headerInk(dark) : primary),
-        lineLimit(1),
-        minimumScaleFactor(0.75),
-      ]}
-    >
-      {heading}
-    </Text>
+  const brand = (size: number) => (
+    <HStack spacing={4} alignment="center">
+      <HStack
+        modifiers={[
+          frame({ width: size + 4, height: size + 4 }),
+          foregroundStyle(tinted ? primary : "#ffcf51"),
+          background(
+            tinted ? faint : "#1c2330",
+            shapes.roundedRectangle({ cornerRadius: size * 0.35 }),
+          ),
+          accessibilityHidden(),
+        ]}
+      >
+        <Image assetName="T3Mark" modifiers={[resizable()]} />
+      </HStack>
+      <Text
+        modifiers={[
+          font({ size, weight: "heavy", design: "rounded" }),
+          foregroundStyle(primary),
+          lineLimit(1),
+          layoutPriority(2),
+        ]}
+      >
+        Wade
+      </Text>
+    </HStack>
   );
   const tally = (size: number, dark: boolean) =>
     summary ? (
       <Text
         modifiers={[
           font({ size, weight: "semibold" }),
-          foregroundStyle(attention.length ? headerInk(dark) : secondary),
+          foregroundStyle(headerPhase ? headerInk(dark) : secondary),
           lineLimit(1),
           minimumScaleFactor(0.75),
           layoutPriority(1),
@@ -655,8 +656,7 @@ function AgentActivity(
           alignment="center"
           modifiers={[accessibilityElement("ignore"), accessibilityLabel(spoken)]}
         >
-          {glyph(headerSymbol, dense ? 12 : 13, headerInk(lockDark))}
-          {headline(dense ? 13 : 14, lockDark)}
+          {brand(dense ? 13 : 14)}
           <Spacer minLength={6} />
           {tally(dense ? 11.5 : 12.5, lockDark)}
           {overflow(dense ? 10.5 : 11, lockDark)}
@@ -671,8 +671,7 @@ function AgentActivity(
           alignment="center"
           modifiers={[accessibilityElement("ignore"), accessibilityLabel(spoken)]}
         >
-          {glyph(headerSymbol, 11, headerInk(lockDark))}
-          {summary ? tally(12, lockDark) : headline(12, lockDark)}
+          {brand(12)}
           <Spacer minLength={4} />
           {shown.length > 1 ? (
             <Text
@@ -719,8 +718,7 @@ function AgentActivity(
         alignment="center"
         modifiers={[padding({ leading: 6, top: 4 }), accessibilityElement("combine")]}
       >
-        {glyph(headerSymbol, 13, headerInk(true))}
-        {headline(13.5, true)}
+        {brand(13.5)}
       </HStack>
     ),
     expandedCenter: null,
