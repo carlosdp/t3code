@@ -198,15 +198,6 @@ function segment(mesh: T.Mesh, start: T.Vector3, end: T.Vector3) {
   mesh.quaternion.setFromUnitVectors(up, direction.normalize());
 }
 
-function makeTablet(body: T.Group) {
-  const tablet = node(body, 0, 13, 25);
-  box(tablet, 0, 0, 0, 24, 17, 2.6, ink);
-  box(tablet, 0, 0, -1.55, 21, 14, 0.9, 0x72f9ff);
-  box(tablet, 0, 0, 1, 22, 14, 1, navy);
-  orb(tablet, 0, 0, 1.5, 2.3, 2.3, 1, paper);
-  return tablet;
-}
-
 function makeThumbsUp(body: T.Group, skin: number, side: number) {
   const fist = node(body);
   orb(fist, 0, 0, 0, 6, 6, 5.5, skin);
@@ -296,7 +287,6 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   const knee = new T.Vector3();
   const target = new T.Vector3();
   const key = new T.Vector3();
-  let tablet: T.Group | undefined;
   const buddySide = style === "headset" ? -1 : 1;
   const buddy = lead ? addBuddy(site, team.hue, buddySide) : undefined;
   const sleepSide = lead ? buddySide : side;
@@ -347,7 +337,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     const footPhase = walk ? cos(time * 14.3) : 0;
     const standing = 1 - squat;
     const breath = sin(time * 3.7);
-    const typing = lead ? 0 : work * standing;
+    const typing = work * standing;
     const sway = (walk * stride * 0.09 + sin(time * 2.6) * 0.032 - toss * 0.13) * (1 - typing);
     const roll = restingAngle * curl;
     const c = cos(roll);
@@ -384,13 +374,6 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     shadow.position.x = contact.position.x = -sleepSide * 9 * curl * size;
     shadow.position.z = contact.position.z = 4 * sit * size;
 
-    if (lead && work * standing > 0.02) {
-      tablet ??= makeTablet(body);
-      tablet.visible = true;
-      tablet.scale.setScalar(work * standing);
-      tablet.rotation.x = -0.66 + sin(t * 6.1) * 0.046;
-    } else if (tablet) tablet.visible = false;
-
     const tapping = work ? sin(time * 13) : 0;
     const fold = 4 * typing * (1 - typing) * (1 - motion.hold);
     const rest = 0.22 + 0.14 * sin(time * 3.2) + 1.93 * stretch + 0.55 * (squat - sit);
@@ -419,11 +402,8 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
       const raise = right
         ? look * (1.95 + 0.23 * sin(t * 15)) + wave * (2.14 + 0.38 * sin(t * 20))
         : look * 0.1;
-      let twist =
-        sign *
-        (mix(rest, -0.14, lead ? work : 0) + talk * (right ? 0.92 : 0.23) + raise + 0.34 * toss);
+      let twist = sign * (rest + talk * (right ? 0.92 : 0.23) + raise + 0.34 * toss);
       let reach =
-        (lead ? (-1.14 - tapping * 0.19 * sign) * work : 0) +
         step * 0.82 -
         0.8 * sit -
         talk * (right ? 0.89 : 0.22) -
@@ -499,5 +479,5 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     return sleep;
   }
 
-  return { site, head, pose };
+  return { site, head, pose, size };
 }

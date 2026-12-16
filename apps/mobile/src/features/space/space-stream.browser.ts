@@ -29,7 +29,6 @@ type Bay = Position & {
   index: number;
   height: number;
   plateHeight: number;
-  compactPlateHeight: number;
   extraGap: number;
   baseX: number;
   baseY: number;
@@ -44,7 +43,7 @@ type Pose = Parameters<Scientist["pose"]>[1];
 
 type PooledActor = {
   actor: Scientist;
-  desk?: Group3D;
+  desk: Group3D;
   poolKey: number;
 };
 type PooledLab = {
@@ -89,6 +88,7 @@ type RingDom = {
 };
 type MountedPerson = {
   actorPool: PooledActor;
+  size: number;
   identity: number;
   dom: PersonDom;
   ox: number;
@@ -130,8 +130,8 @@ function spacing(count: number) {
 function berthOffset(side: number, total: number, height: number, index: number, out: Position) {
   const top = -height / 2;
   if (index === 0) {
-    out.x = side * (total === 1 ? 48 : 5);
-    out.y = top + 96;
+    out.x = side * (total === 1 ? 54 : 16);
+    out.y = top + (total > 2 ? 81 : 96);
     return;
   }
   if (index === 1) {
@@ -228,14 +228,6 @@ function makeEdge(edge: Edge, guideFor: (bay: Bay) => ReturnType<typeof makeGuid
     point();
   };
   return {
-    coversPlate(x: number, y: number, halfWidth: number, halfHeight: number) {
-      return (
-        items.length > 0 &&
-        x + halfWidth > start &&
-        x - halfWidth < start + length &&
-        Math.abs(cross - y) < halfHeight + 18
-      );
-    },
     set(targets: Bay[], label: string) {
       const next = targets.map((bay) => {
         const guide = guideFor(bay);
@@ -385,21 +377,14 @@ function makeScene() {
       if (bay.plateHeight && compactWidth === measuredWidth) continue;
       const { plate, title } = createPlate();
       title.textContent = bay.room.title;
+      plate.style.maxWidth = compactWidth + "px";
       probes.append(plate);
-      const compact = compactWidth === 292 ? plate : (plate.cloneNode(true) as HTMLElement);
-      if (compact !== plate) {
-        compact.style.maxWidth = compactWidth + "px";
-        probes.append(compact);
-      }
-      pending.push({ bay, plate, compact });
+      pending.push({ bay, plate });
     }
     measuredWidth = compactWidth;
     if (!pending.length) return;
     document.body.append(probes);
-    for (const { bay, plate, compact } of pending) {
-      bay.plateHeight = plate.offsetHeight;
-      bay.compactPlateHeight = compact.offsetHeight;
-    }
+    for (const { bay, plate } of pending) bay.plateHeight = plate.offsetHeight;
     probes.remove();
   }
 
@@ -451,7 +436,7 @@ function makeScene() {
         (col + 0.5 - columns / 2) * pitch + (columns === 1 ? (bay.index % 2 ? 17 : -17) : 0);
       bay.baseY = minH + bay.height / 2;
       colBays[col]!.push(bay);
-      bay.extraGap = Math.max(0, bay.compactPlateHeight * maxPlateScale - 60);
+      bay.extraGap = Math.max(0, bay.plateHeight * maxPlateScale - 60);
       colHeights[col] = minH + bay.height + rowGap + bay.extraGap;
     }
     mapHeight = Math.max(...colHeights);
@@ -499,8 +484,7 @@ function makeScene() {
     if (pooled) {
       pooledActorCount--;
       pooled.actor.site.visible = true;
-      root.add(pooled.actor.site);
-      if (pooled.desk) root.add(pooled.desk);
+      root.add(pooled.actor.site, pooled.desk);
       return { pooled, reused: true };
     }
     const actor = makeScientist(root, teams[teamIdx]!, face, lead);
@@ -508,7 +492,7 @@ function makeScene() {
       pooled: {
         actor,
         poolKey,
-        ...(!lead ? { desk: makeWorkstation(root, teams[teamIdx]!, face) } : {}),
+        desk: makeWorkstation(root, teams[teamIdx]!, face),
       },
       reused: false,
     };
@@ -677,15 +661,14 @@ function makeScene() {
       const dom = acquirePersonDom(buttons, bay.tint, className);
       personToKey.set(dom.target, agent.key);
       berthOffset(berthSide, total, bay.height, i, scratchPos);
-      if (pooled.desk) {
-        pooled.desk.rotation.y = -Math.sign(scratchPos.x || berthSide) * 0.51;
-        pooled.desk.position.set(scratchPos.x, 0, (scratchPos.y + bay.height / 2 - 82) / depth);
-        pooled.desk.scale.setScalar(0.71 * (dense ? 0.77 : 1));
-        pooled.desk.visible = true;
-      }
+      const size = dense ? (i === 0 ? 0.94 : 0.77) : 1;
+      pooled.desk.rotation.y = -Math.sign(scratchPos.x || berthSide) * 0.51;
+      pooled.desk.position.set(scratchPos.x, 0, (scratchPos.y + bay.height / 2 - 82) / depth);
+      pooled.desk.scale.setScalar(pooled.actor.size * size);
       people[i] = {
         identity: identity(agent.key),
         actorPool: pooled,
+        size,
         dom,
         ox: scratchPos.x,
         oy: scratchPos.y,
@@ -730,8 +713,7 @@ function makeScene() {
     for (let i = 0; i < people.length; i++) {
       const person = people[i]!;
       if (pooledActorCount < maxActorPool) {
-        model.root.remove(person.actorPool.actor.site);
-        if (person.actorPool.desk) model.root.remove(person.actorPool.desk);
+        model.root.remove(person.actorPool.actor.site, person.actorPool.desk);
         actorPools[person.actorPool.poolKey]!.push(person.actorPool);
         pooledActorCount++;
       }
@@ -779,10 +761,7 @@ function makeScene() {
     if (actorMustStep || forceBubble) {
       x = bx + person.ox;
       y = by + person.oy;
-      let facing =
-        agent.state === "attention" || agent.state === "done"
-          ? 0
-          : (desk?.rotation.y ?? -Math.sign(person.ox) * 0.36);
+      let facing = agent.state === "attention" || agent.state === "done" ? 0 : desk.rotation.y;
       let pose: Pose = agent.state;
       message =
         agent.state === "attention" ? "!" : agent.state === "working" ? (agent.activity ?? "") : "";
@@ -795,19 +774,19 @@ function makeScene() {
         message = "•••";
         style = "task";
       }
-      let size = dense ? (i === 0 ? 0.94 : 0.77) : 1;
-      if (desk && exit < 0) desk.visible = agent.state !== "idle";
+      let size = person.size;
+      desk.visible = agent.state !== "idle";
       if (exit >= 0) {
         const delay = 0.12 * Math.min(i, 11);
-        if (desk) {
+        if (desk.visible) {
           const pack = go(exit, delay * 0.35, delay * 0.35 + 0.68);
-          desk.visible = agent.state !== "idle" && pack < 1;
+          desk.visible = pack < 1;
           desk.position.set(
             person.ox * (1 - pack),
             58 * Math.sin(pack * Math.PI) + 20 * pack,
             mix(person.oy + bay.height / 2 - 82, 25, pack) / depth,
           );
-          desk.scale.setScalar(0.71 * size * (1 - pack));
+          desk.scale.setScalar(actor.size * size * (1 - pack));
         }
         const leave = go(exit, 1.85 + delay, 4.05 + delay);
         const gather = go(exit, 0, 0.72);
@@ -846,16 +825,6 @@ function makeScene() {
             facing = x > 0 ? -1.07 : 1.07;
             message = age > 3.1 ? "•••" : "";
             style = "reply";
-          }
-        } else if (agent.state === "working" && !desk) {
-          const age = (t + bay.index * 3 + i * 4) % 12;
-          const step = go(age, 2, 3.15) - go(age, 5, 6.15);
-          x += direction * step * (total > 1 ? 7 : 21);
-          y += step * (dense ? 5 : 10);
-          if (step > 0 && step < 1) {
-            pose = "walk";
-            facing = (age > 5 ? -2.15 : 1) * direction;
-            if (!dense) message = "";
           }
         }
       }
@@ -1582,17 +1551,6 @@ function makeScene() {
         ringDom.ring.style.height = ringHeight + "px";
       }
       updatePlate(ringDom, labelScale, labelWidth);
-      const labelX = bx * scale + center - left;
-      const plateHeight = labelWidth === 292 ? bay.plateHeight : bay.compactPlateHeight;
-      const halfHeight = (plateHeight * labelScale * scale) / 2;
-      const labelY = cy - offset + (ringHeight / 2 - 31) * scale + halfHeight;
-      const halfWidth = (labelWidth * labelScale * scale) / 2;
-      // A title taller than the gap between the two guide rails must scroll past them.
-      const behindGuide =
-        2 * halfHeight < height - snapshot.top - snapshot.bottom - 120 &&
-        (guides.top.coversPlate(labelX, labelY, halfWidth, halfHeight) ||
-          guides.bottom.coversPlate(labelX, labelY, halfWidth, halfHeight));
-      if (ringDom.plate.hidden !== behindGuide) ringDom.plate.hidden = behindGuide;
       const ringX = center + bx * scale - 171;
       const ringY = cy - ringHeight / 2;
       const ringScale = exit >= 0 ? scale * (1 - go(exit, 1.56, 2.54)) : scale;
@@ -1849,7 +1807,6 @@ function makeScene() {
           y: NaN,
           height: spacing(room.agents.length),
           plateHeight: 0,
-          compactPlateHeight: 0,
           extraGap: 0,
           baseX: index % 2 ? 17 : -17,
           baseY: NaN,
