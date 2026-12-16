@@ -10,6 +10,8 @@ import { teams } from "./teams";
 const labVariants = 4;
 const pitch = 402;
 const rowGap = 84;
+const plateScaleAt = (zoom: number) => Math.max(1, 0.78 / zoom);
+const plateWidthAt = (ratio: number) => Math.min(292, 354 / ratio);
 const maxActorPool = 320;
 const maxLabPool = 36;
 const maxPersonDomPool = 320;
@@ -26,6 +28,9 @@ type Bay = Position & {
   tint: number;
   index: number;
   height: number;
+  plateHeight: number;
+  compactPlateHeight: number;
+  extraGap: number;
   baseX: number;
   baseY: number;
   seenStamp: number;
@@ -368,6 +373,36 @@ function makeScene() {
   const bayX = (bay: Bay) => (settling ? bay.x : bay.baseX);
   const bayY = (bay: Bay) => (settling ? bay.y : bay.baseY + topOffset);
 
+  let measuredWidth = 0;
+  function measurePlates() {
+    // Reserve the tightest wrap up front so pinching never moves labs between columns.
+    const ratio = plateScaleAt(gridScale);
+    const compactWidth = plateWidthAt(ratio);
+    const probes = document.createElement("div");
+    probes.style.cssText = "position:absolute;visibility:hidden;contain:strict";
+    const pending = [];
+    for (const bay of bays.values()) {
+      if (bay.plateHeight && compactWidth === measuredWidth) continue;
+      const { plate, title } = createPlate();
+      title.textContent = bay.room.title;
+      probes.append(plate);
+      const compact = compactWidth === 292 ? plate : (plate.cloneNode(true) as HTMLElement);
+      if (compact !== plate) {
+        compact.style.maxWidth = compactWidth + "px";
+        probes.append(compact);
+      }
+      pending.push({ bay, plate, compact });
+    }
+    measuredWidth = compactWidth;
+    if (!pending.length) return;
+    document.body.append(probes);
+    for (const { bay, plate, compact } of pending) {
+      bay.plateHeight = plate.offsetHeight;
+      bay.compactPlateHeight = compact.offsetHeight;
+    }
+    probes.remove();
+  }
+
   function ensureLayout() {
     if (!layoutDirty || !width || !height) return;
     guidesDirty = true;
@@ -399,6 +434,8 @@ function makeScene() {
       ),
     );
     colBays = Array.from({ length: columns }, () => []);
+    measurePlates();
+    const maxPlateScale = plateScaleAt(gridScale);
     const colHeights = Array<number>(columns).fill(0);
     for (const bay of bays.values()) {
       let col = 0;
@@ -414,7 +451,8 @@ function makeScene() {
         (col + 0.5 - columns / 2) * pitch + (columns === 1 ? (bay.index % 2 ? 17 : -17) : 0);
       bay.baseY = minH + bay.height / 2;
       colBays[col]!.push(bay);
-      colHeights[col] = minH + bay.height + rowGap;
+      bay.extraGap = Math.max(0, bay.compactPlateHeight * maxPlateScale - 60);
+      colHeights[col] = minH + bay.height + rowGap + bay.extraGap;
     }
     mapHeight = Math.max(...colHeights);
     // Size the grid once in floor units. Its margins cover the viewport even at minimum zoom.
@@ -539,6 +577,16 @@ function makeScene() {
     };
   }
 
+  function createPlate() {
+    const plate = document.createElement("div");
+    plate.className = "plate";
+    const icon = document.createElement("img");
+    icon.alt = "";
+    const title = document.createElement("span");
+    plate.append(icon, title);
+    return { plate, icon, title };
+  }
+
   function acquireRingDom(frag: DocumentFragment, teamIdx: number, extra: number): RingDom {
     if (extra === 0) {
       const dom = ringDomPool.pop();
@@ -563,17 +611,12 @@ function makeScene() {
         ring.prepend(pad);
       }
     }
-    const plate = document.createElement("div");
-    plate.className = "plate";
-    const icon = document.createElement("img");
-    icon.alt = "";
+    const { plate, icon, title } = createPlate();
     icon.draggable = false;
     icon.hidden = true;
     icon.onerror = () => {
       icon.hidden = true;
     };
-    const title = document.createElement("span");
-    plate.append(icon, title);
     ring.append(plate);
     frag.append(ring);
     return {
@@ -1194,8 +1237,8 @@ function makeScene() {
     }
     overview = scale < Math.min(closeScale * 0.94, 0.76);
     const overviewChanged = overview !== lastOverview;
-    const labelScale = Math.max(0.78, scale) / scale;
-    const labelWidth = Math.min(292, 354 / labelScale);
+    const labelScale = plateScaleAt(scale);
+    const labelWidth = plateWidthAt(labelScale);
 
     // Read native scroll offsets before any DOM writes to avoid forced synchronous layout.
     let offset = 0;
@@ -1399,7 +1442,7 @@ function makeScene() {
         const cy = bay.y * scale;
         const halfH = (bay.height * scale) / 2;
         if (
-          cy + halfH >= minVisY &&
+          cy + halfH + bay.extraGap * scale >= minVisY &&
           cy - halfH <= maxVisY &&
           Math.abs(bay.x * scale + pan) <= maxVisX
         ) {
@@ -1417,7 +1460,7 @@ function makeScene() {
         while (lo < hi) {
           const mid = (lo + hi) >>> 1;
           const bay = list[mid]!;
-          const bottom = (bay.baseY + topOffset + bay.height / 2) * scale;
+          const bottom = (bay.baseY + topOffset + bay.height / 2 + bay.extraGap) * scale;
           if (bottom < minVisY) lo = mid + 1;
           else hi = mid;
         }
@@ -1540,12 +1583,15 @@ function makeScene() {
       }
       updatePlate(ringDom, labelScale, labelWidth);
       const labelX = bx * scale + center - left;
-      const labelY = cy - offset + (ringHeight / 2 - 31 + 19 * labelScale) * scale;
+      const plateHeight = labelWidth === 292 ? bay.plateHeight : bay.compactPlateHeight;
+      const halfHeight = (plateHeight * labelScale * scale) / 2;
+      const labelY = cy - offset + (ringHeight / 2 - 31) * scale + halfHeight;
       const halfWidth = (labelWidth * labelScale * scale) / 2;
-      const halfHeight = 19 * labelScale * scale;
+      // A title taller than the gap between the two guide rails must scroll past them.
       const behindGuide =
-        guides.top.coversPlate(labelX, labelY, halfWidth, halfHeight) ||
-        guides.bottom.coversPlate(labelX, labelY, halfWidth, halfHeight);
+        2 * halfHeight < height - snapshot.top - snapshot.bottom - 120 &&
+        (guides.top.coversPlate(labelX, labelY, halfWidth, halfHeight) ||
+          guides.bottom.coversPlate(labelX, labelY, halfWidth, halfHeight));
       if (ringDom.plate.hidden !== behindGuide) ringDom.plate.hidden = behindGuide;
       const ringX = center + bx * scale - 171;
       const ringY = cy - ringHeight / 2;
@@ -1771,6 +1817,10 @@ function makeScene() {
             }
           }
         }
+        if (bay.room.title !== room.title) {
+          bay.plateHeight = 0;
+          layoutChanged = true;
+        }
         bay.room = room;
         const nextHeight = spacing(nextAgents.length);
         if (bay.height !== nextHeight) {
@@ -1798,6 +1848,9 @@ function makeScene() {
           x: index % 2 ? 17 : -17,
           y: NaN,
           height: spacing(room.agents.length),
+          plateHeight: 0,
+          compactPlateHeight: 0,
+          extraGap: 0,
           baseX: index % 2 ? 17 : -17,
           baseY: NaN,
           seenStamp: 0,

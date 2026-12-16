@@ -91,9 +91,9 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 .pad:not(.cluster),.satellite{border:1.6px solid color-mix(in srgb,var(--color) 72%, transparent);border-radius:50%;background:color-mix(in srgb,var(--wash) 81%, transparent);transform-origin:center}
 .satellite{position:absolute;left:0;width:100%}
 .pad:not(.cluster)::before,.satellite::before{content:"";position:absolute;inset:6px 9px;border:1px solid color-mix(in srgb,var(--color) 50%, transparent);border-radius:50%}
-.plate{position:absolute;display:flex;align-items:center;gap:8px;left:50%;bottom:-7px;transform:translateX(-50%);transform-origin:top;width:max-content;font-size:17px;letter-spacing:-.32px;font-weight:700;border:2px solid var(--color);height:38px;border-radius:20px;padding:3px 14px 3px 4px;max-width:292px;background:white;box-shadow:0 2px 0 #203f632c}
+.plate{position:absolute;display:flex;align-items:center;gap:8px;left:50%;top:calc(100% - 31px);transform:translateX(-50%);transform-origin:top;width:max-content;font-size:17px;line-height:20px;letter-spacing:-.32px;font-weight:700;border:2px solid var(--color,transparent);min-height:38px;border-radius:20px;padding:4px 14px 4px 4px;max-width:292px;background:white;box-shadow:0 2px 0 #203f632c}
 .plate[hidden]{display:none}
-.plate span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plate span{min-width:0;white-space:normal;overflow-wrap:anywhere;text-wrap:balance;text-align:center}
 .plate img{width:26px;height:26px;flex:none;border-radius:5px;object-fit:contain;margin-left:2px}
 .plate img[hidden]+span{margin-left:10px}
 .pad:active .plate{background:var(--wash)}
