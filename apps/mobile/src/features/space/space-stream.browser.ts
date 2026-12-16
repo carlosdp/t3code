@@ -3,6 +3,7 @@ import { makeLab } from "./lab";
 import { makeScientist } from "./scientist";
 import { makeWorkstation } from "./workstation";
 import { makeStage } from "./space-stage";
+import portraits from "./lead-portraits.webp?inline";
 import type { SpaceAgent, SpaceRoom, SpaceSnapshot } from "./space-document";
 
 import { teams } from "./teams";
@@ -161,6 +162,126 @@ function setTeamVars(el: HTMLElement, team: Team) {
   el.style.setProperty("--wash", team.wash);
 }
 
+type Edge = keyof SpaceSnapshot["guideLabels"];
+
+function makeGuide(bay: Bay, focus: (bay: Bay) => void, chevron: HTMLTemplateElement) {
+  const button = document.createElement("button");
+  button.className = "guide";
+  const team = teams[bay.tint]!;
+  setTeamVars(button, team);
+  button.style.color = team.ink;
+  const face = document.createElement("span");
+  // Same portraits as notifications, packed in avatar order (six faces by four coats).
+  const avatar = bay.room.avatar;
+  face.style.backgroundPosition =
+    (avatar % 6) * 20 + "% " + (Math.floor(avatar / 6) * 100) / 3 + "%";
+  face.append(chevron.content.cloneNode(true));
+  button.append(face);
+  const arrow = button.querySelector("g")!;
+  button.onclick = () => {
+    if (!bay.departure) focus(bay);
+  };
+  return { bay, button, arrow, angle: NaN };
+}
+
+function makeEdge(edge: Edge, guideFor: (bay: Bay) => ReturnType<typeof makeGuide>) {
+  const horizontal = edge === "top" || edge === "bottom";
+  const rail = document.createElement("div");
+  rail.className = "guides " + edge;
+  rail.hidden = true;
+  document.body.append(rail);
+  let items: ReturnType<typeof makeGuide>[] = [];
+  let start = 0,
+    cross = 0,
+    length = 0,
+    step = 0,
+    pan = 0;
+  let originX = 0,
+    originY = 0,
+    zoom = 1;
+
+  function point() {
+    rail.classList.toggle("more-before", pan > 0.5);
+    rail.classList.toggle("more-after", pan + length < items.length * step - 0.5);
+    // Even a long edge only needs to rotate the chevrons inside its scroll window.
+    const first = Math.max(0, Math.floor(pan / step) - 1);
+    const end = Math.min(items.length, Math.ceil((pan + length) / step) + 1);
+    for (let i = first; i < end; i++) {
+      const item = items[i]!;
+      const at = start + (i + 0.5) * step - pan;
+      const dx = originX + item.bay.baseX * zoom - (horizontal ? at : cross);
+      const dy = originY + item.bay.baseY * zoom - (horizontal ? cross : at);
+      const angle = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+      if (item.angle !== angle) {
+        item.angle = angle;
+        item.arrow.setAttribute("transform", "rotate(" + angle + " 28 28)");
+      }
+    }
+  }
+  rail.onscroll = () => {
+    pan = horizontal ? rail.scrollLeft : rail.scrollTop;
+    point();
+  };
+  return {
+    coversPlate(x: number, y: number, halfWidth: number, halfHeight: number) {
+      return (
+        items.length > 0 &&
+        x + halfWidth > start &&
+        x - halfWidth < start + length &&
+        Math.abs(cross - y) < halfHeight + 18
+      );
+    },
+    set(targets: Bay[], label: string) {
+      const next = targets.map((bay) => {
+        const guide = guideFor(bay);
+        const name = label + ", " + bay.room.title;
+        if (guide.button.ariaLabel !== name) guide.button.ariaLabel = name;
+        return guide;
+      });
+      if (items.length === next.length && items.every((item, i) => item === next[i])) return;
+      items = next;
+      rail.hidden = !items.length;
+      rail.replaceChildren(...items.map((item) => item.button));
+    },
+    place(from: number, to: number, fixed: number, x: number, y: number, scale: number) {
+      if (!items.length) return;
+      originX = x;
+      originY = y;
+      zoom = scale;
+      const available = Math.max(46, to - from);
+      // Snap to whole portraits so every resting tap target is usable.
+      const slots = Math.min(items.length, Math.floor(available / 46));
+      const nextStep = Math.min(56, Math.floor(available / slots));
+      if (step !== nextStep) {
+        step = nextStep;
+        rail.style.setProperty("--step", step + "px");
+      }
+      const size = items.length * step;
+      const nextLength = slots * step;
+      // Centre a short row on its labs. A crowded edge scrolls independently of the floor.
+      const project = ({ bay }: (typeof items)[number]) =>
+        Math.max(from, Math.min(to, horizontal ? x + bay.baseX * scale : y + bay.baseY * scale));
+      const anchor = (project(items[0]!) + project(items[items.length - 1]!)) / 2;
+      const nextStart = Math.round(
+        Math.max(from, Math.min(to - nextLength, anchor - nextLength / 2)),
+      );
+      if (length !== nextLength) {
+        length = nextLength;
+        rail.style[horizontal ? "width" : "height"] = length + "px";
+      }
+      pan = Math.min(pan, size - length);
+      if (start !== nextStart || cross !== fixed) {
+        start = nextStart;
+        cross = fixed;
+        const tx = horizontal ? start : cross - 30;
+        const ty = horizontal ? cross - 30 : start;
+        rail.style.transform = "translate(" + tx + "px," + ty + "px)";
+      }
+      point();
+    },
+  };
+}
+
 function makeScene() {
   const entropy = (Math.random() * 0x100000000) >>> 0;
   function identity(key: string) {
@@ -249,6 +370,7 @@ function makeScene() {
 
   function ensureLayout() {
     if (!layoutDirty || !width || !height) return;
+    guidesDirty = true;
     layoutDirty = false;
     const canBlend =
       materializeBeforeRebuild &&
@@ -842,7 +964,7 @@ function makeScene() {
     | undefined;
   let scrolling = false;
   let lastScrollY = 0;
-  function focus(to: number, selected?: Bay) {
+  function focus(to: number, selected?: Bay, targetY = midY()) {
     ensureLayout();
     const bay = selected ?? nearest(insetLeft + usableWidth / 2, midY());
     if (!bay) return;
@@ -856,13 +978,104 @@ function makeScene() {
       x,
       y,
       endX: selected ? insetLeft + usableWidth / 2 : x,
-      endY: selected ? midY() : y,
+      endY: selected ? targetY : y,
     };
     pinch = undefined;
     requestTick();
   }
   zoomButton.onclick = () =>
     focus((glide ? glide.to === gridScale : overview) ? closeScale : gridScale);
+
+  const focusGuide = (bay: Bay) => {
+    const to = Math.max(scale, closeScale);
+    // Aim at the lead in the first row, even when subagents fill multiple rings.
+    focus(to, bay, midY() + (bay.height / 2 - 40) * to);
+  };
+  const chevron = document.querySelector<HTMLTemplateElement>("#chevron")!;
+  const guidesByBay = new WeakMap<Bay, ReturnType<typeof makeGuide>>();
+  function guideFor(bay: Bay) {
+    let item = guidesByBay.get(bay);
+    if (!item) {
+      item = makeGuide(bay, focusGuide, chevron);
+      guidesByBay.set(bay, item);
+    }
+    return item;
+  }
+  document.body.style.setProperty("--portraits", 'url("' + portraits + '")');
+  const guides = {
+    top: makeEdge("top", guideFor),
+    bottom: makeEdge("bottom", guideFor),
+    left: makeEdge("left", guideFor),
+    right: makeEdge("right", guideFor),
+  };
+  let guidesDirty = true,
+    guideLeft = 0,
+    guideTop = 0,
+    guideScale = 0;
+  const ranges: { side: "left" | "right" | null; start: number; end: number }[] = [];
+
+  function updateGuides(offset: number) {
+    if (!guidesDirty && left === guideLeft && offset === guideTop && scale === guideScale) return;
+    guideLeft = left;
+    guideTop = offset;
+    guideScale = scale;
+    const top = snapshot.top,
+      bottom = height - snapshot.bottom;
+    const x = center - left,
+      y = topOffset * scale - offset;
+    const right = width - insetRight;
+    for (let i = 0; i < colBays.length; i++) {
+      const list = colBays[i]!;
+      if (!list.length) continue;
+      const cx = x + list[0]!.baseX * scale;
+      const side = cx < insetLeft - 65 * scale ? "left" : cx > right + 65 * scale ? "right" : null;
+      const firstAt = (line: number, extent: number) => {
+        let lo = 0,
+          hi = list.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          const bay = list[mid]!;
+          if (y + (bay.baseY + extent * bay.height) * scale < line) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      };
+      const start = side ? 0 : firstAt(top, 0.2);
+      const end = side ? list.length : firstAt(bottom, -0.2);
+      const prev = ranges[i];
+      if (prev?.side !== side || prev.start !== start || prev.end !== end) {
+        ranges[i] = { side, start, end };
+        guidesDirty = true;
+      }
+    }
+    // Only rebuild membership when a lab crosses the viewport, not on every pixel of pan.
+    if (guidesDirty) {
+      guidesDirty = false;
+      const targets: Record<Edge, Bay[]> = { top: [], bottom: [], left: [], right: [] };
+      for (let i = 0; i < colBays.length; i++) {
+        const list = colBays[i]!;
+        if (!list.length) continue;
+        const { side, start, end } = ranges[i]!;
+        for (let j = 0; j < list.length; j++) {
+          const bay = list[j]!;
+          if (bay.departure) continue;
+          const edge = side ?? (j < start ? "top" : j >= end ? "bottom" : null);
+          if (edge) targets[edge].push(bay);
+        }
+      }
+      const byRow = (a: Bay, b: Bay) => a.baseY - b.baseY || a.baseX - b.baseX;
+      targets.left.sort(byRow);
+      targets.right.sort(byRow);
+      targets.top.sort((a, b) => b.baseY - a.baseY || a.baseX - b.baseX);
+      targets.bottom.sort(byRow);
+      for (const edge of Object.keys(guides) as Edge[])
+        guides[edge].set(targets[edge], snapshot.guideLabels[edge]);
+    }
+    guides.top.place(insetLeft + 8, right - 60, top + 30, x, y, scale);
+    guides.bottom.place(insetLeft + 8, right - 8, bottom - 36, x, y, scale);
+    guides.left.place(top + 60, bottom - 60, insetLeft + 30, x, y, scale);
+    guides.right.place(top + 60, bottom - 60, right - 30, x, y, scale);
+  }
 
   floor.addEventListener("click", (event) => {
     const btn = (event.target as Element | null)?.closest("button");
@@ -1009,6 +1222,7 @@ function makeScene() {
             agentRefsDirty = true;
           } else {
             delete bay.departure;
+            guidesDirty = true;
           }
         }
       }
@@ -1120,6 +1334,7 @@ function makeScene() {
       if (progress === 1) glide = undefined;
     }
 
+    updateGuides(offset);
     if (scale !== gridScaleDrawn || center !== gridX || topPx !== gridY) {
       gridScaleDrawn = scale;
       gridX = center;
@@ -1324,6 +1539,14 @@ function makeScene() {
         ringDom.ring.style.height = ringHeight + "px";
       }
       updatePlate(ringDom, labelScale, labelWidth);
+      const labelX = bx * scale + center - left;
+      const labelY = cy - offset + (ringHeight / 2 - 31 + 19 * labelScale) * scale;
+      const halfWidth = (labelWidth * labelScale * scale) / 2;
+      const halfHeight = 19 * labelScale * scale;
+      const behindGuide =
+        guides.top.coversPlate(labelX, labelY, halfWidth, halfHeight) ||
+        guides.bottom.coversPlate(labelX, labelY, halfWidth, halfHeight);
+      if (ringDom.plate.hidden !== behindGuide) ringDom.plate.hidden = behindGuide;
       const ringX = center + bx * scale - 171;
       const ringY = cy - ringHeight / 2;
       const ringScale = exit >= 0 ? scale * (1 - go(exit, 1.56, 2.54)) : scale;
@@ -1494,6 +1717,7 @@ function makeScene() {
       if (snapshot) snapshot = { ...snapshot, active: false };
     },
     update(next: SpaceSnapshot) {
+      guidesDirty = true;
       const motionChanged = snapshot?.reduced !== next.reduced;
       if (motionChanged) floor.classList.toggle("reduced", next.reduced);
       if (next.reduced) visits.clear();
@@ -1599,6 +1823,7 @@ function makeScene() {
       const bay = bays.get(key);
       if (bay) {
         bay.departure = { start: seconds(), removed: false };
+        guidesDirty = true;
         departing.add(key);
       }
       requestTick();

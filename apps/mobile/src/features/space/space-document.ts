@@ -22,6 +22,7 @@ export interface SpaceSnapshot {
   readonly reduced: boolean;
   readonly overviewLabel: string;
   readonly closeupLabel: string;
+  readonly guideLabels: Readonly<Record<"top" | "bottom" | "left" | "right", string>>;
   readonly menuLabel: string;
   readonly emptyLabel: string;
   readonly top: number;
@@ -74,6 +75,16 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 #zoom svg{position:relative;width:19px;height:19px}
 #zoom::before{content:"";position:absolute;inset:4px;background:#ffffffed;border:1px solid #35446a18;box-shadow:0 2px 8px #1829561f,0 1px 2px #1829560d;border-radius:50%}
 #zoom:active::before{background:#e7ecf8}
+.guides{position:absolute;left:0;top:0;z-index:3;display:flex;height:60px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x;scroll-snap-type:x mandatory}
+.guides[hidden]{display:none}
+.guides.left,.guides.right{--direction:to bottom;width:60px;flex-direction:column;overflow:hidden auto;touch-action:pan-y;scroll-snap-type:y mandatory}
+.guides.more-before{--start:transparent}
+.guides.more-after{--end:transparent}
+.guides.more-before,.guides.more-after{mask-image:linear-gradient(var(--direction,to right),var(--start,black),black 24px,black calc(100% - 24px),var(--end,black))}
+.guide{-webkit-appearance:none;appearance:none;position:relative;overflow:visible;flex:0 0 var(--step);display:block;width:60px;height:60px;background:none;scroll-snap-align:start}
+.guide span{position:absolute;top:50%;left:50%;margin:-16px;display:block;width:32px;height:32px;background:var(--wash) var(--portraits) no-repeat;background-size:600% 400%;border:1.75px solid var(--color);border-radius:50%;box-shadow:0 0 0 2px white,0 3px 8px #17264338}
+.guide svg{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--step);height:var(--step);pointer-events:none}
+.guide:active span{transform:scale(.91)}
 .overview .pad::after{content:"";position:absolute;inset:-39px -10px -19px}
 .overview .person{pointer-events:none}
 .pad{left:0;top:0;width:342px;background:none;transform-origin:center;contain:layout style}
@@ -81,6 +92,7 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 .satellite{position:absolute;left:0;width:100%}
 .pad:not(.cluster)::before,.satellite::before{content:"";position:absolute;inset:6px 9px;border:1px solid color-mix(in srgb,var(--color) 50%, transparent);border-radius:50%}
 .plate{position:absolute;display:flex;align-items:center;gap:8px;left:50%;bottom:-7px;transform:translateX(-50%);transform-origin:top;width:max-content;font-size:17px;letter-spacing:-.32px;font-weight:700;border:2px solid var(--color);height:38px;border-radius:20px;padding:3px 14px 3px 4px;max-width:292px;background:white;box-shadow:0 2px 0 #203f632c}
+.plate[hidden]{display:none}
 .plate span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plate img{width:26px;height:26px;flex:none;border-radius:5px;object-fit:contain;margin-left:2px}
 .plate img[hidden]+span{margin-left:10px}
@@ -107,6 +119,9 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 .person.compact .sleep{font-size:13px;transform:translateX(-14px) rotate(-18deg)}
 .person .reply{background:var(--color);color:white}
 </style></head><body>
+<template id="chevron"><svg viewBox="0 0 56 56" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g><path d="M47 22l5 6-5 6" stroke="white" stroke-width="6"/><path d="M47 22l5 6-5 6" stroke="currentColor" stroke-width="3.25"/></g>
+</svg></template>
 <button id="zoom" hidden>
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <g class="grid" fill="currentColor" stroke="none"><rect x="1.5" y="1.5" width="6.5" height="6.5" rx="1.2"/><rect x="12" y="1.5" width="6.5" height="6.5" rx="1.2"/><rect x="1.5" y="12" width="6.5" height="6.5" rx="1.2"/><rect x="12" y="12" width="6.5" height="6.5" rx="1.2"/></g>

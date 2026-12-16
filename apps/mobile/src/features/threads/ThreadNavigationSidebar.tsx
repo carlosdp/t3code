@@ -115,7 +115,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
-import { useThreadListSelection } from "./ThreadListSelectionBar";
+import { useThreadListSelection, useThreadSelectionHandoff } from "./ThreadListSelectionBar";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -316,6 +316,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   if (effectiveSelection !== selection) {
     setSelection(effectiveSelection);
   }
+  const selectionTarget = useThreadSelectionHandoff(listActive, effectiveSelection, setSelection);
   const showMoreSettled = () =>
     setSettledVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT);
   const {
@@ -398,7 +399,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectFolders,
     snoozedShelfExpanded,
     settledShelfExpanded,
-    selectedThreadKey,
+    selectedThreadKey: selectionTarget ?? selectedThreadKey,
     toggledGroupKeys,
   });
   const visibleThreads = threadListItems.flatMap((item) =>

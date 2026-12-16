@@ -38,6 +38,10 @@ import {
 } from "../../state/thread-row-permissions";
 import { useSuppressAndroidHomeFab } from "../home/FabScrollContext";
 import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../layout/workspace/WorkspaceTabsContext";
+import {
   useHardwareKeyboardCommand,
   type HardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
@@ -75,6 +79,29 @@ export interface ThreadListSelectionEnvironments {
     EnvironmentId,
     ReadonlyArray<SnoozePresetSetting> | undefined
   >;
+}
+
+export function useThreadSelectionHandoff(
+  active: boolean,
+  selection: ThreadSelectionState,
+  onSelectionChange: (next: ThreadSelectionState) => void,
+) {
+  const workspace = useWorkspaceTabControls();
+  const requested = useWorkspaceTabsSelector((state) => state.pendingThreadSelection);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  // A collapsed shelf keeps the route row visible. Keep the incoming selection
+  // listed the same way until it's deselected, or list pruning will discard it.
+  const key =
+    requested ??
+    (selection.active && revealed && selection.selectedKeys.has(revealed) ? revealed : null);
+  if (revealed !== key) setRevealed(key);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only the visible Chats list can consume a selection handed off by Space.
+  useEffect(() => {
+    if (!active || !workspace || !requested) return;
+    onSelectionChange(enterThreadSelection(requested));
+    workspace.dispatch({ type: "selectThread", key: null });
+  }, [active, workspace, requested, onSelectionChange]);
+  return key;
 }
 
 export function useThreadListSelection(input: {

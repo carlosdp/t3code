@@ -1275,44 +1275,13 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   );
 });
 
-export const ThreadListRow = memo(function ThreadListRow(props: {
-  readonly outline?: ThreadGroupRow | undefined;
-  /** The last row under its group's heading: the connector ends here. */
-  readonly groupEnd?: boolean;
-  /** The group holds the selected thread, which brightens its connector. */
-  readonly groupActive?: boolean;
-  readonly thread: EnvironmentThreadShell;
-  readonly variant: ThreadListVariant;
-  readonly hasQueuedMessages?: boolean;
-  readonly snoozed?: boolean;
-  readonly pinned?: boolean;
-  readonly wokeAt: string | null;
-  readonly snoozeWakeLabelText?: string;
-  readonly timeLabel: string;
-  readonly snoozePresetMinute: string | undefined;
-  readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
-  readonly project: EnvironmentProject | null;
-  /** Projects whose icons the row tries, in order, when its own checkout has none. */
-  readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
-  readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
-  readonly providerInstance: ThreadRowProviderInstance | null;
-  readonly environmentLabel: string | null;
-  readonly environmentMachine?: EnvironmentMachineKind;
-  readonly rowLayout: SidebarRowLayout;
-  readonly threadSwipes?: ThreadSwipePreferences;
-  readonly pane?: "screen" | "sidebar";
-  readonly showTrailingDivider?: boolean;
-  readonly selected?: boolean;
-  readonly selectionMode?: boolean;
-  readonly multiSelected?: boolean;
+interface ThreadRowMenuProps {
   readonly onStartMultiSelect?: (thread: EnvironmentThreadShell) => void;
-  readonly onToggleMultiSelect?: (thread: EnvironmentThreadShell) => void;
-  readonly fullSwipeWidth?: number;
-  readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
-  readonly onOpenThreadPullRequests: (
-    thread: EnvironmentThreadShell,
-    pr: ThreadPrPresentation,
-  ) => void;
+  readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
+  readonly snoozePresetMinute: string | undefined;
+  readonly snoozed?: boolean;
+  readonly variant: ThreadListVariant;
+  readonly thread: EnvironmentThreadShell;
   readonly onDeleteThread: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onRenameThread: (thread: EnvironmentThreadShell) => void;
@@ -1331,8 +1300,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
   readonly titleRegenerationSupported: boolean;
-  readonly canOperateThread: boolean;
-  readonly triageOnly: boolean;
   readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
   /** The thread's machine has Thread groups on and this connection may change its threads. */
@@ -1346,25 +1313,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   ) => void;
   readonly canMoveUp?: boolean;
   readonly canMoveDown?: boolean;
-  readonly onSwipeableWillOpen: (methods: SwipeableMethods) => void;
-  readonly onSwipeableClose: (methods: SwipeableMethods) => void;
-  readonly activationKey?: string;
-  readonly searchMatch?: EnvironmentThreadSearchMatch;
-  readonly searchQuery?: string;
-  readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
-  /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
-  readonly preview?: boolean;
-}) {
-  const { width: windowWidth } = useWindowDimensions();
-  const metrics = useThreadRowMetrics();
+}
+
+export function useThreadRowMenu(props: ThreadRowMenuProps) {
   const gt = useGT();
   const m = useMessages();
   const {
     thread,
     variant,
-    rowLayout,
-    onSelectThread,
-    onOpenThreadPullRequests,
     onDeleteThread,
     onRenameThread,
     onRegenerateThreadTitle,
@@ -1379,158 +1335,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     onSetThreadAutoSettle,
     onMoveThread,
     onStartMultiSelect,
-    onToggleMultiSelect,
   } = props;
   const snoozedRow = props.snoozed === true;
-  const pinnedRow = props.pinned === true;
-  const selectionMode = props.selectionMode === true;
-  const multiSelected = selectionMode && props.multiSelected === true;
-  const inFolder = variant === "folder";
-  const dormant = useSwipeRowDormant(props.activationKey);
-
-  const { providerStack, providerIconUrl } = useMemo(() => {
-    const provider = props.providers?.find(
-      (candidate) =>
-        candidate.instanceId ===
-        (thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId),
-    );
-    return {
-      providerStack: resolveThreadListProviderStack(thread, props.providers),
-      providerIconUrl: provider?.iconUrl,
-    };
-  }, [thread, props.providers]);
-
-  const providerInstance = props.providerInstance;
-  const providerNameLabel = providerInstance
-    ? providerInstanceNameLabel({
-        provider: providerInstance.driverKind,
-        iconUrl: providerIconUrl,
-        displayName: providerInstance.displayName,
-        showBadge: providerInstance.showBadge,
-      })
-    : null;
-  const livePr = useThreadPr(props.preview ? null : thread);
-  const pr = props.preview ? presentThreadLinkedPullRequests(thread.pullRequests, m) : livePr;
-  const prBadgeLabel = pr ? resolveThreadPrBadgeAction(pr, m).accessibilityLabel : null;
-  const handleOpenPullRequests = useCallback(() => {
-    if (pr) onOpenThreadPullRequests(thread, pr);
-  }, [onOpenThreadPullRequests, pr, thread]);
-
-  const theme = useUniwindTheme();
-  const sidebarPane = props.pane === "sidebar";
-  const selected = props.selected === true;
-  const grouped = props.outline !== undefined;
-  const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
-
-  const swipeContainerStyle =
-    grouped && rowAppearance.swipeContainerStyle
-      ? { ...rowAppearance.swipeContainerStyle, marginVertical: 0 }
-      : rowAppearance.swipeContainerStyle;
-
-  const rawStatus = resolveThreadListStatus(thread);
-  const status = resolveThreadListRowStatus(thread);
-  const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
-  const showsWoke = status === "ready" && props.wokeAt !== null;
-  const liveSyncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
-    ids.has(thread.environmentId),
-  );
-  const syncing = !props.preview && liveSyncing;
-  const statusEntry = threadRowStatusLabel(status, {
-    goalActive: thread.goal?.status === "active",
-    // A completion read from rows that are still checking in can be old news.
-    unread: isUnread && !syncing,
-  });
-  const statusLabel = statusEntry && {
-    ...statusEntry,
-    label: statusEntry.label === null ? null : m(statusEntry.label),
-  };
-  const recede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke: showsWoke,
-    isActive: false,
-    isSelected: selected,
-  });
-  const fadeCard = shouldFadeThreadRow({ status, selected });
-  const livePendingSync = useAtomValue(
-    threadEnvironment.pendingSyncAtom(thread.environmentId),
-    (threads) => threads.has(thread.id),
-  );
-  const pendingSync = !props.preview && livePendingSync;
-  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
-  const syncDimmed = syncing && status === "ready" && !pendingSync;
   const isRegeneratingTitle = thread.titleRegeneration != null;
-  const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
-  const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
-  const { snoozeWakeLabelText } = props;
-  const liveHostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
-  const hostPressure = props.preview ? null : liveHostPressure;
-  const firstIssue = thread.issues?.[0];
-  const issueCount = thread.issues?.length ?? 0;
-  const issueBadgeLabel =
-    issueCount === 1 && firstIssue
-      ? gt`Open issue ${{ key: firstIssue.displayKey }}`
-      : issueCount > 1
-        ? gt`${plural(
-            { count: issueCount },
-            {
-              one: part`${{ count: issueCount }} linked issue`,
-              other: part`${{ count: issueCount }} linked issues`,
-            },
-          )}`
-        : null;
-  const baseAccessibilityLabel = threadListRowAccessibilityLabel(
-    {
-      title: thread.title,
-      variant,
-      woke: !pendingSync && showsWoke,
-      statusLabel: pendingSync ? undefined : (statusLabel?.label ?? undefined),
-      timeLabel,
-      snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
-      providerNameLabel,
-      hasQueuedMessages: props.hasQueuedMessages === true,
-      regeneratingTitle: isRegeneratingTitle,
-    },
-    m,
-  );
-  const rowAccessibilityLabel =
-    hostPressure === null
-      ? baseAccessibilityLabel
-      : `${baseAccessibilityLabel}, ${hostPressure.title}`;
-
-  const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
-  const handleAcknowledgeWoke = useCallback(() => {
-    if (selectionMode) {
-      onToggleMultiSelect?.(thread);
-      return;
-    }
-    if (props.preview || props.wokeAt === null) return;
-    void visitThread({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.id, visitedAt: props.wokeAt },
-    });
-  }, [onToggleMultiSelect, props.preview, props.wokeAt, selectionMode, thread, visitThread]);
-  // VoiceOver cannot focus buttons inside the accessible row.
-  const rowAccessibilityActions = useMemo(
-    () => [
-      ...(prBadgeLabel && !props.preview
-        ? [{ name: "openPullRequests", label: prBadgeLabel }]
-        : []),
-      ...(issueBadgeLabel && !props.preview
-        ? [{ name: "openIssues", label: issueBadgeLabel }]
-        : []),
-      ...(showsWoke && !pendingSync && !props.preview
-        ? [{ name: "dismissWoke", label: gt`Dismiss Woke notification` }]
-        : []),
-      ...(hostPressure ? [{ name: "hostPressure", label: hostPressure.title }] : []),
-    ],
-    [gt, hostPressure, issueBadgeLabel, pendingSync, prBadgeLabel, props.preview, showsWoke],
-  );
-
   const handleDelete = useCallback(() => onDeleteThread(thread), [onDeleteThread, thread]);
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
-  const { canOperateThread, triageOnly, canShareWithGuest } = props;
+  const { canShareWithGuest } = props;
   const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(thread.environmentId) &&
@@ -1538,22 +1349,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     threadCanStartHandoff(thread.handoff) &&
     thread.archivedAt === null;
   const navigation = useNavigation();
-  const handleOpenIssues = useCallback(() => {
-    if (issueCount === 1 && firstIssue) {
-      navigation.dispatch(
-        StackActions.push("Issue", {
-          environmentId: String(thread.environmentId),
-          projectId: String(firstIssue.projectId),
-          tracker: firstIssue.tracker,
-          host: firstIssue.host,
-          scope: firstIssue.scope,
-          issueKey: firstIssue.key,
-        }),
-      );
-      return;
-    }
-    onSelectThread(thread);
-  }, [firstIssue, issueCount, navigation, onSelectThread, thread]);
   const handleRegenerateTitle = useCallback(
     () => onRegenerateThreadTitle(thread),
     [onRegenerateThreadTitle, thread],
@@ -2030,6 +1825,257 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       props.threadGroups,
     ],
   );
+  return {
+    menuActions,
+    handleMenuAction,
+    handleArchive,
+    handleUnsnooze,
+    handleUnsettle,
+    handleSettle,
+    handleDelete,
+    handleSnooze,
+    customSnoozeOpen,
+    setCustomSnoozeOpen,
+    swipeActions,
+    snoozePresetActions,
+  };
+}
+
+export const ThreadListRow = memo(function ThreadListRow(
+  props: ThreadRowMenuProps & {
+    readonly triageOnly: boolean;
+    readonly canOperateThread: boolean;
+    readonly outline?: ThreadGroupRow | undefined;
+    /** The last row under its group's heading: the connector ends here. */
+    readonly groupEnd?: boolean;
+    /** The group holds the selected thread, which brightens its connector. */
+    readonly groupActive?: boolean;
+    readonly hasQueuedMessages?: boolean;
+    readonly pinned?: boolean;
+    readonly wokeAt: string | null;
+    readonly snoozeWakeLabelText?: string;
+    readonly timeLabel: string;
+    readonly project: EnvironmentProject | null;
+    /** Projects whose icons the row tries, in order, when its own checkout has none. */
+    readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
+    readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
+    readonly providerInstance: ThreadRowProviderInstance | null;
+    readonly environmentLabel: string | null;
+    readonly environmentMachine?: EnvironmentMachineKind;
+    readonly rowLayout: SidebarRowLayout;
+    readonly threadSwipes?: ThreadSwipePreferences;
+    readonly pane?: "screen" | "sidebar";
+    readonly showTrailingDivider?: boolean;
+    readonly selected?: boolean;
+    readonly selectionMode?: boolean;
+    readonly multiSelected?: boolean;
+    readonly onToggleMultiSelect?: (thread: EnvironmentThreadShell) => void;
+    readonly fullSwipeWidth?: number;
+    readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
+    readonly onOpenThreadPullRequests: (
+      thread: EnvironmentThreadShell,
+      pr: ThreadPrPresentation,
+    ) => void;
+    readonly onSwipeableWillOpen: (methods: SwipeableMethods) => void;
+    readonly onSwipeableClose: (methods: SwipeableMethods) => void;
+    readonly activationKey?: string;
+    readonly searchMatch?: EnvironmentThreadSearchMatch;
+    readonly searchQuery?: string;
+    readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
+    /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
+    readonly preview?: boolean;
+  },
+) {
+  const { width: windowWidth } = useWindowDimensions();
+  const metrics = useThreadRowMetrics();
+  const gt = useGT();
+  const m = useMessages();
+  const {
+    thread,
+    variant,
+    rowLayout,
+    onSelectThread,
+    onOpenThreadPullRequests,
+    onToggleMultiSelect,
+  } = props;
+  const snoozedRow = props.snoozed === true;
+  const pinnedRow = props.pinned === true;
+  const selectionMode = props.selectionMode === true;
+  const multiSelected = selectionMode && props.multiSelected === true;
+  const inFolder = variant === "folder";
+  const dormant = useSwipeRowDormant(props.activationKey);
+
+  const { providerStack, providerIconUrl } = useMemo(() => {
+    const provider = props.providers?.find(
+      (candidate) =>
+        candidate.instanceId ===
+        (thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId),
+    );
+    return {
+      providerStack: resolveThreadListProviderStack(thread, props.providers),
+      providerIconUrl: provider?.iconUrl,
+    };
+  }, [thread, props.providers]);
+
+  const providerInstance = props.providerInstance;
+  const providerNameLabel = providerInstance
+    ? providerInstanceNameLabel({
+        provider: providerInstance.driverKind,
+        iconUrl: providerIconUrl,
+        displayName: providerInstance.displayName,
+        showBadge: providerInstance.showBadge,
+      })
+    : null;
+  const livePr = useThreadPr(props.preview ? null : thread);
+  const pr = props.preview ? presentThreadLinkedPullRequests(thread.pullRequests, m) : livePr;
+  const prBadgeLabel = pr ? resolveThreadPrBadgeAction(pr, m).accessibilityLabel : null;
+  const handleOpenPullRequests = useCallback(() => {
+    if (pr) onOpenThreadPullRequests(thread, pr);
+  }, [onOpenThreadPullRequests, pr, thread]);
+
+  const theme = useUniwindTheme();
+  const sidebarPane = props.pane === "sidebar";
+  const selected = props.selected === true;
+  const grouped = props.outline !== undefined;
+  const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
+
+  const swipeContainerStyle =
+    grouped && rowAppearance.swipeContainerStyle
+      ? { ...rowAppearance.swipeContainerStyle, marginVertical: 0 }
+      : rowAppearance.swipeContainerStyle;
+
+  const rawStatus = resolveThreadListStatus(thread);
+  const status = resolveThreadListRowStatus(thread);
+  const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
+  const showsWoke = status === "ready" && props.wokeAt !== null;
+  const liveSyncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
+    ids.has(thread.environmentId),
+  );
+  const syncing = !props.preview && liveSyncing;
+  const statusEntry = threadRowStatusLabel(status, {
+    goalActive: thread.goal?.status === "active",
+    // A completion read from rows that are still checking in can be old news.
+    unread: isUnread && !syncing,
+  });
+  const statusLabel = statusEntry && {
+    ...statusEntry,
+    label: statusEntry.label === null ? null : m(statusEntry.label),
+  };
+  const recede = shouldRecedeThreadListRow({
+    status,
+    isUnread,
+    isWoke: showsWoke,
+    isActive: false,
+    isSelected: selected,
+  });
+  const fadeCard = shouldFadeThreadRow({ status, selected });
+  const livePendingSync = useAtomValue(
+    threadEnvironment.pendingSyncAtom(thread.environmentId),
+    (threads) => threads.has(thread.id),
+  );
+  const pendingSync = !props.preview && livePendingSync;
+  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
+  const syncDimmed = syncing && status === "ready" && !pendingSync;
+  const isRegeneratingTitle = thread.titleRegeneration != null;
+  const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
+  const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
+  const { snoozeWakeLabelText } = props;
+  const liveHostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
+  const hostPressure = props.preview ? null : liveHostPressure;
+  const firstIssue = thread.issues?.[0];
+  const issueCount = thread.issues?.length ?? 0;
+  const issueBadgeLabel =
+    issueCount === 1 && firstIssue
+      ? gt`Open issue ${{ key: firstIssue.displayKey }}`
+      : issueCount > 1
+        ? gt`${plural(
+            { count: issueCount },
+            {
+              one: part`${{ count: issueCount }} linked issue`,
+              other: part`${{ count: issueCount }} linked issues`,
+            },
+          )}`
+        : null;
+  const baseAccessibilityLabel = threadListRowAccessibilityLabel(
+    {
+      title: thread.title,
+      variant,
+      woke: !pendingSync && showsWoke,
+      statusLabel: pendingSync ? undefined : (statusLabel?.label ?? undefined),
+      timeLabel,
+      snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
+      providerNameLabel,
+      hasQueuedMessages: props.hasQueuedMessages === true,
+      regeneratingTitle: isRegeneratingTitle,
+    },
+    m,
+  );
+  const rowAccessibilityLabel =
+    hostPressure === null
+      ? baseAccessibilityLabel
+      : `${baseAccessibilityLabel}, ${hostPressure.title}`;
+
+  const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+  const handleAcknowledgeWoke = useCallback(() => {
+    if (selectionMode) {
+      onToggleMultiSelect?.(thread);
+      return;
+    }
+    if (props.preview || props.wokeAt === null) return;
+    void visitThread({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, visitedAt: props.wokeAt },
+    });
+  }, [onToggleMultiSelect, props.preview, props.wokeAt, selectionMode, thread, visitThread]);
+  // VoiceOver cannot focus buttons inside the accessible row.
+  const rowAccessibilityActions = useMemo(
+    () => [
+      ...(prBadgeLabel && !props.preview
+        ? [{ name: "openPullRequests", label: prBadgeLabel }]
+        : []),
+      ...(issueBadgeLabel && !props.preview
+        ? [{ name: "openIssues", label: issueBadgeLabel }]
+        : []),
+      ...(showsWoke && !pendingSync && !props.preview
+        ? [{ name: "dismissWoke", label: gt`Dismiss Woke notification` }]
+        : []),
+      ...(hostPressure ? [{ name: "hostPressure", label: hostPressure.title }] : []),
+    ],
+    [gt, hostPressure, issueBadgeLabel, pendingSync, prBadgeLabel, props.preview, showsWoke],
+  );
+
+  const { canOperateThread, triageOnly } = props;
+  const navigation = useNavigation();
+  const handleOpenIssues = useCallback(() => {
+    if (issueCount === 1 && firstIssue) {
+      navigation.dispatch(
+        StackActions.push("Issue", {
+          environmentId: String(thread.environmentId),
+          projectId: String(firstIssue.projectId),
+          tracker: firstIssue.tracker,
+          host: firstIssue.host,
+          scope: firstIssue.scope,
+          issueKey: firstIssue.key,
+        }),
+      );
+      return;
+    }
+    onSelectThread(thread);
+  }, [firstIssue, issueCount, navigation, onSelectThread, thread]);
+  const {
+    menuActions,
+    handleMenuAction,
+    handleArchive,
+    handleUnsnooze,
+    handleUnsettle,
+    handleSettle,
+    handleDelete,
+    handleSnooze,
+    customSnoozeOpen,
+    setCustomSnoozeOpen,
+    swipeActions,
+    snoozePresetActions,
+  } = useThreadRowMenu(props);
   const defaultAction = useMemo(() => {
     if (swipeActions.primary === "archive") {
       return {

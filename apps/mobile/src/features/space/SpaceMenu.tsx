@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -30,12 +31,14 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useNowAfter } from "../../lib/clock";
 import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentScopeDenied } from "../../state/session";
+import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "../threads/CustomSnoozeSheet";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 
 import { teams } from "./teams";
+import { SpaceMoreMenu } from "./SpaceMoreMenu";
 
 const pop = ZoomIn.withInitialValues({ transform: [{ scale: 0.68 }] })
   .springify()
@@ -86,12 +89,15 @@ export function SpaceMenu(props: {
   const title = thread.title.trim() || gt`Untitled thread`;
   const config = useEnvironmentServerConfig(environmentId);
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const permissions = useAtomValue(threadRowPermissionsAtom, (rows) => rows.get(environmentId));
   const triage = useThreadListActions();
   const listNow = useThreadListNow([thread]);
   const gateNow = useNowAfter(threadTitleDeadline(thread));
   const now = new Date(Math.max(Date.parse(listNow), gateNow));
   const actions = !denied && config ? threadTitleActions(thread, now.toISOString()) : null;
   const snoozing = page !== "main" && !!actions?.snooze;
+  const more = !snoozing && live && !denied && permissions?.canOperateThread ? permissions : null;
+  const moreLabel = gt({ context: "menu that holds more thread actions" })`More`;
   if (!snoozing && page !== "main") setPage("main");
 
   const submit = async (choice: "settle" | { id: string; until: string }) => {
@@ -162,7 +168,10 @@ export function SpaceMenu(props: {
   const stackTime = width < 230 * scale;
   const rowHeight = Math.max(49, Math.ceil(40 * scale));
   const headerHeight = rowHeight + 5;
-  const height = Math.min(headerHeight + rowHeight * rows.length + 12, available - 24);
+  const height = Math.min(
+    headerHeight + rowHeight * (rows.length + (more ? 1 : 0)) + 12,
+    available - 24,
+  );
   const goBack = () => setPage("main");
   return (
     <Animated.View
@@ -285,6 +294,40 @@ export function SpaceMenu(props: {
                     </Pressable>
                   );
                 })}
+                {more ? (
+                  <View pointerEvents={pending ? "none" : "auto"}>
+                    <SpaceMoreMenu
+                      thread={thread}
+                      permissions={more}
+                      actions={triage}
+                      now={listNow}
+                      label={moreLabel}
+                      onClose={props.onClose}
+                    >
+                      <View style={[styles.row, { minHeight: rowHeight }]}>
+                        <View style={[styles.rule, styles.inset]} />
+                        <SymbolView
+                          name="ellipsis.circle"
+                          size={20}
+                          weight="medium"
+                          tintColor={ink}
+                        />
+                        <AppText
+                          className="font-t3-semibold"
+                          style={[styles.label, { color: ink, flex: 1 }]}
+                        >
+                          {moreLabel}
+                        </AppText>
+                        <SymbolView
+                          name="chevron.right"
+                          size={13}
+                          weight="semibold"
+                          tintColor="#626F83"
+                        />
+                      </View>
+                    </SpaceMoreMenu>
+                  </View>
+                ) : null}
               </ScrollView>
             </Animated.View>
           </LayoutAnimationConfig>

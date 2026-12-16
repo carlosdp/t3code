@@ -134,6 +134,7 @@ import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import {
   useThreadListSelection,
+  useThreadSelectionHandoff,
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
 
@@ -523,6 +524,11 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const selectionTarget = useThreadSelectionHandoff(
+    props.visible,
+    props.selection,
+    props.onSelectionChange,
+  );
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -554,7 +560,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectFolders,
     snoozedShelfExpanded,
     settledShelfExpanded,
-    selectedThreadKey,
+    selectedThreadKey: selectionTarget ?? selectedThreadKey,
     toggledGroupKeys,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole

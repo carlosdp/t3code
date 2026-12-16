@@ -67,6 +67,12 @@ export function SpaceScreen() {
     reduced: useReduceMotionEnabled(),
     overviewLabel: gt`Show lab overview`,
     closeupLabel: gt`Zoom in on lab`,
+    guideLabels: {
+      top: gt`Lab above`,
+      bottom: gt`Lab below`,
+      left: gt`Lab to the left`,
+      right: gt`Lab to the right`,
+    },
     menuLabel: gt`Thread actions`,
     emptyLabel: gt`No active threads`,
     top: useContentTopInset(),

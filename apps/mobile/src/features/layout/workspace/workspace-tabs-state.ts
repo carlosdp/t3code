@@ -31,6 +31,7 @@ export interface WorkspaceTabState {
 
 export interface WorkspaceTabsState {
   readonly selectedTab: WorkspaceTab;
+  readonly pendingThreadSelection?: string | null;
   readonly selectionRevision: number;
   readonly tabs: Readonly<Record<WorkspaceSearchTab, WorkspaceTabState>>;
 }
@@ -71,6 +72,7 @@ export function initialWorkspaceTabsState(
 }
 
 export type WorkspaceTabsAction =
+  | { readonly type: "selectThread"; readonly key: string | null }
   | { readonly type: "select"; readonly tab: WorkspaceTab }
   | { readonly type: "search"; readonly tab?: WorkspaceSearchTab }
   | { readonly type: "query"; readonly query: string; readonly tab?: WorkspaceSearchTab }
@@ -82,11 +84,16 @@ export function workspaceTabsReducer(
   state: WorkspaceTabsState,
   action: WorkspaceTabsAction,
 ): WorkspaceTabsState {
+  if (action.type === "selectThread")
+    return state.selectedTab === "threads"
+      ? { ...state, pendingThreadSelection: action.key }
+      : state;
   if (action.type === "select")
     return action.tab === state.selectedTab
       ? state
       : {
           ...state,
+          pendingThreadSelection: null,
           selectedTab: action.tab,
           selectionRevision: state.selectionRevision + 1,
         };
