@@ -21,6 +21,16 @@ import { SpaceMenu } from "./SpaceMenu";
 import { useSpaceThreads, type SpaceGroup, type SpaceMember } from "./useSpaceThreads";
 
 const backgroundColor = "#f9f9ff";
+type Renderer = { status: "loading" | "ready" | "error"; attempt: number };
+const initialRenderer: Renderer = { status: "loading", attempt: 0 };
+
+function recoverRenderer(renderer: Renderer): Renderer {
+  if (renderer.status === "loading" && renderer.attempt > 0) {
+    return { ...renderer, status: "error" };
+  }
+  return { status: "loading", attempt: renderer.attempt + 1 };
+}
+
 type Selection = { lead: SpaceMember; tint: number; anchor: { x: number; y: number } };
 
 function sceneContent(groups: readonly SpaceGroup[], untitled: string) {
@@ -51,13 +61,16 @@ export function SpaceScreen() {
   const navigation = useNavigation();
   const gt = useGT();
   const web = useRef<WebView<object>>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [renderer, setRenderer] = useState(initialRenderer);
+  const { status, attempt } = renderer;
+  const [laidOut, setLaidOut] = useState(false);
   const [menu, setMenu] = useState<Selection | null>(null);
   const { groups, icons } = useSpaceThreads();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const foreground = useAppActive();
   const active = focused && foreground;
+  const starting = status === "loading" && active && laidOut;
   const notice = useThreadUndoNotice();
   const [clearance, setClearance] = useState(0);
   const untitled = gt`Untitled thread`;
@@ -84,6 +97,17 @@ export function SpaceScreen() {
     ? JSON.stringify({ ...viewport, ...sceneContent(groups, untitled) } satisfies SpaceSnapshot)
     : null;
   const [source] = useState(() => ({ html: spaceDocument(spaceScript) }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Replace a silent WebView once, counting only time spent starting in the foreground.
+  useEffect(() => {
+    if (!starting) return;
+    const timeout = setTimeout(
+      () => {
+        setRenderer((current) => (current === renderer ? recoverRenderer(current) : current));
+      },
+      attempt === 0 ? 3000 : 10_000,
+    );
+    return () => clearTimeout(timeout);
+  }, [starting, attempt, renderer]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish project artwork separately so status changes never resend the image bytes.
   useEffect(() => {
     if (status === "ready")
@@ -100,6 +124,13 @@ export function SpaceScreen() {
         : "T3SpaceStream.update(" + payload + ");true;",
     );
   }, [status, payload]);
+  function rendererEvent(event: "ready" | "error" | "terminated") {
+    setRenderer((current) => {
+      if (current.attempt !== attempt || current.status === "error" || current.status === event)
+        return current;
+      return event === "terminated" ? recoverRenderer(current) : { status: event, attempt };
+    });
+  }
   function open(params: { environmentId: string; threadId: string }) {
     setMenu(null);
     navigation.dispatch(StackActions.push("Thread", params));
@@ -108,15 +139,21 @@ export function SpaceScreen() {
     open({ environmentId: thread.environmentId, threadId: thread.id });
   }
   return (
-    <View style={{ flex: 1, backgroundColor }}>
+    <View
+      style={{ flex: 1, backgroundColor }}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.width > 0 && layout.height > 0) setLaidOut(true);
+      }}
+    >
       {focused ? <StatusBar barStyle="dark-content" /> : null}
       {status === "error" ? (
         <View style={styles.center}>
           <AppText style={{ color: "#192336" }}>{gt`Space couldn’t load`}</AppText>
-          <Button label={gt`Try again`} onPress={() => setStatus("loading")} />
+          <Button label={gt`Try again`} onPress={() => setRenderer(initialRenderer)} />
         </View>
-      ) : (
+      ) : starting || status === "ready" ? (
         <WebView<object>
+          key={attempt}
           ref={web}
           source={source}
           originWhitelist={["*"]}
@@ -127,20 +164,17 @@ export function SpaceScreen() {
           contentInsetAdjustmentBehavior="never"
           setSupportMultipleWindows={false}
           style={{ flex: 1, backgroundColor }}
-          onContentProcessDidTerminate={() => {
-            setStatus("loading");
-            web.current?.reload();
+          onLoad={() => {
+            // Repeat the handshake if the inline scene's ready message was missed at launch.
+            if (starting) web.current?.injectJavaScript("window.T3SpaceStream?.start();true;");
           }}
-          onError={() => setStatus("error")}
+          onContentProcessDidTerminate={() => rendererEvent("terminated")}
+          onError={() => rendererEvent("error")}
           onMessage={(event) => {
             const message = parseSpaceEvent(event.nativeEvent.data);
             if (!message) return;
-            if (message.type === "ready") {
-              setStatus("ready");
-              return;
-            }
-            if (message.type === "error") {
-              setStatus("error");
+            if (message.type === "ready" || message.type === "error") {
+              rendererEvent(message.type);
               return;
             }
             if (menu || !active) return;
@@ -166,7 +200,7 @@ export function SpaceScreen() {
             }
           }}
         />
-      )}
+      ) : null}
       {status === "loading" ? (
         <View pointerEvents="none" style={styles.center}>
           <AppActivityIndicator />

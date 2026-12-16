@@ -1885,7 +1885,7 @@ function makeScene() {
 }
 let scene: ReturnType<typeof makeScene>;
 export function start() {
-  scene = makeScene();
+  scene ??= makeScene();
   post({ type: "ready" });
 }
 export function setIcons(entries: readonly [string, string][]) {
