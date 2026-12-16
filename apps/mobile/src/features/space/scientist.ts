@@ -21,7 +21,7 @@ import {
 } from "./geometry";
 import { makeIdle } from "./idle";
 
-type Pose = "working" | "attention" | "idle" | "walk" | "talk" | "pack";
+type Pose = "done" | "working" | "attention" | "idle" | "walk" | "talk" | "pack";
 
 const { sin, cos, abs, max } = Math;
 const sides = [-1, 1] as const;
@@ -207,6 +207,16 @@ function makeTablet(body: T.Group) {
   return tablet;
 }
 
+function makeThumbsUp(body: T.Group, skin: number, side: number) {
+  const fist = node(body);
+  orb(fist, 0, 0, 0, 6, 6, 5.5, skin);
+  for (let i = -1; i <= 1; i++) {
+    orb(fist, side * 1.2, i * 3.4, 3.6, 5.2 - i * i * 0.5, 2.4, 2.9, skin);
+  }
+  orb(fist, -side * 3.8, 7, 1, 2.9, 7.8, 3.4, skin).rotation.z = -side * 0.17;
+  return fist;
+}
+
 export function makeScientist(parent: T.Group, team: Team, seed: number, lead: boolean) {
   const variant = abs(Math.trunc(seed));
   const face = faces[variant % faces.length] ?? faces[0];
@@ -296,6 +306,8 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let previous: Pose | undefined;
   let lastTime = 0;
   let entered = 0;
+  let thumbsUp: T.Group | undefined;
+  let done = 0;
   let work = 0;
   let look = 0;
   let hop = 0;
@@ -320,6 +332,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
 
     // Blend independently so an interruption can start from a partially finished gesture.
     const packing = state === "pack";
+    done = mix(done, state === "done" ? 1 : 0, blend);
     work = mix(work, state === "working" ? 1 : 0, blend);
     look = mix(look, state === "attention" ? 1 : 0, blend);
     hop = mix(hop, state === "attention" ? pulse(age, 0, 0.42, 0.2) : 0, blend);
@@ -357,12 +370,13 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
       -0.2 +
         0.05 * sin(time * 2.4) +
         0.27 * work -
-        0.26 * look +
+        0.26 * (look + done) +
+        done * (0.16 * pulse(age, 0.18, 0.75, 0.18) + 0.035 * sin(time * 3)) +
         0.15 * talk * sin(t * 16) +
         motion.pitch -
         0.55 * stretch +
         0.38 * toss,
-      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look) * (1 - motion.hold) + motion.yaw,
+      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look - done) * (1 - motion.hold) + motion.yaw,
       0.052 * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
     );
     shadow.scale.set(91 + curl * 41, 62 + sit * 14, 1);
@@ -444,9 +458,34 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         reach -= 0.58 * fold;
         length = mix(1, Math.hypot(target.x, yz) / 19, weight) - 0.53 * fold;
       }
+      // Lift the hand opposite the buddy. Keep the thumb upright as the wrist turns.
+      const approval = sign === -buddySide ? done * standing : 0;
+      if (approval > 0.001) {
+        twist = mix(twist, sign * 0.83, approval);
+        reach = mix(
+          reach,
+          -2.06 - 0.13 * sin(time * 3) - 0.29 * pulse(age, 0, 0.72, 0.24),
+          approval,
+        );
+        length = mix(length, 1.17, approval);
+      }
       arm.rotation.set(reach, 0, twist);
       arm.scale.y = length;
       hand.scale.y = 5.7 / length;
+      if (lead && sign === -buddySide) {
+        hand.visible = approval < 0.75;
+        if (approval > 0.05) {
+          const fist = (thumbsUp ??= makeThumbsUp(body, skin, sign));
+          fist.visible = true;
+          fist.position
+            .copy(hand.position)
+            .multiply(arm.scale)
+            .applyQuaternion(arm.quaternion)
+            .add(arm.position);
+          fist.rotation.set(-0.46, sign * 0.12, sign * 0.06 * breath);
+          fist.scale.setScalar(approval * (1.38 + 0.18 * pulse(age, 0, 0.72, 0.24)));
+        } else if (thumbsUp) thumbsUp.visible = false;
+      }
       eye.visible = sleep < 0.28 && stretch < 0.6 && sip < 0.8;
       eye.scale.y = blink * (1 + 0.1 * look);
       closed.visible = !eye.visible;

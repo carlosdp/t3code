@@ -4,12 +4,13 @@ import type {
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
-import { isValidElement, useEffect, useRef } from "react";
+import { isValidElement, use, useEffect, useRef } from "react";
 import { StyleSheet } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
+import { NativeWorkspaceTabActivityContext } from "./v5-workspace-context";
 import { HeaderItemsWidthContext } from "./header-items-width";
 import {
   SearchBar,
@@ -243,6 +244,21 @@ export function V5StackHeader(props: {
     trailing.push(...bottom);
     bottom.length = 0;
   }
+  const railCompose = use(NativeWorkspaceTabActivityContext)?.railCompose;
+  if (railCompose && props.column !== "primary") {
+    // The detail owns the rail even with its sidebar closed. Space hides the navigation
+    // bar, so its action must come from the independent toolbar.
+    const actions = options.headerShown === false ? bottom : trailing;
+    actions.unshift({
+      type: "item",
+      id: "workspace-compose",
+      title: railCompose.label,
+      icon: { type: "sfSymbol", name: "square.and.pencil" },
+      axisBehavior: "verticalPreferred",
+      visibilityPriority: "high",
+      onPress: railCompose.onPress,
+    });
+  }
   // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width
   // primary column draws a horizontal bar beside the detail column's vertical one. The first
   // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
@@ -299,7 +315,7 @@ export function V5StackHeader(props: {
             ? item.width
             : 0
           : // The keyboard dismiss rides the vertical bar, not beside the title.
-            item.id === "dismiss-keyboard"
+            item.id === "dismiss-keyboard" || (railCompose && item.id === "workspace-compose")
             ? 0
             : BAR_BUTTON_WIDTH),
       0,

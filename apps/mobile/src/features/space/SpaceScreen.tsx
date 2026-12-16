@@ -11,6 +11,7 @@ import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
+import { scopedProjectKey } from "../../lib/scopedEntities";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadUndoNotice } from "../home/thread-undo-notice";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
@@ -35,7 +36,13 @@ function sceneContent(groups: readonly SpaceGroup[], untitled: string) {
         ...(activity ? { activity } : {}),
       };
     });
-    return { key, title: title.trim() || untitled, avatar: leadAvatar(lead.thread.id), agents };
+    return {
+      key,
+      projectKey: scopedProjectKey(lead.thread.environmentId, lead.thread.projectId),
+      title: title.trim() || untitled,
+      avatar: leadAvatar(lead.thread.id),
+      agents,
+    };
   });
   return { rooms, conversations };
 }
@@ -46,7 +53,7 @@ export function SpaceScreen() {
   const web = useRef<WebView<object>>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [menu, setMenu] = useState<Selection | null>(null);
-  const groups = useSpaceThreads();
+  const { groups, icons } = useSpaceThreads();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const foreground = useAppActive();
@@ -71,6 +78,13 @@ export function SpaceScreen() {
     ? JSON.stringify({ ...viewport, ...sceneContent(groups, untitled) } satisfies SpaceSnapshot)
     : null;
   const [source] = useState(() => ({ html: spaceDocument(spaceScript) }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish project artwork separately so status changes never resend the image bytes.
+  useEffect(() => {
+    if (status === "ready")
+      web.current?.injectJavaScript(
+        "T3SpaceStream.setIcons(" + JSON.stringify([...icons]) + ");true;",
+      );
+  }, [icons, status]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronize the local renderer, retaining the selected team through the server's optimistic removal.
   useEffect(() => {
     if (status !== "ready") return;

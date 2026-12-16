@@ -1,11 +1,12 @@
 export interface SpaceAgent {
   readonly key: string;
   readonly title: string;
-  readonly state: "working" | "idle" | "attention";
+  readonly state: "working" | "idle" | "attention" | "done";
   readonly activity?: string;
 }
 export interface SpaceRoom {
   readonly avatar: number;
+  readonly projectKey: string;
   readonly key: string;
   readonly title: string;
   readonly agents: readonly SpaceAgent[];
@@ -58,12 +59,13 @@ export function parseSpaceEvent(data: string) {
 export function spaceDocument(script: string) {
   const safe = script.replace(/<\/script/gi, "<\\/script");
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;color:#192437;overflow:hidden;background:#f9f9ff}
 #scroll{position:absolute;inset:0;overflow:auto;scrollbar-width:none;overscroll-behavior:none;overflow-anchor:none;touch-action:pan-x pan-y}
-#floor{position:relative;overflow:clip;background-image:repeating-linear-gradient(22deg,#dfe6f0 0 .75px,transparent 1px 70px),repeating-linear-gradient(-31deg,#dfe6f0 0 .75px,transparent 1px 63px)}
+#floor{position:relative;overflow:clip}
+#grid{position:absolute;left:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1px),#dfe6f0 50%,transparent calc(50% + 1px)) center top/186px 76px,linear-gradient(to top left,transparent calc(50% - 1px),#dfe6f0 50%,transparent calc(50% + 1px)) center top/122px 74px}
 #people{position:absolute;inset:0;pointer-events:none;z-index:2}
 canvas{display:block;position:absolute;top:0;left:0;pointer-events:none;z-index:1}
 button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font:inherit}
@@ -78,9 +80,10 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 .pad:not(.cluster),.satellite{border:1.6px solid color-mix(in srgb,var(--color) 72%, transparent);border-radius:50%;background:color-mix(in srgb,var(--wash) 81%, transparent);transform-origin:center}
 .satellite{position:absolute;left:0;width:100%}
 .pad:not(.cluster)::before,.satellite::before{content:"";position:absolute;inset:6px 9px;border:1px solid color-mix(in srgb,var(--color) 50%, transparent);border-radius:50%}
-.plate{position:absolute;display:flex;align-items:center;gap:8px;left:50%;bottom:-7px;transform:translateX(-50%);transform-origin:bottom;width:max-content;font-size:17px;letter-spacing:-.32px;font-weight:700;border:2px solid var(--color);height:38px;border-radius:20px;padding:3px 14px 3px 4px;max-width:292px;background:white;box-shadow:0 2px 0 #203f632c}
+.plate{position:absolute;display:flex;align-items:center;gap:8px;left:50%;bottom:-7px;transform:translateX(-50%);transform-origin:top;width:max-content;font-size:17px;letter-spacing:-.32px;font-weight:700;border:2px solid var(--color);height:38px;border-radius:20px;padding:3px 14px 3px 4px;max-width:292px;background:white;box-shadow:0 2px 0 #203f632c}
 .plate span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plate svg{width:27px;height:27px;flex:none;background:var(--color);border-radius:50%;padding:4px}
+.plate img{width:26px;height:26px;flex:none;border-radius:5px;object-fit:contain;margin-left:2px}
+.plate img[hidden]+span{margin-left:10px}
 .pad:active .plate{background:var(--wash)}
 .person{left:0;top:0;pointer-events:auto;display:flex;align-items:flex-start;justify-content:center;width:55px;height:77px;transform-origin:50% 100%;background:transparent;contain:layout style}
 .person span{pointer-events:none;position:absolute;bottom:65px;padding:7px 11px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;background:white;box-shadow:0 2px 9px #202d4824;border-radius:16px;font-size:13px;font-weight:640}
@@ -88,6 +91,13 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 .person.duo span{max-width:96px}
 .person span:empty{display:none}
 .person .ask{box-shadow:none;background:transparent;font-size:34px;font-weight:900;color:#ffad0c;line-height:1.05;padding:2px;-webkit-text-stroke:4px white;paint-order:stroke fill;filter:drop-shadow(0 2px 3px #98690035)}
+.person .done{width:40px;height:40px;overflow:visible;border-radius:50%;padding:0;background:linear-gradient(#40db9f,#00976d);border:3px solid white;box-shadow:0 3px 6px #07584242,0 0 14px #12e694ad;display:grid;place-items:center;font-size:0;animation:arrive .54s cubic-bezier(.2,1.65,.4,1)}
+.person .done::before{content:"";width:17px;height:9px;border-left:4px solid white;border-bottom:4px solid white;border-radius:2px;transform:translateY(-2px) rotate(-45deg)}
+.person .done::after{content:"";position:absolute;inset:-6px;border:2px solid #13d598;opacity:0;border-radius:50%;animation:shine 2.4s ease-out 3}
+@keyframes arrive{from{opacity:0;transform:translateY(11px) scale(.3)}}
+@keyframes shine{0%{opacity:.85;transform:scale(.86)}45%,100%{opacity:0;transform:scale(1.5)}}
+.reduced .person .done,.reduced .person .done::after{animation:none}
+.reduced .person .done::after{display:none}
 .person .sleep{background:none;box-shadow:none;letter-spacing:2px;font-size:16px;transform:rotate(-19deg);color:#687398}
 .person .task{padding:3px 7px;color:var(--color);letter-spacing:1px}
 .person.compact{height:54px}
@@ -102,7 +112,7 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 <g class="grid" fill="currentColor" stroke="none"><rect x="1.5" y="1.5" width="6.5" height="6.5" rx="1.2"/><rect x="12" y="1.5" width="6.5" height="6.5" rx="1.2"/><rect x="1.5" y="12" width="6.5" height="6.5" rx="1.2"/><rect x="12" y="12" width="6.5" height="6.5" rx="1.2"/></g>
 <g class="focus"><circle cx="8.5" cy="8.5" r="6.75"/><path d="M13.5 13.5L18 18M5.5 8.5H11.5M8.5 5.5V11.5"/></g>
 </svg></button>
-<div id="scroll"><div id="floor"><canvas aria-hidden="true"></canvas><div id="people"></div></div></div><script>
+<div id="scroll"><div id="floor"><div id="grid" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div id="people"></div></div></div><script>
 function failed(){window.ReactNativeWebView.postMessage('{"type":"error"}')}
 window.addEventListener("error",failed);window.addEventListener("unhandledrejection",failed);
 ${safe}

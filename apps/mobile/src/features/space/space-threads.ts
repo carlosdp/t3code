@@ -5,6 +5,7 @@ import {
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
+  hasUnseenCompletion,
   resolveThreadListRowStatus,
   resolveThreadRequest,
   type ThreadListStatus,
@@ -17,7 +18,7 @@ import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 export interface SpaceMember {
   readonly key: string;
   readonly thread: EnvironmentThreadShell;
-  readonly state: "idle" | "working" | "attention";
+  readonly state: "idle" | "working" | "attention" | "done";
   readonly activity?: string;
 }
 
@@ -28,7 +29,7 @@ export interface SpaceGroup {
   readonly members: readonly SpaceMember[];
 }
 
-const rank = { attention: 0, working: 1, idle: 2 };
+const rank = { attention: 0, working: 1, done: 2, idle: 3 };
 const EMPTY_MEMBERS: readonly SpaceMember[] = [];
 
 function compareStrings(left: string, right: string) {
@@ -67,6 +68,7 @@ function sameSpaceMember(left: SpaceMember, right: SpaceMember): boolean {
     left.state === right.state &&
     left.activity === right.activity &&
     left.thread.title === right.thread.title &&
+    left.thread.projectId === right.thread.projectId &&
     (a === b ||
       (a?.at === b?.at && a?.threadId === b?.threadId && a?.environmentId === b?.environmentId))
   );
@@ -141,14 +143,21 @@ export function selectSpaceGroups(input: {
   readonly environmentId: EnvironmentId | null;
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly now: string;
+  readonly syncingEnvironments: ReadonlySet<EnvironmentId>;
   readonly activity: (
     status: ThreadListStatus,
     thread: EnvironmentThreadShell,
+    unread: boolean,
   ) => string | undefined;
 }): readonly SpaceGroup[] {
-  const member = (thread: EnvironmentThreadShell): SpaceMember => {
+  const member = (thread: EnvironmentThreadShell, lead: boolean): SpaceMember => {
     const status = resolveThreadListRowStatus(thread);
-    const activity = input.activity(status, thread);
+    const unread =
+      lead &&
+      status === "ready" &&
+      !input.syncingEnvironments.has(thread.environmentId) &&
+      hasUnseenCompletion(thread);
+    const activity = input.activity(status, thread, unread);
     const working = status === "working" || status === "preparing" || status === "waiting";
     const attention =
       status === "input" ||
@@ -160,7 +169,7 @@ export function selectSpaceGroups(input: {
     return {
       key: scopedThreadKey(thread.environmentId, thread.id),
       thread,
-      state: attention ? "attention" : working ? "working" : "idle",
+      state: attention ? "attention" : working ? "working" : unread ? "done" : "idle",
       ...(activity ? { activity } : {}),
     };
   };
@@ -225,13 +234,15 @@ export function selectSpaceGroups(input: {
     visibleLeadThreads = leadThreads.filter((thread) => listed.has(thread));
   }
 
-  const leads = visibleLeadThreads.map(member).sort((left, right) => {
-    return (
-      rank[left.state] - rank[right.state] ||
-      compareStrings(right.thread.updatedAt, left.thread.updatedAt) ||
-      byCreation(left, right)
-    );
-  });
+  const leads = visibleLeadThreads
+    .map((thread) => member(thread, true))
+    .sort((left, right) => {
+      return (
+        rank[left.state] - rank[right.state] ||
+        compareStrings(right.thread.updatedAt, left.thread.updatedAt) ||
+        byCreation(left, right)
+      );
+    });
 
   return leads.map((lead) => {
     const rootChildren = children.get(lead.thread.environmentId)?.get(lead.thread.id);
@@ -254,7 +265,7 @@ export function selectSpaceGroups(input: {
           child.remoteWorking ||
           resolveThreadRequest(child) !== null
         ) {
-          members.push(member(child));
+          members.push(member(child, false));
         }
       }
     }

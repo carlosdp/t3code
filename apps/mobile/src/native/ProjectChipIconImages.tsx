@@ -4,16 +4,20 @@ import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { useRef, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
-import Svg, { Rect, Text } from "react-native-svg";
+import Svg, { Path, Rect, Text } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
 import { countGlyphs, projectIconColorClassNames, type ProjectIconGlyph } from "../lib/projectIcon";
 
 const TILE_SIZE = 48;
 
+export type TileGlyph =
+  | ProjectIconGlyph
+  | { readonly kind: "bubble"; readonly color: ProjectIconColor };
+
 interface PendingTile {
   readonly key: string;
-  readonly glyph: ProjectIconGlyph;
+  readonly glyph: TileGlyph;
   readonly promise: Promise<string>;
   readonly resolve: (uri: string) => void;
   readonly reject: () => void;
@@ -23,14 +27,17 @@ const tiles = new Map<string, PendingTile>();
 let pendingTiles: ReadonlyArray<PendingTile> = [];
 const listeners = new Set<() => void>();
 
-export function projectGlyphKey(glyph: ProjectIconGlyph): string {
+export function projectGlyphKey(glyph: TileGlyph): string {
   return JSON.stringify(
-    glyph.kind === "emoji" ? ["emoji", glyph.emoji] : ["monogram", glyph.text, glyph.color],
+    glyph.kind === "emoji"
+      ? ["emoji", glyph.emoji]
+      : [glyph.kind, glyph.kind === "monogram" ? glyph.text : "", glyph.color],
   );
 }
 
-function decodeGlyphKey(key: string): ProjectIconGlyph {
+function decodeGlyphKey(key: string): TileGlyph {
   const [kind, text, color] = JSON.parse(key) as [string, string, ProjectIconColor];
+  if (kind === "bubble") return { kind, color };
   return kind === "emoji" ? { kind: "emoji", emoji: text } : { kind: "monogram", text, color };
 }
 
@@ -125,11 +132,26 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
           >
             {props.tile.glyph.emoji}
           </Text>
+        ) : props.tile.glyph.kind === "bubble" ? (
+          <BubbleTile color={props.tile.glyph.color} />
         ) : (
           <MonogramTile text={props.tile.glyph.text} color={props.tile.glyph.color} />
         )}
       </Svg>
     </View>
+  );
+}
+
+function BubbleTile(props: { readonly color: ProjectIconColor }) {
+  const foreground = useResolveClassNames(projectIconColorClassNames(props.color).text);
+  return (
+    <Path
+      d="M12 6H36Q45 6 45 15V27Q45 36 36 36H24L12 44V36Q3 36 3 27V15Q3 6 12 6Z"
+      fill="none"
+      stroke={String(foreground.color)}
+      strokeLinejoin="round"
+      strokeWidth={3.5}
+    />
   );
 }
 

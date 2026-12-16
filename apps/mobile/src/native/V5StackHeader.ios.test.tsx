@@ -28,6 +28,47 @@ vi.mock("react-native-screens", () => ({
 }));
 
 import { V5StackHeader } from "./V5StackHeader.ios";
+import { NativeWorkspaceTabActivityContext } from "./v5-workspace-context";
+
+it("keeps one New chat action on the Duo rail when switching between columns and Space", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const onPress = vi.fn();
+  const activity = {
+    active: true,
+    isActive: () => true,
+    railCompose: { label: "New chat", onPress },
+  };
+  try {
+    for (const [column, headerShown, placement] of [
+      ["primary", true, null],
+      ["detail", true, "trailingItems"],
+      [undefined, false, "toolbarItems"],
+      [undefined, true, "trailingItems"],
+    ] as const) {
+      act(() =>
+        root.render(
+          <NativeWorkspaceTabActivityContext value={activity}>
+            <V5StackHeader
+              canGoBack={false}
+              {...(column && { column })}
+              options={{ headerShown }}
+            />
+          </NativeWorkspaceTabActivityContext>,
+        ),
+      );
+      for (const slot of ["trailingItems", "toolbarItems"] as const) {
+        const items = bridge.ios?.[slot] ?? [];
+        expect(items).toHaveLength(slot === placement ? 1 : 0);
+        if (slot === placement)
+          expect(items[0]).toMatchObject({ axisBehavior: "verticalPreferred", onPress });
+      }
+    }
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
 
 it.each(["leadingItems", "trailingItems", "toolbarItems"] as const)(
   "updates native enabled state after permissions change in %s",

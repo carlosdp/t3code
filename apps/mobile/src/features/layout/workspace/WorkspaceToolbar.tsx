@@ -1,5 +1,4 @@
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useActiveNewTask } from "../../../state/active-new-task";
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { useFocusEffect, useIsFocused, useNavigationState } from "@react-navigation/native";
 import { use, useCallback, useEffect, useRef } from "react";
@@ -37,16 +36,12 @@ export function WorkspaceToolbar(props: {
   const gt = useGT();
   const m = useMessages();
   const workspace = useWorkspaceTabs()!;
-  const activeNewTask = useActiveNewTask();
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
   const floatingTabs = useFloatingWorkspaceTabs();
   const duoSearch = NATIVE_LIQUID_GLASS_SUPPORTED && isDuoDevice(deviceType);
   const bottomSearch = duoSearch && sidebarTabs !== "picker";
   const compose = useWorkspaceCompose();
-  // The folded Duo has no tab dock, so compose sits in the list's bar.
-  const nativeToolbarCompose =
-    deviceType === "duo-folded" && compose !== null && activeNewTask === null;
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const focused = useIsFocused();
   const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
@@ -143,17 +138,6 @@ export function WorkspaceToolbar(props: {
     return () => cancelAnimationFrame(frame);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Moving the search bar to the bottom toolbar restores its focus and query.
   }, [restoreSearch, tabActive, bottomSearch]);
-  const bottomCompose =
-    deviceType === "duo-unfolded" && bottomSearch && searchVisible && compose !== null;
-  const composeButton = (
-    <Toolbar.Button
-      identifier="workspace-compose"
-      accessibilityLabel={compose?.label}
-      icon="square.and.pencil"
-      onPress={compose?.onPress}
-      separateBackground
-    />
-  );
   const headerComposeButton =
     compose !== null &&
     !isDuoDevice(deviceType) &&
@@ -228,19 +212,15 @@ export function WorkspaceToolbar(props: {
       {workspace.settingsOpen ? (
         <Toolbar placement="right">
           {searchButton}
-          {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
           {createNativeHeaderMenu(settingsMenu)}
-          {nativeToolbarCompose ? composeButton : null}
           {headerComposeButton}
         </Toolbar>
       ) : (
         <Toolbar placement="right">
           {searchButton}
-          {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
           {selectedTab === "threads" && searchHistory.menu
             ? createNativeHeaderMenu(searchHistory.menu)
             : null}
-          {nativeToolbarCompose ? composeButton : null}
           {headerComposeButton}
           {NATIVE_LIQUID_GLASS_SUPPORTED ? null : (
             <Toolbar.Button
@@ -254,8 +234,6 @@ export function WorkspaceToolbar(props: {
       <Toolbar placement="bottom">
         {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
         {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
-        {bottomCompose ? <Toolbar.Spacer width={0} /> : null}
-        {bottomCompose ? composeButton : null}
       </Toolbar>
     </>
   );

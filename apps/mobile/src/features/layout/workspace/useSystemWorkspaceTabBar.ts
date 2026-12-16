@@ -30,12 +30,13 @@ export function useSidebarWorkspaceTabs(): "picker" | "toolbar" | null {
 export function useCompactWorkspaceTabs() {
   const { layout } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
+  const metrics = useNativeLayoutMetrics();
   // The compact glass picker reserves the trailing edge for a separate compose button.
   return (
     Platform.OS === "ios" &&
     deviceType !== "pad" &&
     !layout.usesSplitView &&
-    !isDuoDevice(deviceType)
+    (!isDuoDevice(deviceType) || metrics?.verticalBarEdge === "none")
   );
 }
 

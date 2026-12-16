@@ -6,13 +6,9 @@ import { makeStage } from "./space-stage";
 import type { SpaceAgent, SpaceRoom, SpaceSnapshot } from "./space-document";
 
 import { teams } from "./teams";
-const icons = [
-  "M-5 -5H5Q8 -5 8 -2V4Q8 7 5 7H-5Q-8 7 -8 4V-2Q-8 -5 -5 -5Z M0 -5V-8 M-10 -1V3 M10 -1V3 M-3 1v.4 M3 1v.4",
-  "M-8 -3V-7H-4 M4 -7H8V-3 M8 3V7H4 M-4 7H-8V3 M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
-  "M-7 -1A7 7 0 1 1 -6 4 M-7 -1L-9 -5M-7 -1L-3 -3 M-2 -3L3 0L-2 3Z",
-  "M-4 -8H4 M-2 -8V-3L-8 6Q-8 8 -6 8H6Q8 8 8 6L2 -3V-8M-5 2H5",
-];
+const labVariants = 4;
 const pitch = 402;
+const rowGap = 84;
 const maxActorPool = 320;
 const maxLabPool = 36;
 const maxPersonDomPool = 320;
@@ -29,8 +25,6 @@ type Bay = Position & {
   tint: number;
   index: number;
   height: number;
-  col: number;
-  row: number;
   baseX: number;
   baseY: number;
   seenStamp: number;
@@ -71,11 +65,11 @@ type PersonDom = {
 type RingDom = {
   ring: HTMLButtonElement;
   plate: HTMLDivElement;
-  path: SVGPathElement;
+  icon: HTMLImageElement;
+  iconSource?: string;
   title: HTMLSpanElement;
   extra: number;
   teamIdx: number;
-  variant: number;
   ringHeight: number;
   ringX: number;
   ringY: number;
@@ -178,6 +172,7 @@ function makeScene() {
   const scroll = document.getElementById("scroll")!;
   const peopleLayer = document.getElementById("people")!;
   const floor = document.getElementById("floor")!;
+  const grid = document.getElementById("grid")!;
   const zoomButton = document.querySelector<HTMLButtonElement>("#zoom")!;
   const empty = document.createElement("div");
   empty.style.cssText =
@@ -190,12 +185,13 @@ function makeScene() {
   const seen = new Map<string, string>();
   const models = new Map<string, MountedModel>();
   const roomMap = new Map<string, SpaceRoom>();
+  let icons = new Map<string, string>();
   const agentRefs = new Map<string, { bay: Bay; index: number }>();
   const ringToBay = new WeakMap<HTMLButtonElement, Bay>();
   const personToKey = new WeakMap<HTMLButtonElement, string>();
 
   const actorPools: PooledActor[][] = Array.from({ length: teams.length * 6 * 2 }, () => []);
-  const labPools: PooledLab[][] = Array.from({ length: teams.length * icons.length * 2 }, () => []);
+  const labPools: PooledLab[][] = Array.from({ length: teams.length * labVariants * 2 }, () => []);
   const personDomPool: PersonDom[] = [];
   const ringDomPool: RingDom[] = [];
   let pooledActorCount = 0;
@@ -223,11 +219,11 @@ function makeScene() {
     serial = 0;
   let columns = 1;
   let colBays: Bay[][] = [];
-  let colHeightSum: number[] = [];
-  let curTopOff = 0,
-    curRowGap = 0,
-    prevTopOff = 0,
-    prevRowGap = 0;
+  let mapHeight = 0;
+  let topOffset = 0;
+  let gridScaleDrawn = 0,
+    gridX = NaN,
+    gridY = NaN;
   let layoutBuilt = false,
     rendered = false,
     layoutDirty = true,
@@ -245,13 +241,11 @@ function makeScene() {
     last = 0,
     lastAnim = -1,
     animTime = 0,
-    awakeUntil = 0,
     renderStamp = 0;
-  let nap: number | undefined;
   const seconds = () => performance.now() / 1000;
 
   const bayX = (bay: Bay) => (settling ? bay.x : bay.baseX);
-  const bayY = (bay: Bay) => (settling ? bay.y : bay.baseY + curTopOff + bay.row * curRowGap);
+  const bayY = (bay: Bay) => (settling ? bay.y : bay.baseY + topOffset);
 
   function ensureLayout() {
     if (!layoutDirty || !width || !height) return;
@@ -268,7 +262,7 @@ function makeScene() {
       for (const bay of bays.values()) {
         if (Number.isFinite(bay.baseY)) {
           bay.x = bay.baseX;
-          bay.y = bay.baseY + prevTopOff + bay.row * prevRowGap;
+          bay.y = bay.baseY + topOffset;
         }
       }
     }
@@ -283,7 +277,6 @@ function makeScene() {
       ),
     );
     colBays = Array.from({ length: columns }, () => []);
-    colHeightSum = Array<number>(columns).fill(0);
     const colHeights = Array<number>(columns).fill(0);
     for (const bay of bays.values()) {
       let col = 0;
@@ -295,26 +288,34 @@ function makeScene() {
           col = c;
         }
       }
-      const list = colBays[col]!;
-      bay.col = col;
-      bay.row = list.length;
       bay.baseX =
         (col + 0.5 - columns / 2) * pitch + (columns === 1 ? (bay.index % 2 ? 17 : -17) : 0);
-      bay.baseY = colHeightSum[col]! + bay.height / 2;
-      list.push(bay);
-      colHeightSum[col] = colHeightSum[col]! + bay.height;
-      colHeights[col] = minH + bay.height + 48;
+      bay.baseY = minH + bay.height / 2;
+      colBays[col]!.push(bay);
+      colHeights[col] = minH + bay.height + rowGap;
     }
+    mapHeight = Math.max(...colHeights);
+    // Size the grid once in floor units. Its margins cover the viewport even at minimum zoom.
+    const margin = Math.ceil(height / gridScale);
+    grid.style.width =
+      2 *
+        Math.ceil(
+          Math.max(
+            width / gridScale,
+            (columns * pitch) / 2 + Math.max(insetLeft, insetRight) / gridScale,
+          ),
+        ) +
+      "px";
+    grid.style.height = mapHeight + margin * 2 + "px";
+    grid.style.top = -margin + "px";
+    grid.style.transformOrigin = "50% " + margin + "px";
     layoutBuilt = true;
     if (canBlend) {
       const topPx = (snapshot?.top ?? 0) + Math.max(60, 50 * scale);
-      const padding = Math.max(0, (0.88 - scale) * 57);
-      const rowGapPx = padding + Math.max(46, 48 * scale);
       const nextTopOff = topPx / scale;
-      const nextRowGap = rowGapPx / scale;
       let needsSettle = false;
       for (const bay of bays.values()) {
-        const ty = bay.baseY + nextTopOff + bay.row * nextRowGap;
+        const ty = bay.baseY + nextTopOff;
         if (!Number.isFinite(bay.y)) {
           bay.x = bay.baseX;
           bay.y = ty;
@@ -360,7 +361,7 @@ function makeScene() {
     side: number,
     dense: boolean,
   ) {
-    const poolKey = (teamIdx * icons.length + variant) * 2 + (side > 0 ? 1 : 0);
+    const poolKey = (teamIdx * labVariants + variant) * 2 + (side > 0 ? 1 : 0);
     const bucket = labPools[poolKey]!;
     const pooled = bucket.pop();
     if (pooled) {
@@ -416,22 +417,13 @@ function makeScene() {
     };
   }
 
-  function acquireRingDom(
-    frag: DocumentFragment,
-    teamIdx: number,
-    variant: number,
-    extra: number,
-  ): RingDom {
+  function acquireRingDom(frag: DocumentFragment, teamIdx: number, extra: number): RingDom {
     if (extra === 0) {
       const dom = ringDomPool.pop();
       if (dom) {
         if (dom.teamIdx !== teamIdx) {
           dom.teamIdx = teamIdx;
           setTeamVars(dom.ring, teams[teamIdx]!);
-        }
-        if (dom.variant !== variant) {
-          dom.variant = variant;
-          dom.path.setAttribute("d", icons[variant]!);
         }
         frag.append(dom.ring);
         return dom;
@@ -451,29 +443,24 @@ function makeScene() {
     }
     const plate = document.createElement("div");
     plate.className = "plate";
-    const namespace = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(namespace, "svg");
-    svg.setAttribute("viewBox", "-11 -11 22 22");
-    const path = document.createElementNS(namespace, "path");
-    path.setAttribute("d", icons[variant]!);
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "white");
-    path.setAttribute("stroke-width", "2");
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-    svg.append(path);
+    const icon = document.createElement("img");
+    icon.alt = "";
+    icon.draggable = false;
+    icon.hidden = true;
+    icon.onerror = () => {
+      icon.hidden = true;
+    };
     const title = document.createElement("span");
-    plate.append(svg, title);
+    plate.append(icon, title);
     ring.append(plate);
     frag.append(ring);
     return {
       ring,
       plate,
-      path,
+      icon,
       title,
       extra,
       teamIdx,
-      variant,
       ringHeight: NaN,
       ringX: NaN,
       ringY: NaN,
@@ -487,8 +474,17 @@ function makeScene() {
     };
   }
 
+  function updateIcon(dom: RingDom, room: SpaceRoom) {
+    const source = icons.get(room.projectKey);
+    if (dom.iconSource === source) return;
+    dom.iconSource = source;
+    dom.icon.hidden = !source;
+    if (source) dom.icon.src = source;
+    else dom.icon.removeAttribute("src");
+  }
+
   function mount(bay: Bay, frag: DocumentFragment, buttons: DocumentFragment): MountedModel {
-    const variant = bay.index % icons.length;
+    const variant = bay.index % labVariants;
     const teamIdx = Math.floor(bay.room.avatar / 6);
     const side = bay.index % 2 ? 1 : -1;
     const agents = bay.room.agents;
@@ -497,7 +493,8 @@ function makeScene() {
     const root = node(stage.world);
     const labPool = acquireLab(root, bay.tint, variant, side, dense);
     const extra = overflow(total);
-    const ringDom = acquireRingDom(frag, bay.tint, variant, extra);
+    const ringDom = acquireRingDom(frag, bay.tint, extra);
+    updateIcon(ringDom, bay.room);
     ringToBay.set(ringDom.ring, bay);
     const berthSide = -side;
     const people: MountedPerson[] = Array.from({ length: total });
@@ -618,11 +615,17 @@ function makeScene() {
       x = bx + person.ox;
       y = by + person.oy;
       let facing =
-        agent.state === "attention" ? 0 : (desk?.rotation.y ?? -Math.sign(person.ox) * 0.36);
+        agent.state === "attention" || agent.state === "done"
+          ? 0
+          : (desk?.rotation.y ?? -Math.sign(person.ox) * 0.36);
       let pose: Pose = agent.state;
       message =
         agent.state === "attention" ? "!" : agent.state === "working" ? (agent.activity ?? "") : "";
       style = agent.state === "attention" ? "ask" : "";
+      if (agent.state === "done") {
+        message = "✓";
+        style = "done";
+      }
       if (message && !style && (overview || (dense && highlighted !== agent))) {
         message = "•••";
         style = "task";
@@ -651,6 +654,7 @@ function makeScene() {
         pose = leave > 0 ? "walk" : "pack";
         facing = leave > 0 ? direction * 2.28 : (i % 2 ? -direction : direction) * 1.08;
         message = "";
+        style = "";
       } else if (!snapshot.reduced) {
         const visit = visits.get(agent.key);
         const host = visit && positions.get(visit.target);
@@ -855,7 +859,7 @@ function makeScene() {
       endY: selected ? midY() : y,
     };
     pinch = undefined;
-    wake(2);
+    requestTick();
   }
   zoomButton.onclick = () =>
     focus((glide ? glide.to === gridScale : overview) ? closeScale : gridScale);
@@ -894,6 +898,7 @@ function makeScene() {
     };
   }
   let suppressClick = false;
+  let pinchChanged = false;
   scroll.addEventListener(
     "touchstart",
     (event) => {
@@ -929,14 +934,15 @@ function makeScene() {
       Math.min(Math.max(1.85, closeScale * 1.85), (scale * point.distance) / pinch.distance),
     );
     pinch.distance = point.distance;
-    wake();
+    pinchChanged = true;
+    requestTick();
   }
   function release() {
     scroll.removeEventListener("touchmove", movePinch);
     if (!pinch || pinch.released) return;
     // Apply the final touch sample even if touchend arrived before the next animation frame.
     pinch.released = true;
-    wake(1);
+    requestTick();
   }
   scroll.addEventListener("touchend", release);
   scroll.addEventListener("touchcancel", release);
@@ -1009,15 +1015,9 @@ function makeScene() {
     }
 
     ensureLayout();
-    const padding = Math.max(0, (0.88 - scale) * 57);
     const topPx = snapshot.top + Math.max(60, 50 * scale);
-    const rowGapPx = padding + Math.max(46, 48 * scale);
-    curTopOff = topPx / scale;
-    curRowGap = rowGapPx / scale;
-    prevTopOff = curTopOff;
-    prevRowGap = curRowGap;
+    topOffset = topPx / scale;
 
-    let moving = departing.size > 0;
     if (settling) {
       if (snapshot.reduced || pinch || glide) {
         settling = false;
@@ -1026,7 +1026,7 @@ function makeScene() {
         let stillSettling = false;
         for (const bay of bays.values()) {
           const x = bay.baseX;
-          const y = bay.baseY + curTopOff + bay.row * curRowGap;
+          const y = bay.baseY + topOffset;
           if (!Number.isFinite(bay.y) || Math.abs(x - bay.x) < 0.12) bay.x = x;
           else bay.x = mix(bay.x, x, blend);
           if (!Number.isFinite(bay.y) || Math.abs(y - bay.y) < 0.12) bay.y = y;
@@ -1034,7 +1034,6 @@ function makeScene() {
           if (bay.x !== x || bay.y !== y) stillSettling = true;
         }
         settling = stillSettling;
-        moving ||= stillSettling;
       }
     }
 
@@ -1086,11 +1085,7 @@ function makeScene() {
     }
 
     center = insetLeft + Math.max(usableWidth, columns * pitch * scale) / 2;
-    let maxStack = topPx;
-    for (let c = 0; c < columns; c++) {
-      const s = topPx + colHeightSum[c]! * scale + colBays[c]!.length * rowGapPx;
-      if (s > maxStack) maxStack = s;
-    }
+    const maxStack = topPx + mapHeight * scale;
     const nextBoardWidth = center * 2 - insetLeft + insetRight;
     const nextFloorHeight = Math.max(height, maxStack + snapshot.bottom);
     const maxScrollLeft = Math.max(0, Math.round(nextBoardWidth) - width);
@@ -1125,6 +1120,12 @@ function makeScene() {
       if (progress === 1) glide = undefined;
     }
 
+    if (scale !== gridScaleDrawn || center !== gridX || topPx !== gridY) {
+      gridScaleDrawn = scale;
+      gridX = center;
+      gridY = topPx;
+      grid.style.transform = `translate(calc(-50% + ${center}px), ${topPx}px) scale(${scale})`;
+    }
     if (nextBoardWidth !== lastBoardWidth) {
       lastBoardWidth = nextBoardWidth;
       floor.style.width = nextBoardWidth + "px";
@@ -1169,7 +1170,7 @@ function makeScene() {
         "translate3d(" + (drawLeft - padX) + "px," + (drawTop - padY) + "px,0)";
     }
     const pan = center - drawLeft - width / 2;
-    const topMargin = padding / 2 + 40 * scale + 15;
+    const topMargin = 40 * scale + 15;
     const bottomMargin = 95 * scale + 25;
     const minVisY = drawTop - padY - topMargin;
     const maxVisY = drawTop + padY + height + bottomMargin;
@@ -1201,13 +1202,13 @@ function makeScene() {
         while (lo < hi) {
           const mid = (lo + hi) >>> 1;
           const bay = list[mid]!;
-          const bottom = (bay.baseY + curTopOff + bay.row * curRowGap + bay.height / 2) * scale;
+          const bottom = (bay.baseY + topOffset + bay.height / 2) * scale;
           if (bottom < minVisY) lo = mid + 1;
           else hi = mid;
         }
         for (let idx = lo; idx < list.length; idx++) {
           const bay = list[idx]!;
-          const cy = (bay.baseY + curTopOff + bay.row * curRowGap) * scale;
+          const cy = (bay.baseY + topOffset) * scale;
           const halfH = (bay.height * scale) / 2;
           if (cy - halfH > maxVisY) break;
           if (Math.abs(bay.baseX * scale + pan) <= maxVisX) {
@@ -1311,21 +1312,20 @@ function makeScene() {
       }
       // Partly visible bays may still have a tappable name above the native dock.
       const hidden =
-        covered(cy + padding / 2 - offset) ||
-        Math.abs(bx * scale + center - left - width / 2) > width / 2;
+        covered(cy - offset) || Math.abs(bx * scale + center - left - width / 2) > width / 2;
       if (ringDom.hidden !== hidden) {
         ringDom.hidden = hidden;
         ringDom.ring.tabIndex = hidden ? -1 : 0;
         ringDom.ring.ariaHidden = hidden ? "true" : null;
       }
-      const ringHeight = bay.height + padding / scale;
+      const ringHeight = bay.height;
       if (ringDom.ringHeight !== ringHeight) {
         ringDom.ringHeight = ringHeight;
         ringDom.ring.style.height = ringHeight + "px";
       }
       updatePlate(ringDom, labelScale, labelWidth);
       const ringX = center + bx * scale - 171;
-      const ringY = cy + (padding - ringHeight) / 2;
+      const ringY = cy - ringHeight / 2;
       const ringScale = exit >= 0 ? scale * (1 - go(exit, 1.56, 2.54)) : scale;
       if (ringDom.ringX !== ringX || ringDom.ringY !== ringY || ringDom.ringScale !== ringScale) {
         ringDom.ringX = ringX;
@@ -1375,7 +1375,6 @@ function makeScene() {
 
     stage.draw();
     rendered = true;
-    return moving || visits.size > 0;
   }
 
   function inBuffer(x: number, y: number) {
@@ -1396,29 +1395,25 @@ function makeScene() {
       !visits.size &&
       !settling;
     if (
-      !pinch &&
+      !pinchChanged &&
+      !pinch?.released &&
       !glide &&
       !refreshPan &&
       !snapshot.reduced &&
       t - last < (fastPan ? 1 / 15 : 1 / 30) - 0.002
     ) {
-      frame = requestAnimationFrame(tick);
+      requestTick();
       return;
     }
     lastScrollY = scrollY;
     scrolling = false;
-    const moving = render(t);
+    pinchChanged = false;
+    render(t);
     if (snapshot.reduced || !bays.size) return;
-    // Give an unattended, stationary map a rest between short ambient gestures.
-    if (glide || moving || t < awakeUntil) frame = requestAnimationFrame(tick);
-    else nap = window.setTimeout(() => wake(2.2), 4400);
+    // Visible labs animate even when the thread snapshot and camera are stationary.
+    if (visibleBays.length || glide || settling || departing.size || visits.size) requestTick();
   }
-  function wake(duration = 0) {
-    if (nap !== undefined) {
-      window.clearTimeout(nap);
-      nap = undefined;
-    }
-    awakeUntil = Math.max(awakeUntil, seconds() + duration);
+  function requestTick() {
     if (!frame) frame = requestAnimationFrame(tick);
   }
   function resize() {
@@ -1476,26 +1471,31 @@ function makeScene() {
     stage.camera.position.setLength(distance);
     stage.camera.far = 2 * distance;
     stage.resize(bufferWidth, bufferHeight, closeScale);
-    wake();
+    requestTick();
   }
   window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", () => wake(5));
+  document.addEventListener("visibilitychange", requestTick);
   scroll.addEventListener(
     "scroll",
     () => {
       scrolling = true;
-      wake(2);
+      requestTick();
     },
     { passive: true },
   );
   canvas.addEventListener("webglcontextlost", () => post({ type: "error" }));
   resize();
   return {
+    setIcons(entries: readonly [string, string][]) {
+      icons = new Map(entries);
+      for (const model of models.values()) updateIcon(model.ringDom, model.bay.room);
+    },
     pause() {
       if (snapshot) snapshot = { ...snapshot, active: false };
     },
     update(next: SpaceSnapshot) {
       const motionChanged = snapshot?.reduced !== next.reduced;
+      if (motionChanged) floor.classList.toggle("reduced", next.reduced);
       if (next.reduced) visits.clear();
       snapshot = next;
       if (insetLeft !== (next.left ?? 0) || insetRight !== (next.right ?? 0)) resize();
@@ -1537,6 +1537,7 @@ function makeScene() {
         } else {
           const model = models.get(key);
           if (model) {
+            if (bay.room.projectKey !== room.projectKey) updateIcon(model.ringDom, room);
             for (let i = 0; i < nextAgents.length; i++) {
               if (motionChanged || prevAgents[i]!.state !== nextAgents[i]!.state) {
                 model.people[i]!.posed = false;
@@ -1573,8 +1574,6 @@ function makeScene() {
           x: index % 2 ? 17 : -17,
           y: NaN,
           height: spacing(room.agents.length),
-          col: 0,
-          row: 0,
           baseX: index % 2 ? 17 : -17,
           baseY: NaN,
           seenStamp: 0,
@@ -1594,7 +1593,7 @@ function makeScene() {
         if (!next.reduced && age >= -5000 && age < 30000)
           visits.set(event.from, { target: event.to, start: seconds() });
       }
-      wake(9);
+      requestTick();
     },
     depart(key: string) {
       const bay = bays.get(key);
@@ -1602,7 +1601,7 @@ function makeScene() {
         bay.departure = { start: seconds(), removed: false };
         departing.add(key);
       }
-      wake(5);
+      requestTick();
     },
   };
 }
@@ -1610,6 +1609,9 @@ let scene: ReturnType<typeof makeScene>;
 export function start() {
   scene = makeScene();
   post({ type: "ready" });
+}
+export function setIcons(entries: readonly [string, string][]) {
+  scene.setIcons(entries);
 }
 export function update(snapshot: SpaceSnapshot) {
   scene.update(snapshot);

@@ -1,6 +1,6 @@
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
@@ -11,6 +11,7 @@ const remote = EnvironmentId.make("remote");
 const root = makeThreadShellFixture({ environmentId: local, id: ThreadId.make("root") });
 const options = {
   deniedEnvironments: new Set<EnvironmentId>(),
+  syncingEnvironments: new Set<EnvironmentId>(),
   delegatedUnderParent: new Set<string>(),
   environmentId: null,
   scopedProjectKeys: null,
@@ -67,4 +68,33 @@ it("resurfaces a snoozed chat at its deadline or immediately for an approval", (
   expect(
     selectSpaceGroups({ ...input, threads: [{ ...thread, hasPendingApprovals: true }] }),
   ).toMatchObject([{ lead: { state: "attention" } }]);
+});
+
+it("shows Done only for an unread, confirmed completion and clears it after visiting", () => {
+  const completedAt = "2026-01-01T00:04:00.000Z";
+  const thread = makeThreadShellFixture({
+    environmentId: local,
+    lastVisitedAt: options.now,
+    latestRun: {
+      runId: RunId.make("run"),
+      status: "completed",
+      requestedAt: options.now,
+      startedAt: options.now,
+      completedAt,
+      assistantMessageId: null,
+    },
+  });
+  const input = { ...options, threads: [thread] };
+  expect(selectSpaceGroups(input)[0]?.lead.state).toBe("done");
+  expect(
+    selectSpaceGroups({ ...input, syncingEnvironments: new Set([local]) })[0]?.lead.state,
+  ).toBe("idle");
+  expect(
+    selectSpaceGroups({ ...input, threads: [{ ...thread, lastVisitedAt: completedAt }] })[0]?.lead
+      .state,
+  ).toBe("idle");
+  expect(
+    selectSpaceGroups({ ...input, threads: [{ ...thread, hasPendingApprovals: true }] })[0]?.lead
+      .state,
+  ).toBe("attention");
 });

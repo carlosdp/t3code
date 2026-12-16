@@ -5,19 +5,39 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { AuthOrchestrationReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
+import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { useNowAfter } from "../../lib/clock";
+import { downscaleProjectFavicon } from "../../lib/projectFaviconDatabaseCache";
+import {
+  projectAutoMonogram,
+  resolveProjectIconGlyph,
+  resolveProjectIconSymbol,
+} from "../../lib/projectIcon";
 import { scopedProjectKey } from "../../lib/scopedEntities";
+import {
+  projectGlyphImageAtom,
+  projectGlyphKey,
+  type TileGlyph,
+} from "../../native/ProjectChipIconImages";
+import { projectFaviconUrlAtom } from "../../state/assets";
 import { environmentProjects } from "../../state/projects";
 import { environmentSession } from "../../state/session";
-import { environmentThreadShells } from "../../state/threads";
+import { environmentThreadShells, staleThreadRowEnvironmentIdsAtom } from "../../state/threads";
 import { useHomeListOptions } from "../home/home-list-options";
-import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
+import {
+  buildHomeProjectScopes,
+  homeProjectIconFallbacksByKey,
+  resolveHomeProjectFilterScope,
+} from "../home/homeThreadList";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { threadRowStatusLabel } from "../threads/thread-list-items";
 import {
   isSpaceCandidate,
@@ -117,7 +137,7 @@ function useSpaceScope() {
     [environmentId, selectedProjectKey, projectGroupingMode],
   );
   const scopedProjectKeys = useAtomValue(scopedProjectKeysAtom);
-  return { environmentId, scopedProjectKeys };
+  return { environmentId, scopedProjectKeys, projectGroupingMode };
 }
 
 function useSpaceNow(): string {
@@ -133,22 +153,28 @@ function useSpaceNow(): string {
 }
 
 function createActivityResolver(resolve: ReturnType<typeof useMessages>, _locale: string) {
-  const labels = new Map<ThreadListStatus | "goal", string | undefined>();
-  return (status: ThreadListStatus, thread: EnvironmentThreadShell) => {
+  const labels = new Map<ThreadListStatus | "goal" | "done", string | undefined>();
+  return (status: ThreadListStatus, thread: EnvironmentThreadShell, unread: boolean) => {
     const goalActive = status === "working" && thread.goal?.status === "active";
-    const key = goalActive ? "goal" : status;
+    const key = unread ? "done" : goalActive ? "goal" : status;
     if (!labels.has(key)) {
-      const label = threadRowStatusLabel(status, { goalActive, unread: false })?.label;
+      const label = threadRowStatusLabel(status, { goalActive, unread })?.label;
       labels.set(key, label == null ? undefined : resolve(label));
     }
     return labels.get(key);
   };
 }
 
-export function useSpaceThreads(): readonly SpaceGroup[] {
+// Large favicons may stay remote in Chats. Only forward local image bytes to the scene.
+const thumbnailAtom = Atom.family((url: string) =>
+  Atom.make(Effect.promise((signal) => downscaleProjectFavicon({ url }, signal).catch(() => null))),
+);
+
+export function useSpaceThreads() {
   const resolve = useMessages();
   const locale = useLocale();
-  const { environmentId, scopedProjectKeys } = useSpaceScope();
+  const { environmentId, scopedProjectKeys, projectGroupingMode } = useSpaceScope();
+  const { themeAppearance } = useAppearancePreferences();
   const now = useSpaceNow();
   const activity = useMemo(() => createActivityResolver(resolve, locale), [resolve, locale]);
   const groupsAtom = useMemo(
@@ -160,6 +186,7 @@ export function useSpaceThreads(): readonly SpaceGroup[] {
           threads: get(environmentThreadShells.quietThreadShellsAtom),
           delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
           deniedEnvironments: get(deniedEnvironmentSetAtom),
+          syncingEnvironments: get(staleThreadRowEnvironmentIdsAtom),
           now,
           activity,
         });
@@ -168,5 +195,64 @@ export function useSpaceThreads(): readonly SpaceGroup[] {
       }),
     [environmentId, scopedProjectKeys, now, activity],
   );
-  return useAtomValue(groupsAtom);
+  const iconsAtom = useMemo(() => {
+    const keys = Atom.make(
+      (get) =>
+        new Set(
+          get(groupsAtom).map(({ lead: { thread } }) =>
+            scopedProjectKey(thread.environmentId, thread.projectId),
+          ),
+        ),
+    ).pipe(Atom.withEquality(sameOptionalStringSet));
+    return Atom.make((get) => {
+      const visible = get(keys);
+      const projects = get(environmentProjects.projectsAtom);
+      const fallbacks = homeProjectIconFallbacksByKey(
+        buildHomeProjectScopes({ projects, environmentId, projectGroupingMode }),
+      );
+      const images = new Map<string, string>();
+      for (const project of projects) {
+        const key = scopedProjectKey(project.environmentId, project.id);
+        if (!visible?.has(key)) continue;
+        let glyph: TileGlyph | null = projectAutoMonogram(project.title);
+        for (const source of [project, ...(fallbacks.get(key) ?? [])]) {
+          const symbol = resolveProjectIconSymbol(source.projectIcon);
+          if (symbol) {
+            glyph = { kind: "bubble", color: symbol.color };
+            break;
+          }
+          const override = resolveProjectIconGlyph(source.projectIcon, project.title);
+          if (override) {
+            glyph = override;
+            break;
+          }
+          const url = get(
+            projectFaviconUrlAtom({
+              environmentId: source.environmentId,
+              cwd: source.workspaceRoot,
+              faviconPath: source.faviconPath,
+            }),
+          );
+          if (!url || isProjectFaviconFallbackUrl(url)) continue;
+          const image = url.startsWith("data:image/")
+            ? url
+            : AsyncResult.getOrElse(get(thumbnailAtom(url)), () => null);
+          if (image) {
+            images.set(key, resolveProjectFaviconColorScheme(image, themeAppearance));
+            glyph = null;
+          }
+          break;
+        }
+        if (glyph) {
+          const image = AsyncResult.getOrElse(
+            get(projectGlyphImageAtom(projectGlyphKey(glyph))),
+            () => null,
+          );
+          if (image) images.set(key, image);
+        }
+      }
+      return images;
+    });
+  }, [groupsAtom, environmentId, projectGroupingMode, themeAppearance]);
+  return { groups: useAtomValue(groupsAtom), icons: useAtomValue(iconsAtom) };
 }

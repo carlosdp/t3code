@@ -35,6 +35,7 @@ export const NativeWorkspaceTabActivityContext = createContext<{
    */
   readonly headerOnly?: boolean;
   readonly usesColumns?: boolean;
+  readonly railCompose?: { readonly label: string; readonly onPress: () => void } | null;
 } | null>(null);
 /**
  * What the shown workspace tab measured per column. UIKit lays out bars and safe areas only for

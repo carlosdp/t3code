@@ -33,7 +33,8 @@ import {
 import type { NativeLayoutMetrics } from "../../../lib/reserved-regions";
 import { useCompactWorkspaceTabs, useSystemWorkspaceTabBar } from "./useSystemWorkspaceTabBar";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
-import { useDeviceType } from "../../../native/native-layout-metrics";
+import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import { useDeviceType, useNativeLayoutMetrics } from "../../../native/native-layout-metrics";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWorkspaceLayout";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
@@ -93,7 +94,10 @@ function RetainedWorkspaceTab(props: {
       children: props.children,
       headerOnly: true,
     });
+  const compose = useWorkspaceCompose();
+  const metrics = useNativeLayoutMetrics();
   const activity = {
+    railCompose: metrics?.hasHinge && metrics.verticalBarEdge !== "none" ? compose : null,
     active: props.active,
     isActive,
     headerOnly: content?.headerOnly === true,

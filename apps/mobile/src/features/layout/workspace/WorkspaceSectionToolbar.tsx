@@ -12,6 +12,8 @@ import {
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { isDuoDevice } from "../../../lib/device-type";
+import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 
 const ISSUE_ICON = require("../../../../assets/icons/issue.png");
@@ -62,7 +64,12 @@ export function useSectionHeaderCompose() {
   const floatingTabs = useFloatingWorkspaceTabs();
   const compose = useWorkspaceCompose();
   const activeNewTask = useActiveNewTask();
-  return compose !== null && sidebarTabs !== "picker" && !floatingTabs && activeNewTask === null
+  const deviceType = useDeviceType();
+  return !isDuoDevice(deviceType) &&
+    compose !== null &&
+    sidebarTabs !== "picker" &&
+    !floatingTabs &&
+    activeNewTask === null
     ? compose
     : null;
 }

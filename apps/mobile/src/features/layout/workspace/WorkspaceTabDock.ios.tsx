@@ -52,7 +52,9 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const compact = useFloatingWorkspaceTabs();
   // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
   const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
-  const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
+  const sidebarCompose =
+    sidebarPicker ||
+    ((deviceType === "pad" || deviceType === "duo-unfolded") && layout.usesSplitView);
   const onCompose = compact || sidebarCompose ? compose?.onPress : undefined;
   const width =
     props.placement === "column"
