@@ -1,3 +1,5 @@
+import * as Linking from "expo-linking";
+import { agentLiveActivityProps } from "../../widgets/agentActivityWidgetTimeline";
 import AgentActivity, { type AgentActivityProps } from "../../widgets/AgentActivity";
 
 export function dismissEndedAgentLiveActivities() {
@@ -9,5 +11,6 @@ export function getAgentLiveActivities() {
 }
 
 export function startAgentLiveActivity(props: AgentActivityProps, staleDate?: Date) {
-  return AgentActivity.start(props, undefined, staleDate);
+  const scheme = Linking.createURL("").split("://")[0] || "wade";
+  return AgentActivity.start(agentLiveActivityProps(props, scheme), undefined, staleDate);
 }

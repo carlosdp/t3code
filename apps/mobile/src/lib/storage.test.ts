@@ -112,11 +112,12 @@ describe("mobile connection storage", () => {
   it("persists tab order locally and retains it when another preference changes", async () => {
     const navigationTabOrder = ["usage", "threads", "pullRequests"];
     const hiddenNavigationTabs = ["issues", "home"];
-    await savePreferencesPatch({ navigationTabOrder, hiddenNavigationTabs });
+    await savePreferencesPatch({ navigationTabOrder, hiddenNavigationTabs, startupTab: "space" });
     await savePreferencesPatch({ baseFontSize: 19 });
     await expect(loadPreferences()).resolves.toEqual({
       navigationTabOrder,
       hiddenNavigationTabs,
+      startupTab: "space",
       baseFontSize: 19,
     });
   });

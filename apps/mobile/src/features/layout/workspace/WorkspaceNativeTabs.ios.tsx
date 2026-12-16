@@ -1,7 +1,7 @@
 import { useGT, useMessages } from "gt-react-native";
 import {
   WORKSPACE_TAB_LABELS,
-  NAVIGATION_TAB_ICONS,
+  navigationTabSymbol,
   useEnabledNavigationTabs,
 } from "./navigation-tabs";
 import {
@@ -97,6 +97,7 @@ function RetainedWorkspaceTab(props: {
     active: props.active,
     isActive,
     headerOnly: content?.headerOnly === true,
+    usesColumns: workspaceUsesColumns(props.tab, slotWorkspace.settingsOpen),
   };
   const [optionsByRoute, setOptionsByRoute] = useState<ReadonlyMap<string, object>>(new Map());
   // Stable, so writers and the cleanups that depend on them don't re-run on every write.
@@ -258,10 +259,10 @@ export function WorkspaceNativeTabs(props: {
                           imageSource: ISSUE_ICON,
                           renderingMode: "template",
                         }
-                      : { type: "sfSymbol", name: NAVIGATION_TAB_ICONS[tab] },
+                      : { type: "sfSymbol", name: navigationTabSymbol(tab) },
                   selectedIcon:
-                    !settings && tab === "threads"
-                      ? { type: "sfSymbol", name: "text.bubble.fill" }
+                    !settings && (tab === "threads" || tab === "space")
+                      ? { type: "sfSymbol", name: navigationTabSymbol(tab, true) }
                       : undefined,
                   overrideScrollViewContentInsetAdjustmentBehavior: false,
                 }}

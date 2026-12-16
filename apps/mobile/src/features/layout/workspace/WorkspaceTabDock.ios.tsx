@@ -1,10 +1,15 @@
 import { selectedNavigationTab, visibleNavigationTabs } from "./navigation-tab-order";
+import { useGT, useMessages } from "gt-react-native";
 import { requireNativeView } from "expo";
 import { View, useWindowDimensions, type NativeSyntheticEvent, type ViewProps } from "react-native";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import { nativeSidebarColumnWidth } from "../../../lib/layout";
 import { useDeviceType } from "../../../native/native-layout-metrics";
-import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
+import {
+  WORKSPACE_TAB_LABELS,
+  useNavigationTabOrder,
+  useHiddenNavigationTabs,
+} from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
@@ -14,6 +19,7 @@ import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 const NativeSidebarTabBar = requireNativeView<
   ViewProps & {
     tabs: readonly string[];
+    tabLabels: Readonly<Record<string, string>>;
     selectedTab: string;
     selectedColor: string;
     appearance: string;
@@ -30,6 +36,8 @@ const NativeSidebarTabBar = requireNativeView<
  * column; over a page the window hosts it at the column's width, so both draw the same bar.
  */
 export function WorkspaceTabDock(props: { readonly placement: "column" | "window" }) {
+  const gt = useGT();
+  const m = useMessages();
   const workspace = useWorkspaceTabs()!;
   const { layout } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
@@ -70,6 +78,12 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
       <NativeSidebarTabBar
         key={tabBarKey}
         tabs={tabs}
+        tabLabels={Object.fromEntries(
+          tabs.map((tab) => [
+            tab,
+            tab === "settings" ? gt`Settings` : m(WORKSPACE_TAB_LABELS[tab]),
+          ]),
+        )}
         selectedTab={selectedNavigationTab(
           order,
           workspace.state.selectedTab,

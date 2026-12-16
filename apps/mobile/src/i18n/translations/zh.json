@@ -10055,6 +10055,10 @@
   "bae08e8a0a01c39a": "提交反馈前请先发送一条消息。",
   "b5b36c15ab6a86c1": "保存排队消息失败。",
   "dda9fdfd76d93cca": ["已运行 ", ["elapsed"], " 秒"],
+  "2211c2bd61a235e8": "实验室成员",
+  "98df7c733713d15f": "举手求助",
+  "0b8ebb2d7116b139": "一切就绪",
+  "81637e5d81ca080e": "正在连接",
   "1e9683e8ced34c3f": "向上导航",
   "3d7bbc303ccd2dd1": "更多操作",
   "7396d44bd1e6a2d7": "清除搜索",
@@ -10975,6 +10979,7 @@
     "。"
   ],
   "06cd6b2977eca575": "连接硬件键盘时应用于输入框。",
+  "a7dfb5415bcbbe41": "启动标签页",
   "594e7e2af13a8e52": "手机显示前四个已启用的分区；Android 平板侧栏显示所有已启用的分区。其余分区显示在“设置”顶部。隐藏的分区只显示在这里。“设置”始终排在最后。保存在此设备上。",
   "e4ae57e5f7524e2b": "选择导航中显示的链接。设置始终可见。保存在此设备上。",
   "36c7621ada1896ee": "导航项",
@@ -11191,6 +11196,7 @@
   "fd51ab16d2e59566": "命令 编辑 搜索",
   "e80fbd234b8cb902": "工作日志",
   "3f9292c8eec80d91": "仅最终回答",
+  "6b7b6b10779e0944": "默认标签页",
   "6bf89f76f3c14957": "标签",
   "7dfe676a6cb0b4da": "重新排序",
   "de082c52595ec918": "隐藏标签",
@@ -11252,6 +11258,11 @@
   "349238065faa8a28": ["无法确定“", ["name"], "”的大小。"],
   "bcf3678c7b69f65d": "有一个共享项不是受支持的图片。",
   "605b0c558dad1c54": ["“", ["name"], "”不是受支持的图片类型。"],
+  "dc1975dcebba6440": "查看实验室全景",
+  "48998f50f6903706": "放大实验室",
+  "48d13bc9ce37be5e": "会话操作",
+  "b9a76837f247181c": "没有活跃会话",
+  "42327eb4f3691a92": "无法加载空间",
   "06714781700eb884": "正在查看终端输出。",
   "a2921f05005996dc": "原生终端不可用。正在使用文本回退模式。",
   "44cf6b259a833938": "打开终端以启动 shell。",
@@ -12225,7 +12236,6 @@
     ]
   ],
   "627b14be9aa10437": "设备无法保存你的视图。请重试。",
-  "2e6d340986340a5d": [["list"], "，切换列表"],
   "90ad2e9842897efe": "会话",
   "f90f0350d232b28f": "筛选会话",
   "f1f93588e6aae8ba": "会话列表选项",
@@ -12235,6 +12245,7 @@
   "abea4309fea8f0d0": "导航",
   "a7d580b66c9dff55": [["product"], "，", ["title"]],
   "d818bb7d6e141dec": "会话",
+  "a132a7c74f01d7c6": "空间",
   "d25bb6870d32fe56": [
     "开始于",
     " ",
@@ -13210,7 +13221,6 @@
   "09dfa1deb53b0ff7": "此提示词只包含隐藏字符，可能是恶意内容。Wade 未打开它。",
   "11b36fb487337c4a": "此链接指向 Wade 无法读取的 pull request。",
   "db6791464f3f1fbf": "此链接指向 Wade 无法读取的仓库。",
-  "23cc5aaa9124554a": "Command",
   "7491f044655785b5": "Wade，会话",
   "bfd7987c05e67380": "无法加载文件。",
   "40f936a3a3e2dc8d": "Connect an environment to see agents",
@@ -13220,119 +13230,6 @@
     " 运行的 Wade 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。"
   ],
   "fb6fa63efdab1104": "帮助 Wade 团队修复连接问题。追踪数据包含耗时、错误类型、此应用会话的 ID 和应用版本，绝不包含你的线程、提示词或代码。可在 设置 > 关于 Wade > 诊断 中更改。",
-  "0d7cecfb8873b6c3": "On track",
-  "0325345a208bc875": "Active",
-  "969c6dfdfacd5f51": "Needs attention",
-  "e2409a74e480d0c1": "Blocked",
-  "786a27973895e08f": "Wrapping up",
-  "fd7c6e62cf75edb9": "Refresh Command",
-  "205a3e1c79dcc777": "Command settings",
-  "302ebb30a51216dc": "Command monitors running threads across your connected machines and builds live visual project briefings.",
-  "cc90c83fc96a6415": "Refreshing",
-  "6fdade57aa8b63bf": "Set up Command",
-  "152d0ea576f1f771": "No active project views yet",
-  "4882c11f14614b2b": "Pick an agent, model, and reasoning level in Command settings to start automatic visual project briefings.",
-  "7eee13a265ea4646": "Run a sweep to scan your active threads across all machines and generate live project briefings.",
-  "b0500f1fd7dd55d1": "Run sweep now",
-  "de60f43f1f5fb67f": [
-    "Active threads (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ")"
-  ],
-  "ed7c6fd1583d92d0": "Refreshing project views…",
-  "1b20c62ea6a79034": [
-    {
-      "t": "Plural",
-      "i": 1,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C2",
-            "i": 2,
-            "c": [
-              {
-                "i": 3,
-                "v": "v"
-              },
-              " project"
-            ]
-          },
-          "other": [
-            {
-              "i": 2,
-              "v": "v"
-            },
-            " projects"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 2,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C3",
-            "i": 3,
-            "c": [
-              {
-                "i": 4,
-                "v": "v"
-              },
-              " active thread"
-            ]
-          },
-          "other": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " active threads"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 3,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C4",
-            "i": 4,
-            "c": [
-              {
-                "i": 5,
-                "v": "v"
-              },
-              " machine"
-            ]
-          },
-          "other": [
-            {
-              "i": 4,
-              "v": "v"
-            },
-            " machines"
-          ]
-        },
-        "t": "p"
-      }
-    }
-  ],
-  "5d002565b041b6be": "Loading Command…",
   "587a1ee368a47542": [
     ["device"],
     " 已通过 ",
@@ -13456,24 +13353,6 @@
     "。空间用尽后智能体会失败。请删除不再需要的工作树。"
   ],
   "a520944eedce3dbc": "请更新该环境的 Wade 服务器以浏览 issue。",
-  "3cbac41eddac50a5": "Monitor",
-  "686586ddb82d1edc": "Command keeps a persistent agent thread that monitors active work across connected machines and maintains visual-first project briefings.",
-  "3c4e992d09d76ddd": "Automatic monitoring",
-  "08a721a92430789f": "Agent, model & reasoning",
-  "2170302ca69252e1": "Refresh interval",
-  "762beee4444cebf7": ["Every ", ["minutes"], " minutes"],
-  "53aeeef9f110a5b8": "Reset Command thread",
-  "30436c2b9d8fb3d0": "Command model",
-  "6a8eb002d70c2a5f": "Default model",
-  "b01814887f7b1175": "Connect an environment to configure Command.",
-  "758b9294971823d4": [
-    "Environment ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not connected."
-  ],
   "e22354bd4b5a41a4": "Choose Coordinator in Environments",
   "3cbde78bdcfad981": "Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.",
   "f28c744713a0d9ae": "Unavailable in this app build",
@@ -13496,14 +13375,7 @@
   "42436899fb7689f1": "Run fails",
   "684f2f65bd7ba75c": "Run finishes",
   "41b12fa646333853": "智能体还会主动报告自己遇到的 Wade 问题。",
-  "c534b798ff093767": "command",
-  "b0e22b67cd28131a": "dashboard",
-  "ba6805312b0f0622": "projects",
-  "8182d0aa6cfb793d": "monitor",
-  "3cae2fd55f1f9da6": "reasoning",
-  "075bf84a3d0d1e17": "interval",
   "40939eb69aa89f2a": "由 Wade 发送",
   "2406f6f6d077e121": "Wade 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
-  "d11811dfb52c01bc": "更新 Wade 以在环境上转写。",
-  "904fd4e4110a8ee3": "Command"
+  "d11811dfb52c01bc": "更新 Wade 以在环境上转写。"
 }

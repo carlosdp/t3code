@@ -113,9 +113,8 @@ const isThreadProject = Schema.is(ThreadProject);
 export interface Preferences {
   readonly readAloud?: ReadAloudSettings;
   readonly navigationTabOrder?: readonly string[];
+  readonly startupTab?: string;
   readonly hiddenNavigationTabs?: readonly string[];
-  /** Whether Command or issues last held the tab bar slot they share. */
-  readonly sharedSlotTab?: "command" | "issues";
   readonly pullRequestHideTestFiles?: boolean;
   readonly pullRequestHideViewedFiles?: boolean;
   /** Which hidden-by-default PR activity is shown: bot comments and resolved or dismissed ones. */
@@ -249,8 +248,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   const preferences: {
     readAloud?: ReadAloudSettings;
     navigationTabOrder?: readonly string[];
+    startupTab?: string;
     hiddenNavigationTabs?: readonly string[];
-    sharedSlotTab?: "command" | "issues";
     pullRequestHideTestFiles?: boolean;
     pullRequestHideViewedFiles?: boolean;
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
@@ -321,6 +320,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
 
   if (isReadAloudSettings(parsed.readAloud)) preferences.readAloud = parsed.readAloud;
 
+  if (typeof parsed.startupTab === "string") preferences.startupTab = parsed.startupTab;
+
   if (Array.isArray(parsed.hiddenNavigationTabs)) {
     preferences.hiddenNavigationTabs = parsed.hiddenNavigationTabs.filter(
       (tab): tab is string => typeof tab === "string",
@@ -331,10 +332,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.navigationTabOrder = parsed.navigationTabOrder.filter(
       (tab): tab is string => typeof tab === "string",
     );
-  }
-
-  if (parsed.sharedSlotTab === "command" || parsed.sharedSlotTab === "issues") {
-    preferences.sharedSlotTab = parsed.sharedSlotTab;
   }
 
   if (typeof parsed.pullRequestHideTestFiles === "boolean") {

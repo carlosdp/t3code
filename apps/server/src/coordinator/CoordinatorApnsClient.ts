@@ -3,8 +3,8 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 
 import type { CoordinatorApsEnvironment, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
-import type { AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
+import { liveActivityRows, type AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
+import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -37,9 +37,6 @@ const ApnsErrorResponseJson = Schema.fromJsonString(
 );
 const decodeApnsErrorResponseJson = Schema.decodeUnknownOption(ApnsErrorResponseJson);
 
-const encodeAggregateJson = Schema.encodeSync(
-  Schema.fromJsonString(RelayAgentActivityAggregateState),
-);
 const encodeUnknownJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 export interface CoordinatorApnsDeliveryResult {
@@ -198,6 +195,7 @@ export function buildApnsNotificationPayload(input: {
         body: truncateText(input.body, MAX_SUMMARY_TEXT_LENGTH),
       },
       sound: "default",
+      ...(input.threadId.length > 0 ? { "mutable-content": 1 } : {}),
       "thread-id":
         input.threadId.length > 0 ? `${input.environmentId}/${input.threadId}` : "t3-agent-alerts",
     },
@@ -205,6 +203,7 @@ export function buildApnsNotificationPayload(input: {
     body: {
       environmentId: input.environmentId,
       threadId: input.threadId,
+      ...(input.threadId.length > 0 ? { leadAvatar: leadAvatar(input.threadId) } : {}),
       deepLink: sanitizeDeepLink(input.deepLink),
     },
   };
@@ -220,10 +219,22 @@ function liveActivityAlertPayload(alert: CoordinatorApnsLiveActivityAlert) {
   };
 }
 
-function liveActivityContentState(state: AgentActivityAggregateState) {
+function liveActivityContentState(
+  state: AgentActivityAggregateState,
+  titleLength: number,
+  scheme: string,
+) {
   return {
     name: LIVE_ACTIVITY_NAME,
-    props: encodeAggregateJson(state),
+    props: encodeUnknownJson({
+      ...state,
+      urlScheme: scheme,
+      activities: liveActivityRows(
+        state.activities,
+        titleLength,
+        titleLength === MIN_FITTED_TEXT_LENGTH,
+      ),
+    }),
   };
 }
 
@@ -241,14 +252,20 @@ type BuildLiveActivityPayloadInput =
       readonly nowEpochSeconds: number;
     };
 
-function buildRawLiveActivityRequest(input: BuildLiveActivityPayloadInput) {
+function buildRawLiveActivityRequest(
+  input: BuildLiveActivityPayloadInput,
+  titleLength: number,
+  scheme: string,
+) {
   const timestamp = input.nowEpochSeconds;
   if (input.event === "end") {
     const payload = {
       aps: {
         timestamp,
         event: "end" as const,
-        ...(input.state ? { "content-state": liveActivityContentState(input.state) } : {}),
+        ...(input.state
+          ? { "content-state": liveActivityContentState(input.state, titleLength, scheme) }
+          : {}),
         ...(input.alert ? liveActivityAlertPayload(input.alert) : {}),
         "dismissal-date":
           timestamp + (input.state ? DISMISS_AFTER_SECONDS : CONTENTLESS_DISMISS_AFTER_SECONDS),
@@ -267,7 +284,7 @@ function buildRawLiveActivityRequest(input: BuildLiveActivityPayloadInput) {
       timestamp,
       event: "update" as const,
       ...(input.alert ? liveActivityAlertPayload(input.alert) : {}),
-      "content-state": liveActivityContentState(input.state),
+      "content-state": liveActivityContentState(input.state, titleLength, scheme),
       "stale-date": timestamp + STALE_AFTER_SECONDS,
     },
   };
@@ -283,46 +300,33 @@ function fitsLiveActivityLimit(payloadJson: string): boolean {
   return Buffer.byteLength(payloadJson, "utf8") <= MAX_LIVE_ACTIVITY_PAYLOAD_BYTES;
 }
 
-export function buildApnsLiveActivityRequest(input: BuildLiveActivityPayloadInput) {
-  let request = buildRawLiveActivityRequest(input);
-  const state = input.state;
-  if (state === null) {
-    return request;
-  }
-
-  const fit = (maxTextLength: number, rowCount: number) =>
-    buildRawLiveActivityRequest({
-      ...input,
-      state: {
-        ...state,
-        activities: state.activities.slice(0, rowCount).map((row) => ({
-          ...row,
-          projectTitle: truncateText(row.projectTitle, maxTextLength),
-          threadTitle: truncateText(row.threadTitle, maxTextLength),
-          modelTitle: truncateText(row.modelTitle, maxTextLength),
-        })),
+export function buildApnsLiveActivityRequest(
+  input: BuildLiveActivityPayloadInput,
+  bundleId = DEFAULT_APNS_BUNDLE_ID,
+) {
+  const scheme =
+    bundleId === "xyz.carlosdp.wade.dev"
+      ? "wade-dev"
+      : bundleId === "xyz.carlosdp.wade.preview"
+        ? "wade-preview"
+        : "wade";
+  let maxLength = MAX_SUMMARY_TEXT_LENGTH;
+  let request = buildRawLiveActivityRequest(input, maxLength, scheme);
+  while (!fitsLiveActivityLimit(request.payloadJson) && maxLength > MIN_FITTED_TEXT_LENGTH) {
+    maxLength = Math.max(MIN_FITTED_TEXT_LENGTH, Math.floor(maxLength / 2));
+    request = buildRawLiveActivityRequest(
+      {
+        ...input,
+        alert: input.alert
+          ? {
+              title: truncateText(input.alert.title, maxLength),
+              body: truncateText(input.alert.body, maxLength),
+            }
+          : null,
       },
-      alert: input.alert
-        ? {
-            title: truncateText(input.alert.title, maxTextLength),
-            body: truncateText(input.alert.body, maxTextLength),
-          }
-        : null,
-    });
-
-  let rowCount = state.activities.length;
-  let maxTextLength = MAX_SUMMARY_TEXT_LENGTH;
-  while (
-    !fitsLiveActivityLimit(request.payloadJson) &&
-    (rowCount > 0 || maxTextLength > MIN_FITTED_TEXT_LENGTH)
-  ) {
-    if (maxTextLength > MIN_FITTED_TEXT_LENGTH) {
-      maxTextLength = Math.floor(maxTextLength * 0.8);
-    } else {
-      rowCount -= 1;
-      maxTextLength = MAX_SUMMARY_TEXT_LENGTH;
-    }
-    request = fit(maxTextLength, rowCount);
+      maxLength,
+      scheme,
+    );
   }
   return request;
 }
@@ -713,18 +717,24 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
     const nowEpochSeconds = Math.floor((yield* Clock.currentTimeMillis) / 1_000);
     const built =
       input.event === "end"
-        ? buildApnsLiveActivityRequest({
-            event: "end",
-            state: input.state,
-            alert: input.alert ?? null,
-            nowEpochSeconds,
-          })
-        : buildApnsLiveActivityRequest({
-            event: "update",
-            state: input.state,
-            alert: input.alert ?? null,
-            nowEpochSeconds,
-          });
+        ? buildApnsLiveActivityRequest(
+            {
+              event: "end",
+              state: input.state,
+              alert: input.alert ?? null,
+              nowEpochSeconds,
+            },
+            bundleId,
+          )
+        : buildApnsLiveActivityRequest(
+            {
+              event: "update",
+              state: input.state,
+              alert: input.alert ?? null,
+              nowEpochSeconds,
+            },
+            bundleId,
+          );
     return yield* dispatchWithJwtRetry({
       creds: credentials,
       token: input.token,

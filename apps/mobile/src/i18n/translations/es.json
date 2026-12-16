@@ -10996,6 +10996,10 @@
   "bae08e8a0a01c39a": "Envía un mensaje antes de enviar comentarios.",
   "b5b36c15ab6a86c1": "No se pudo guardar el mensaje en cola.",
   "dda9fdfd76d93cca": ["En ejecución desde hace ", ["elapsed"], " s"],
+  "2211c2bd61a235e8": "Equipo del laboratorio",
+  "98df7c733713d15f": "Manos levantadas",
+  "0b8ebb2d7116b139": "Todo en orden",
+  "81637e5d81ca080e": "Conectando",
   "1e9683e8ced34c3f": "Subir un nivel",
   "3d7bbc303ccd2dd1": "Más acciones",
   "7396d44bd1e6a2d7": "Borrar búsqueda",
@@ -11968,6 +11972,7 @@
     " al enviar."
   ],
   "06cd6b2977eca575": "Se aplica al cuadro de mensaje cuando hay un teclado físico conectado.",
+  "a7dfb5415bcbbe41": "Pestaña de inicio",
   "594e7e2af13a8e52": "Los teléfonos muestran las cuatro primeras secciones activadas; las barras de las tabletas Android muestran todas las activadas. Las secciones restantes aparecen arriba en Ajustes. Las secciones ocultas solo aparecen aquí. Ajustes siempre queda al final. Se guarda en este dispositivo.",
   "e4ae57e5f7524e2b": "Elige qué enlaces aparecen en la navegación. Ajustes siempre permanece visible. Se guarda en este dispositivo.",
   "36c7621ada1896ee": "Elementos de navegación",
@@ -12198,6 +12203,7 @@
   "fd51ab16d2e59566": "comandos ediciones búsquedas",
   "e80fbd234b8cb902": "registro de trabajo",
   "3f9292c8eec80d91": "solo respuestas finales",
+  "6b7b6b10779e0944": "pestaña predeterminada",
   "6bf89f76f3c14957": "pestañas",
   "7dfe676a6cb0b4da": "reordenar",
   "de082c52595ec918": "ocultar pestañas",
@@ -12261,6 +12267,11 @@
   "349238065faa8a28": ["No se pudo determinar el tamaño de «", ["name"], "»."],
   "bcf3678c7b69f65d": "Un elemento compartido no era una imagen compatible.",
   "605b0c558dad1c54": ["«", ["name"], "» no es un tipo de imagen compatible."],
+  "dc1975dcebba6440": "Ver los laboratorios",
+  "48998f50f6903706": "Acercar el laboratorio",
+  "48d13bc9ce37be5e": "Acciones del hilo",
+  "b9a76837f247181c": "No hay hilos activos",
+  "42327eb4f3691a92": "No se pudo cargar Espacio",
   "06714781700eb884": "Viendo la salida de la terminal.",
   "a2921f05005996dc": "La terminal nativa no está disponible. Se usa texto como alternativa.",
   "44cf6b259a833938": "Abre la terminal para iniciar un shell.",
@@ -13287,7 +13298,6 @@
     ]
   ],
   "627b14be9aa10437": "El dispositivo no pudo guardar tus vistas. Vuelve a intentarlo.",
-  "2e6d340986340a5d": [["list"], ", cambiar de lista"],
   "90ad2e9842897efe": "Hilos",
   "f90f0350d232b28f": "Filtrar hilos",
   "f1f93588e6aae8ba": "Opciones de la lista de hilos",
@@ -13297,6 +13307,7 @@
   "abea4309fea8f0d0": "Navegación",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Hilos",
+  "a132a7c74f01d7c6": "Espacio",
   "d25bb6870d32fe56": [
     "Iniciada",
     " ",
@@ -14345,7 +14356,6 @@
   "09dfa1deb53b0ff7": "Este prompt solo tenía caracteres ocultos, así que puede ser malicioso. Wade no lo abrió.",
   "11b36fb487337c4a": "Este enlace apunta a una pull request que Wade no puede leer.",
   "db6791464f3f1fbf": "Este enlace apunta a un repositorio que Wade no puede leer.",
-  "23cc5aaa9124554a": "Command",
   "7491f044655785b5": "Wade, Hilos",
   "bfd7987c05e67380": "No se pudo cargar el archivo.",
   "40f936a3a3e2dc8d": "Connect an environment to see agents",
@@ -14355,119 +14365,6 @@
     " ejecuta una versión de Wade que no puede abrir sus páginas de localhost en este dispositivo. Actualízala allí y vuelve a intentarlo."
   ],
   "fb6fa63efdab1104": "Ayuda al equipo de Wade a solucionar problemas de conexión. Las trazas incluyen tiempos, tipos de error, un ID de esta sesión de la app y la versión de la app, nunca tus hilos, prompts ni código. Puedes cambiarlo en Ajustes > Acerca de Wade > Diagnóstico.",
-  "0d7cecfb8873b6c3": "On track",
-  "0325345a208bc875": "Active",
-  "969c6dfdfacd5f51": "Needs attention",
-  "e2409a74e480d0c1": "Blocked",
-  "786a27973895e08f": "Wrapping up",
-  "fd7c6e62cf75edb9": "Refresh Command",
-  "205a3e1c79dcc777": "Command settings",
-  "302ebb30a51216dc": "Command monitors running threads across your connected machines and builds live visual project briefings.",
-  "cc90c83fc96a6415": "Refreshing",
-  "6fdade57aa8b63bf": "Set up Command",
-  "152d0ea576f1f771": "No active project views yet",
-  "4882c11f14614b2b": "Pick an agent, model, and reasoning level in Command settings to start automatic visual project briefings.",
-  "7eee13a265ea4646": "Run a sweep to scan your active threads across all machines and generate live project briefings.",
-  "b0500f1fd7dd55d1": "Run sweep now",
-  "de60f43f1f5fb67f": [
-    "Active threads (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ")"
-  ],
-  "ed7c6fd1583d92d0": "Refreshing project views…",
-  "1b20c62ea6a79034": [
-    {
-      "t": "Plural",
-      "i": 1,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C2",
-            "i": 2,
-            "c": [
-              {
-                "i": 3,
-                "v": "v"
-              },
-              " project"
-            ]
-          },
-          "other": [
-            {
-              "i": 2,
-              "v": "v"
-            },
-            " projects"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 2,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C3",
-            "i": 3,
-            "c": [
-              {
-                "i": 4,
-                "v": "v"
-              },
-              " active thread"
-            ]
-          },
-          "other": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " active threads"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 3,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C4",
-            "i": 4,
-            "c": [
-              {
-                "i": 5,
-                "v": "v"
-              },
-              " machine"
-            ]
-          },
-          "other": [
-            {
-              "i": 4,
-              "v": "v"
-            },
-            " machines"
-          ]
-        },
-        "t": "p"
-      }
-    }
-  ],
-  "5d002565b041b6be": "Loading Command…",
   "587a1ee368a47542": [
     ["device"],
     " se conectó a través de ",
@@ -14592,24 +14489,6 @@
     " donde Wade guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
   ],
   "a520944eedce3dbc": "Actualiza el servidor de Wade del entorno para explorar issues.",
-  "3cbac41eddac50a5": "Monitor",
-  "686586ddb82d1edc": "Command keeps a persistent agent thread that monitors active work across connected machines and maintains visual-first project briefings.",
-  "3c4e992d09d76ddd": "Automatic monitoring",
-  "08a721a92430789f": "Agent, model & reasoning",
-  "2170302ca69252e1": "Refresh interval",
-  "762beee4444cebf7": ["Every ", ["minutes"], " minutes"],
-  "53aeeef9f110a5b8": "Reset Command thread",
-  "30436c2b9d8fb3d0": "Command model",
-  "6a8eb002d70c2a5f": "Default model",
-  "b01814887f7b1175": "Connect an environment to configure Command.",
-  "758b9294971823d4": [
-    "Environment ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not connected."
-  ],
   "e22354bd4b5a41a4": "Choose Coordinator in Environments",
   "3cbde78bdcfad981": "Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.",
   "f28c744713a0d9ae": "Unavailable in this app build",
@@ -14632,14 +14511,7 @@
   "42436899fb7689f1": "Run fails",
   "684f2f65bd7ba75c": "Run finishes",
   "41b12fa646333853": "Los agentes también informan por su cuenta de los problemas que encuentran en Wade.",
-  "c534b798ff093767": "command",
-  "b0e22b67cd28131a": "dashboard",
-  "ba6805312b0f0622": "projects",
-  "8182d0aa6cfb793d": "monitor",
-  "3cae2fd55f1f9da6": "reasoning",
-  "075bf84a3d0d1e17": "interval",
   "40939eb69aa89f2a": "Enviado por Wade",
   "2406f6f6d077e121": "Wade lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
-  "d11811dfb52c01bc": "Actualiza Wade para transcribir en un entorno.",
-  "904fd4e4110a8ee3": "Command"
+  "d11811dfb52c01bc": "Actualiza Wade para transcribir en un entorno."
 }

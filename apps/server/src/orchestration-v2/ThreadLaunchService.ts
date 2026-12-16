@@ -138,8 +138,6 @@ export interface ThreadLaunchInput {
   readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
-  /** Persistent Command monitor thread owned by the Command tab. */
-  readonly commandMonitor?: boolean;
 }
 
 type PreparationInput = Pick<
@@ -1686,7 +1684,6 @@ const make = Effect.gen(function* () {
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
-              ...(input.commandMonitor === true ? { commandMonitor: true } : {}),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
               ...(initialMessage === undefined

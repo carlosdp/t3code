@@ -204,7 +204,7 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("reconciles legacy fork 128_CommandViews databases onto 146_CommandViews", () =>
+  it.effect("reconciles legacy fork 128_CommandViews without recreating retired tables", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 127 });
@@ -232,6 +232,10 @@ describe("runMigrations", () => {
         SELECT thread_id FROM command_state WHERE id = 1
       `;
       assert.strictEqual(state?.thread_id, "thread-command-existing");
+      assert.deepStrictEqual(
+        yield* sql`SELECT name FROM sqlite_schema WHERE name = 'command_project_views'`,
+        [],
+      );
       const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM effect_sql_migrations
         WHERE migration_id IN (128, 146, 150) ORDER BY migration_id

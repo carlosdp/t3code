@@ -1,10 +1,4 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartNoAxesColumnIcon,
-  RadarIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -246,10 +240,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       setOpenMobile(false);
     }
   };
-  const handleCommandClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/command" });
-  };
   const handleIssuesClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/issues", search: readIssueListPreferences() });
@@ -299,11 +289,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             }
             label={gt`Settings`}
             onClick={handleSettingsClick}
-          />
-          <SidebarUtilityItem
-            icon={<RadarIcon />}
-            label={gt`Command`}
-            onClick={handleCommandClick}
           />
           {issuesSupported && !hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem

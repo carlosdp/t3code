@@ -10,9 +10,11 @@ import {
   navigationCustomizationAvailable,
   toggleNavigationTabVisibility,
   resolveHiddenNavigationTabs,
+  resolveSelectedNavigationTab,
 } from "../layout/workspace/navigation-tab-order";
 import { AppText as Text } from "../../components/ui/AppText";
 import { IconButton } from "../../components/ui/IconButton";
+import { Menu } from "../../components/ui/Menu";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -25,6 +27,7 @@ import {
   useEnabledNavigationTabs,
 } from "../layout/workspace/navigation-tabs";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { resolveWorkspaceTabOrder } from "../layout/workspace/workspace-tabs-state";
 
@@ -43,6 +46,12 @@ export function SettingsNavigationRouteScreen() {
   const customizable = navigationCustomizationAvailable();
   const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
   const save = useAtomCommand(saveMobilePreferences);
+  const startupTab = resolveSelectedNavigationTab(
+    order,
+    hidden,
+    (AsyncResult.isSuccess(preferences) && preferences.value.startupTab) || "threads",
+  );
+  const startupLabel = gt`Startup tab`;
   return (
     <SettingsScreen title={gt`Navigation tabs`}>
       <ScreenScrollView
@@ -50,6 +59,33 @@ export function SettingsNavigationRouteScreen() {
         contentContainerClassName="gap-4 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
+        {Platform.OS === "ios" && startupTab ? (
+          <SettingsSection>
+            <Menu
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={[startupLabel, m(WORKSPACE_TAB_LABELS[startupTab])].join(", ")}
+              title={startupLabel}
+              actions={enabled.map((tab) => ({
+                id: tab,
+                title: m(WORKSPACE_TAB_LABELS[tab]),
+                state: tab === startupTab ? "on" : "off",
+              }))}
+              onPressAction={({ nativeEvent }) => {
+                const tab = enabled.find((item) => item === nativeEvent.event);
+                if (ready && tab) void save({ startupTab: tab });
+              }}
+            >
+              <SettingsRow
+                disabled={!ready}
+                icon="square.grid.2x2"
+                label={startupLabel}
+                value={m(WORKSPACE_TAB_LABELS[startupTab])}
+                valuePosition="trailing"
+              />
+            </Menu>
+          </SettingsSection>
+        ) : null}
         <Text className="px-2 text-sm text-foreground-muted">
           {customizable
             ? gt`Phones show the first four enabled sections; Android tablet rails show all enabled sections. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.`
@@ -58,7 +94,10 @@ export function SettingsNavigationRouteScreen() {
         <SettingsSection title={customizable ? gt`Tab order` : gt`Navigation entries`}>
           {order
             .filter(
-              (tab) => customizable || OPTIONAL_NAVIGATION_ENTRIES.some((entry) => entry === tab),
+              (tab) =>
+                customizable ||
+                tab === "space" ||
+                OPTIONAL_NAVIGATION_ENTRIES.some((entry) => entry === tab),
             )
             .map((tab, index) => (
               <View key={tab} className="flex-row items-center gap-3 px-4 py-3">
@@ -142,7 +181,7 @@ export function SettingsNavigationRouteScreen() {
           tone="text"
           disabled={!ready}
           onPress={() => {
-            void save({ navigationTabOrder: [], hiddenNavigationTabs: [] });
+            void save({ navigationTabOrder: [], hiddenNavigationTabs: [], startupTab: "threads" });
           }}
         />
       </ScreenScrollView>

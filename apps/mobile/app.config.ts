@@ -203,6 +203,46 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
           initialLayout: "./src/widgets/AgentActivityWidget.tsx",
         },
       },
+      {
+        name: "SpaceSpotlight",
+        displayName: "Lead scientist",
+        description: "See the scientist leading your most urgent thread.",
+        android: null,
+        ios: {
+          supportedFamilies: ["systemSmall"],
+          initialLayout: "./src/widgets/SpaceSpotlight.tsx",
+        },
+      },
+      {
+        name: "SpaceWorkbench",
+        displayName: "Workbench",
+        description: "Visit a miniature lab with your active scientists.",
+        android: null,
+        ios: {
+          supportedFamilies: ["systemMedium"],
+          initialLayout: "./src/widgets/SpaceWorkbench.tsx",
+        },
+      },
+      {
+        name: "SpaceRoster",
+        displayName: "Lab roster",
+        description: "See what each lead is doing and open their thread.",
+        android: null,
+        ios: {
+          supportedFamilies: ["systemMedium"],
+          initialLayout: "./src/widgets/SpaceRoster.tsx",
+        },
+      },
+      {
+        name: "SpaceRequests",
+        displayName: "Hands up",
+        description: "Find scientists waiting for an answer or approval.",
+        android: null,
+        ios: {
+          supportedFamilies: ["systemLarge"],
+          initialLayout: "./src/widgets/SpaceRequests.tsx",
+        },
+      },
     ],
   },
 ];
@@ -377,14 +417,6 @@ const config: ExpoConfig = {
     ...(isIosPersonalTeamBuild
       ? [sharingPlugin]
       : ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]),
-    [
-      "expo-notifications",
-      {
-        icon: variant.assets.androidNotificationIcon,
-        color: variant.assets.androidNotificationColor,
-        mode: APP_VARIANT === "development" ? "development" : "production",
-      },
-    ],
     // Fork: Clerk / Apple Sign-In is disabled so Ad Hoc provisioning needs no Sign in with Apple capability.
     ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: false }],
     "expo-web-browser",
@@ -429,6 +461,8 @@ const config: ExpoConfig = {
         microphonePermission,
       },
     ],
+    // Mods run in reverse order. Apply bounds after Expo creates the centered image.
+    "./plugins/withIosSplashBounds.cjs",
     [
       "expo-splash-screen",
       {
@@ -436,12 +470,10 @@ const config: ExpoConfig = {
         dark: {
           backgroundColor: "#0a0a0a",
         },
-        // The welcome animation starts from this exact frame (WelcomeIntro). The legacy
-        // full-screen mode is the only way to fit it to the screen width.
         ios: {
           image: "./assets/splash/welcome-light.png",
+          imageWidth: 360,
           resizeMode: "contain",
-          enableFullScreenImage_legacy: true,
           dark: {
             image: "./assets/splash/welcome-dark.png",
             backgroundColor: "#000000",
@@ -473,8 +505,23 @@ const config: ExpoConfig = {
     "./plugins/withIosCocoaPodsUuidCache.cjs",
     // Compile out the unused pedometer to avoid an iOS motion purpose string.
     ["expo-sensors", { motionPermission: false }],
-    // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
-    ...(!isIosPersonalTeamBuild ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
+    // Mods run in reverse order. Set APNs before widgets default it to development, then add assets.
+    ...(isIosPersonalTeamBuild
+      ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"]
+      : [
+          "./plugins/withWidgetLogoAsset.cjs",
+          widgetsPlugin,
+          "./plugins/withThreadNotifications.cjs",
+        ]),
+    [
+      "expo-notifications",
+      {
+        icon: variant.assets.androidNotificationIcon,
+        color: variant.assets.androidNotificationColor,
+        mode: APP_VARIANT === "development" ? "development" : "production",
+        enableRemoteNotifications: !isIosPersonalTeamBuild,
+      },
+    ],
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
     "./plugins/withAndroidInputBackground.cjs",
@@ -485,7 +532,6 @@ const config: ExpoConfig = {
     "./plugins/withAndroidWindowDisplayMetrics.cjs",
     "./plugins/withAndroidTabletOrientation.cjs",
     "./plugins/withAndroidFreshLaunchIntent.cjs",
-    ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
   ],
   extra: {
     appVariant: APP_VARIANT,

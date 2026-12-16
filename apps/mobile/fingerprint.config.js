@@ -16,6 +16,9 @@ module.exports = {
   nativeModuleSourceType: "files",
   extraSources: [
     { type: "contents", id: "appMajorVersion", contents: majorVersion },
+    // The notification service and widget bundle these files outside Expo's JS plugin graph.
+    { type: "dir", filePath: "plugins/ThreadNotifications", reasons: ["threadNotifications"] },
+    { type: "dir", filePath: "assets/space", reasons: ["spaceAssets"] },
     // Expo skips symlinks when hashing local modules.
     {
       type: "file",

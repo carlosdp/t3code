@@ -167,7 +167,7 @@ vi.mock("../adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ openWorkspaceTab: mocks.openWorkspaceTab }),
 }));
 vi.mock("./navigation-tabs", () => ({
-  useEnabledNavigationTabs: () => ["threads", "command", "usage"],
+  useEnabledNavigationTabs: () => ["threads", "issues", "usage"],
 }));
 vi.mock("./WorkspaceTabsContext", async () => {
   const { createContext, useContext } = await import("react");
@@ -249,8 +249,8 @@ function pressBack() {
   return [...mocks.backListeners].reverse().some((listener) => listener());
 }
 
-it("Back from the Command tab returns to Threads instead of leaving the app", async () => {
-  using _actEnvironment = setup(false, false, selected("command"));
+it("Back from the Usage tab returns to Threads instead of leaving the app", async () => {
+  using _actEnvironment = setup(false, false, selected("usage"));
   const opened: string[] = [];
   mocks.openWorkspaceTab = (tab) => opened.push(tab);
   const root = createRoot(document.createElement("div"));

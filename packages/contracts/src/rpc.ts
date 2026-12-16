@@ -248,14 +248,6 @@ import {
   ThreadIssueKey,
 } from "./issue.ts";
 import {
-  CommandDeleteProjectInput,
-  CommandEnsureThreadResult,
-  CommandRefreshNowInput,
-  CommandServiceError,
-  CommandStateSnapshot,
-  CommandSyncObservedThreadsInput,
-} from "./command.ts";
-import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
@@ -726,14 +718,6 @@ export const WS_METHODS = {
   guestShareCreate: "guestShare.create",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
-
-  commandGetState: "command.getState",
-  commandSubscribe: "command.subscribe",
-  commandRefreshNow: "command.refreshNow",
-  commandEnsureThread: "command.ensureThread",
-  commandResetThread: "command.resetThread",
-  commandDeleteProject: "command.deleteProject",
-  commandSyncObservedThreads: "command.syncObservedThreads",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -2733,49 +2717,6 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
-const WsCommandGetStateRpc = Rpc.make(WS_METHODS.commandGetState, {
-  payload: Schema.Struct({}),
-  success: CommandStateSnapshot,
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-});
-
-const WsCommandSubscribeRpc = Rpc.make(WS_METHODS.commandSubscribe, {
-  payload: Schema.Struct({}),
-  success: CommandStateSnapshot,
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-  stream: true,
-});
-
-const WsCommandRefreshNowRpc = Rpc.make(WS_METHODS.commandRefreshNow, {
-  payload: CommandRefreshNowInput,
-  success: CommandStateSnapshot,
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-});
-
-const WsCommandEnsureThreadRpc = Rpc.make(WS_METHODS.commandEnsureThread, {
-  payload: Schema.Struct({}),
-  success: CommandEnsureThreadResult,
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-});
-
-const WsCommandResetThreadRpc = Rpc.make(WS_METHODS.commandResetThread, {
-  payload: Schema.Struct({}),
-  success: CommandStateSnapshot,
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-});
-
-const WsCommandDeleteProjectRpc = Rpc.make(WS_METHODS.commandDeleteProject, {
-  payload: CommandDeleteProjectInput,
-  success: CommandStateSnapshot,
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-});
-
-const WsCommandSyncObservedThreadsRpc = Rpc.make(WS_METHODS.commandSyncObservedThreads, {
-  payload: CommandSyncObservedThreadsInput,
-  success: Schema.Struct({}),
-  error: Schema.Union([CommandServiceError, EnvironmentAuthorizationError]),
-});
-
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   payload: Schema.Struct({}),
   success: AuthAccessStreamEvent,
@@ -2908,13 +2849,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentFeedbackAnswerRequestRpc,
   WsScheduledTasksListWebhookDeliveriesRpc,
   WsScheduledTasksGetWebhookDeliveryRpc,
-  WsCommandGetStateRpc,
-  WsCommandSubscribeRpc,
-  WsCommandRefreshNowRpc,
-  WsCommandEnsureThreadRpc,
-  WsCommandResetThreadRpc,
-  WsCommandDeleteProjectRpc,
-  WsCommandSyncObservedThreadsRpc,
   WsServerReportClientActivityRpc,
   WsCloudGetRelayClientStatusRpc,
   WsCloudInstallRelayClientRpc,

@@ -50,6 +50,7 @@ describe("opening a workspace tab", () => {
   it("opens the remembered page beside the list with columns, and the list without", () => {
     const state = { routes: [home, thread] };
     const selections = { threads: thread.params, issues: issue.params };
+    expect(workspaceTabNavigationState(state, "space", selections, columns).routes).toEqual([home]);
     expect(names(workspaceTabNavigationState(state, "issues", selections, columns))).toEqual([
       "Home",
       "Issue",
@@ -83,7 +84,7 @@ describe("opening a workspace tab", () => {
   it("reopens a tab's page under the key it had, so its kept screen is reused", () => {
     const columnsAvailable = { columns: true, check: available };
     let selections = workspaceSelectionsIn([home, thread], {});
-    const away = workspaceTabNavigationState({ routes: [home, thread] }, "command", selections, {
+    const away = workspaceTabNavigationState({ routes: [home, thread] }, "usage", selections, {
       columns: false,
       check: available,
     });

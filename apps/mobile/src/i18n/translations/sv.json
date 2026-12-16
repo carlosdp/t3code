@@ -10913,6 +10913,10 @@
   "bae08e8a0a01c39a": "Skicka ett meddelande innan du skickar feedback.",
   "b5b36c15ab6a86c1": "Kunde inte spara det köade meddelandet.",
   "dda9fdfd76d93cca": ["Har körts i ", ["elapsed"], " s"],
+  "2211c2bd61a235e8": "Labbteam",
+  "98df7c733713d15f": "Uppräckta händer",
+  "0b8ebb2d7116b139": "Allt klart",
+  "81637e5d81ca080e": "Ansluter",
   "1e9683e8ced34c3f": "Navigera uppåt",
   "3d7bbc303ccd2dd1": "Fler åtgärder",
   "7396d44bd1e6a2d7": "Rensa sökning",
@@ -11873,6 +11877,7 @@
     " när du skickar."
   ],
   "06cd6b2977eca575": "Gäller inmatningsfältet när ett fysiskt tangentbord är anslutet.",
+  "a7dfb5415bcbbe41": "Startflik",
   "594e7e2af13a8e52": "Telefoner visar de fyra första aktiverade avsnitten; Android-surfplattors sidolist visar alla aktiverade avsnitt. Återstående avsnitt visas överst i Inställningar. Dolda avsnitt visas bara här. Inställningar ligger alltid sist. Sparas på den här enheten.",
   "e4ae57e5f7524e2b": "Välj länkarna i navigeringen. Inställningar visas alltid. Sparas på den här enheten.",
   "36c7621ada1896ee": "Navigeringsposter",
@@ -12099,6 +12104,7 @@
   "fd51ab16d2e59566": "kommandon redigeringar sökningar",
   "e80fbd234b8cb902": "arbetslogg",
   "3f9292c8eec80d91": "endast slutliga svar",
+  "6b7b6b10779e0944": "standardflik",
   "6bf89f76f3c14957": "flikar",
   "7dfe676a6cb0b4da": "ändra ordning",
   "de082c52595ec918": "dölj flikar",
@@ -12162,6 +12168,11 @@
   "349238065faa8a28": ["Storleken på '", ["name"], "' kunde inte fastställas."],
   "bcf3678c7b69f65d": "Ett delat objekt var inte en bild som stöds.",
   "605b0c558dad1c54": ["'", ["name"], "' är inte en bildtyp som stöds."],
+  "dc1975dcebba6440": "Visa labböversikt",
+  "48998f50f6903706": "Zooma in på labbet",
+  "48d13bc9ce37be5e": "Trådåtgärder",
+  "b9a76837f247181c": "Inga aktiva trådar",
+  "42327eb4f3691a92": "Kunde inte läsa in Rummet",
   "06714781700eb884": "Visar terminalutdata.",
   "a2921f05005996dc": "Den inbyggda terminalen är inte tillgänglig. Använder textreserv.",
   "44cf6b259a833938": "Öppna terminalen för att starta ett skal.",
@@ -13175,7 +13186,6 @@
     ]
   ],
   "627b14be9aa10437": "Enheten kunde inte spara dina vyer. Försök igen.",
-  "2e6d340986340a5d": [["list"], ", byt lista"],
   "90ad2e9842897efe": "Trådar",
   "f90f0350d232b28f": "Filtrera trådar",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
@@ -13185,6 +13195,7 @@
   "abea4309fea8f0d0": "Navigering",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Trådar",
+  "a132a7c74f01d7c6": "Rummet",
   "d25bb6870d32fe56": [
     "Startad",
     " ",
@@ -14217,7 +14228,6 @@
   "09dfa1deb53b0ff7": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. Wade öppnade den inte.",
   "11b36fb487337c4a": "Den här länken pekar på en pull request som Wade inte kan läsa.",
   "db6791464f3f1fbf": "Den här länken pekar på ett repo som Wade inte kan läsa.",
-  "23cc5aaa9124554a": "Command",
   "7491f044655785b5": "Wade, trådar",
   "bfd7987c05e67380": "Filen kunde inte läsas in.",
   "40f936a3a3e2dc8d": "Connect an environment to see agents",
@@ -14227,119 +14237,6 @@
     " kör en version av Wade som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
   ],
   "fb6fa63efdab1104": "Hjälper Wade-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, prompter eller din kod. Du kan ändra det under Inställningar > Om Wade > Diagnostik.",
-  "0d7cecfb8873b6c3": "On track",
-  "0325345a208bc875": "Active",
-  "969c6dfdfacd5f51": "Needs attention",
-  "e2409a74e480d0c1": "Blocked",
-  "786a27973895e08f": "Wrapping up",
-  "fd7c6e62cf75edb9": "Refresh Command",
-  "205a3e1c79dcc777": "Command settings",
-  "302ebb30a51216dc": "Command monitors running threads across your connected machines and builds live visual project briefings.",
-  "cc90c83fc96a6415": "Refreshing",
-  "6fdade57aa8b63bf": "Set up Command",
-  "152d0ea576f1f771": "No active project views yet",
-  "4882c11f14614b2b": "Pick an agent, model, and reasoning level in Command settings to start automatic visual project briefings.",
-  "7eee13a265ea4646": "Run a sweep to scan your active threads across all machines and generate live project briefings.",
-  "b0500f1fd7dd55d1": "Run sweep now",
-  "de60f43f1f5fb67f": [
-    "Active threads (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ")"
-  ],
-  "ed7c6fd1583d92d0": "Refreshing project views…",
-  "1b20c62ea6a79034": [
-    {
-      "t": "Plural",
-      "i": 1,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C2",
-            "i": 2,
-            "c": [
-              {
-                "i": 3,
-                "v": "v"
-              },
-              " project"
-            ]
-          },
-          "other": [
-            {
-              "i": 2,
-              "v": "v"
-            },
-            " projects"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 2,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C3",
-            "i": 3,
-            "c": [
-              {
-                "i": 4,
-                "v": "v"
-              },
-              " active thread"
-            ]
-          },
-          "other": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " active threads"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 3,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C4",
-            "i": 4,
-            "c": [
-              {
-                "i": 5,
-                "v": "v"
-              },
-              " machine"
-            ]
-          },
-          "other": [
-            {
-              "i": 4,
-              "v": "v"
-            },
-            " machines"
-          ]
-        },
-        "t": "p"
-      }
-    }
-  ],
-  "5d002565b041b6be": "Loading Command…",
   "587a1ee368a47542": [
     ["device"],
     " anslöt via ",
@@ -14463,24 +14360,6 @@
     " kvar där Wade sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
   "a520944eedce3dbc": "Uppdatera miljöns Wade-server för att bläddra bland ärenden.",
-  "3cbac41eddac50a5": "Monitor",
-  "686586ddb82d1edc": "Command keeps a persistent agent thread that monitors active work across connected machines and maintains visual-first project briefings.",
-  "3c4e992d09d76ddd": "Automatic monitoring",
-  "08a721a92430789f": "Agent, model & reasoning",
-  "2170302ca69252e1": "Refresh interval",
-  "762beee4444cebf7": ["Every ", ["minutes"], " minutes"],
-  "53aeeef9f110a5b8": "Reset Command thread",
-  "30436c2b9d8fb3d0": "Command model",
-  "6a8eb002d70c2a5f": "Default model",
-  "b01814887f7b1175": "Connect an environment to configure Command.",
-  "758b9294971823d4": [
-    "Environment ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not connected."
-  ],
   "e22354bd4b5a41a4": "Choose Coordinator in Environments",
   "3cbde78bdcfad981": "Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.",
   "f28c744713a0d9ae": "Unavailable in this app build",
@@ -14503,14 +14382,7 @@
   "42436899fb7689f1": "Run fails",
   "684f2f65bd7ba75c": "Run finishes",
   "41b12fa646333853": "Agenter rapporterar även problem med Wade som de själva stöter på.",
-  "c534b798ff093767": "command",
-  "b0e22b67cd28131a": "dashboard",
-  "ba6805312b0f0622": "projects",
-  "8182d0aa6cfb793d": "monitor",
-  "3cae2fd55f1f9da6": "reasoning",
-  "075bf84a3d0d1e17": "interval",
   "40939eb69aa89f2a": "Skickat av Wade",
   "2406f6f6d077e121": "Wade läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
-  "d11811dfb52c01bc": "Uppdatera Wade för att transkribera i en miljö.",
-  "904fd4e4110a8ee3": "Command"
+  "d11811dfb52c01bc": "Uppdatera Wade för att transkribera i en miljö."
 }

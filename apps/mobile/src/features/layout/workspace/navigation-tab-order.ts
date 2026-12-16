@@ -1,49 +1,22 @@
 import { msg, type Msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "command", "issues", "usage"] as const;
+export const NAVIGATION_TAB_ORDER =
+  process.env.EXPO_OS === "ios"
+    ? (["threads", "space", "issues", "usage"] as const)
+    : (["threads", "issues", "usage"] as const);
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
 
-const SHARED_SLOT_TABS = ["command", "issues"] as const;
-export type SharedSlotTab = (typeof SHARED_SLOT_TABS)[number];
-
-export function isSharedSlotTab(value: unknown): value is SharedSlotTab {
-  return SHARED_SLOT_TABS.some((tab) => tab === value);
-}
-
-/**
- * Command and issues share one slot in the tab bar. The open one holds it, or else the one
- * opened last; this returns the other, which the bar leaves out.
- */
-export function sharedSlotAbsentee(
-  selected: NavigationTab,
-  last: unknown,
-  hidden: readonly unknown[] = [],
-): SharedSlotTab {
-  let holder = isSharedSlotTab(selected) ? selected : last === "issues" ? last : "command";
-  if (hidden.includes(holder)) holder = holder === "issues" ? "command" : "issues";
-  return holder === "issues" ? "command" : "issues";
-}
-
-export function effectiveHiddenNavigationTabs(
-  saved: readonly unknown[] | undefined,
-  selected: NavigationTab,
-  last: unknown,
-) {
-  const hidden = resolveHiddenNavigationTabs(saved);
-  return [...hidden, sharedSlotAbsentee(selected, last, hidden)];
-}
-
 export function navigationCustomizationAvailable(
-  registeredSections: number = NAVIGATION_TAB_ORDER.length - 1,
+  registeredSections: number = NAVIGATION_TAB_ORDER.length,
 ) {
   return registeredSections > 4;
 }
 
 export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
   threads: msg({ context: "navigation tab, list of chat threads" })`Threads`,
-  command: msg({ context: "navigation tab, Command project dashboard" })`Command`,
+  space: msg({ context: "navigation tab, map of agents" })`Space`,
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
   workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
   usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
@@ -56,7 +29,11 @@ function isNavigationTab(value: unknown): value is NavigationTab {
 /** Complete older preferences without losing their order or retaining removed sections. */
 export function resolveNavigationTabOrder(saved?: readonly unknown[]): readonly NavigationTab[] {
   if (!saved?.length) return NAVIGATION_TAB_ORDER;
-  return [...new Set([...saved.filter(isNavigationTab), ...NAVIGATION_TAB_ORDER])];
+  const order = saved.filter(isNavigationTab);
+  if (isNavigationTab("space") && order.includes("threads") && !order.includes("space")) {
+    order.splice(order.indexOf("threads") + 1, 0, "space");
+  }
+  return [...new Set([...order, ...NAVIGATION_TAB_ORDER])];
 }
 
 export function moveNavigationTab(
@@ -66,6 +43,7 @@ export function moveNavigationTab(
 ): readonly NavigationTab[] {
   const order = [...resolveNavigationTabOrder(saved)];
   const from = order.indexOf(tab);
+  if (from < 0) return order;
   const to = Math.max(0, Math.min(order.length - 1, position));
   order.splice(from, 1);
   order.splice(to, 0, tab);
@@ -116,8 +94,8 @@ export function selectedNavigationTab(
 export function resolveSelectedNavigationTab(
   saved: readonly unknown[] | undefined,
   hidden: readonly unknown[] | undefined,
-  selected: NavigationTab,
+  selected: string,
 ) {
   const enabled = enabledNavigationTabs(saved, hidden);
-  return enabled.includes(selected) ? selected : enabled[0];
+  return enabled.find((tab) => tab === selected) ?? enabled[0];
 }

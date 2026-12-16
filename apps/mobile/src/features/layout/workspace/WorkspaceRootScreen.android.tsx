@@ -78,7 +78,7 @@ function WorkspaceRoot() {
   const renderPane = (tab: WorkspaceTab) =>
     tab === "threads" ? (
       <HomeRouteScreen />
-    ) : tab === "command" || tab === "usage" || tab === "workflows" ? (
+    ) : tab === "usage" || tab === "workflows" ? (
       <WorkspacePageFrame width={workspacePageWidth ?? null}>
         <WorkspaceExtraTab tab={tab} />
       </WorkspacePageFrame>
@@ -92,7 +92,7 @@ function WorkspaceRoot() {
       <IssuesScreen
         renderFrame={(filters, list) => (
           <>
-            <ListSearchToolbar tab="issues" filters={filters} />
+            <ListSearchToolbar filters={filters} />
             <ScreenContent>{list}</ScreenContent>
           </>
         )}

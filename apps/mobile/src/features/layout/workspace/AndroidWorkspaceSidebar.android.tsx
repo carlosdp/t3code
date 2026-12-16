@@ -51,7 +51,7 @@ export function AndroidWorkspaceSidebar() {
           renderTab={(tab) =>
             tab === "threads" ? (
               <WorkspaceThreadSidebar />
-            ) : tab === "command" || tab === "usage" || tab === "workflows" ? (
+            ) : tab === "usage" || tab === "workflows" ? (
               <View className="flex-1 bg-screen" />
             ) : (
               <WorkspaceTabsContext value={context}>
@@ -61,7 +61,6 @@ export function AndroidWorkspaceSidebar() {
                   renderFrame={(filters, list) => (
                     <View className="flex-1 bg-header">
                       <ListSearchToolbar
-                        tab="issues"
                         filters={filters}
                         onRequestVisibility={revealPrimarySidebar}
                       />

@@ -1,0 +1,1502 @@
+import { depth, go, mix, node, type Team } from "./geometry";
+import { makeLab } from "./lab";
+import { makeScientist } from "./scientist";
+import { makeStage } from "./space-stage";
+import type { SpaceAgent, SpaceRoom, SpaceSnapshot } from "./space-document";
+
+import { teams } from "./teams";
+const icons = [
+  "M-5 -5H5Q8 -5 8 -2V4Q8 7 5 7H-5Q-8 7 -8 4V-2Q-8 -5 -5 -5Z M0 -5V-8 M-10 -1V3 M10 -1V3 M-3 1v.4 M3 1v.4",
+  "M-8 -3V-7H-4 M4 -7H8V-3 M8 3V7H4 M-4 7H-8V3 M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+  "M-7 -1A7 7 0 1 1 -6 4 M-7 -1L-9 -5M-7 -1L-3 -3 M-2 -3L3 0L-2 3Z",
+  "M-4 -8H4 M-2 -8V-3L-8 6Q-8 8 -6 8H6Q8 8 8 6L2 -3V-8M-5 2H5",
+];
+const pitch = 402;
+const maxActorPool = 320;
+const maxLabPool = 36;
+const maxPersonDomPool = 320;
+const maxRingDomPool = 36;
+
+function post(event: object) {
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- The native WebView bridge takes one string.
+  window.ReactNativeWebView.postMessage(JSON.stringify(event));
+}
+
+type Position = { x: number; y: number };
+type Bay = Position & {
+  room: SpaceRoom;
+  index: number;
+  height: number;
+  col: number;
+  row: number;
+  baseX: number;
+  baseY: number;
+  seenStamp: number;
+  departure?: { start: number; removed: boolean };
+};
+type Visit = { target: string; start: number };
+type Scientist = ReturnType<typeof makeScientist>;
+type Lab = ReturnType<typeof makeLab>;
+type Group3D = ReturnType<typeof node>;
+type Pose = Parameters<Scientist["pose"]>[1];
+
+type PooledActor = {
+  actor: Scientist;
+  poolKey: number;
+};
+type PooledLab = {
+  equipment: Group3D;
+  lab: Lab;
+  poolKey: number;
+  dense: boolean;
+};
+type PersonDom = {
+  target: HTMLButtonElement;
+  bubble: HTMLSpanElement;
+  teamIdx: number;
+  className: string;
+  inert: boolean;
+  label: string;
+  style: string;
+  message: string;
+  tx: number;
+  ty: number;
+  scale: number;
+  dx: number;
+  dy: number;
+};
+type RingDom = {
+  ring: HTMLButtonElement;
+  plate: HTMLDivElement;
+  path: SVGPathElement;
+  title: HTMLSpanElement;
+  extra: number;
+  teamIdx: number;
+  variant: number;
+  ringHeight: number;
+  ringX: number;
+  ringY: number;
+  ringScale: number;
+  plateScale: number;
+  plateWidth: number;
+  inert: boolean;
+  hidden: boolean;
+  ariaLabel: string;
+  titleText: string;
+};
+type MountedPerson = {
+  actorPool: PooledActor;
+  dom: PersonDom;
+  ox: number;
+  oy: number;
+  x: number;
+  y: number;
+  baseMessage: string;
+  baseStyle: string;
+  sleep: number;
+  posed: boolean;
+  needsReset: boolean;
+  visible3d: boolean;
+};
+type MountedModel = {
+  bay: Bay;
+  root: Group3D;
+  labPool: PooledLab;
+  ringDom: RingDom;
+  people: MountedPerson[];
+  packed: boolean;
+  dirty: boolean;
+  labPosed: boolean;
+  labVisible3d: boolean;
+};
+
+// The outer rows follow the shorter chords of the floor ring. Overflow gets another
+// ring belonging to the same thread rather than stretching one into a corridor.
+const firstCapacity = 11;
+const overflowCapacity = 12;
+const ringStep = 252;
+function overflow(count: number) {
+  return Math.ceil(Math.max(0, count - firstCapacity) / overflowCapacity);
+}
+function spacing(count: number) {
+  if (count <= 2) return 164;
+  if (count <= 6) return 226;
+  return 294 + ringStep * overflow(count);
+}
+function berthOffset(side: number, total: number, height: number, index: number, out: Position) {
+  const top = -height / 2;
+  if (index === 0) {
+    out.x = side * (total === 1 ? 48 : 5);
+    out.y = top + 96;
+    return;
+  }
+  if (index === 1) {
+    out.x = side * (total > 2 ? 100 : 113);
+    out.y = top + 85;
+    return;
+  }
+  if (index < firstCapacity) {
+    const remaining = Math.min(total, firstCapacity) - 2;
+    const middle = remaining <= 4 ? remaining : Math.ceil(remaining / 2);
+    const front = index >= 2 + middle;
+    const column = front ? index - 2 - middle : index - 2;
+    const count = front ? remaining - middle : middle;
+    const x =
+      (column - (count - 1) / 2) * Math.min(86, (front ? 204 : 264) / Math.max(1, count - 1));
+    out.x = side * x;
+    out.y = top + (front ? 229 : 161) - (Math.abs(x) / 132) ** 2 * 9;
+    return;
+  }
+  const relative = index - firstCapacity;
+  const ring = Math.floor(relative / overflowCapacity);
+  const slot = relative % overflowCapacity;
+  const count = Math.min(overflowCapacity, total - firstCapacity - ring * overflowCapacity);
+  const row = Math.floor(slot / 4);
+  const columns = Math.min(4, count - row * 4);
+  const rows = Math.ceil(count / 4);
+  out.x = side * ((slot % 4) - (columns - 1) / 2) * (row === 1 ? 80 : 64);
+  out.y = top + ringStep * (ring + 1) + 153 + (row - (rows - 1) / 2) * 63;
+}
+
+function setTeamVars(el: HTMLElement, team: Team) {
+  el.style.setProperty("--color", team.mid);
+  el.style.setProperty("--wash", team.wash);
+}
+
+function makeScene() {
+  const canvas = document.querySelector("canvas")!;
+  const scroll = document.getElementById("scroll")!;
+  const board = document.getElementById("board")!;
+  const floor = document.getElementById("floor")!;
+  const zoomButton = document.querySelector<HTMLButtonElement>("#zoom")!;
+  const empty = document.createElement("div");
+  empty.style.cssText =
+    "position:absolute;inset:0;display:grid;place-items:center;font-size:16px;font-weight:550;color:#5c687d;text-align:center;padding:36px;pointer-events:none";
+  floor.append(empty);
+  const stage = makeStage(canvas);
+  const visits = new Map<string, Visit>();
+  const bays = new Map<string, Bay>();
+  const departing = new Set<string>();
+  const seen = new Map<string, string>();
+  const models = new Map<string, MountedModel>();
+  const roomMap = new Map<string, SpaceRoom>();
+  const agentRefs = new Map<string, { bay: Bay; index: number }>();
+  const ringToBay = new WeakMap<HTMLButtonElement, Bay>();
+  const personToKey = new WeakMap<HTMLButtonElement, string>();
+
+  const actorPools: PooledActor[][] = Array.from({ length: 48 }, () => []);
+  const labPools: PooledLab[][] = Array.from({ length: 32 }, () => []);
+  const personDomPool: PersonDom[] = [];
+  const ringDomPool: RingDom[] = [];
+  let pooledActorCount = 0;
+  let pooledLabCount = 0;
+  const scratchPos: Position = { x: 0, y: 0 };
+  const visibleBays: Bay[] = [];
+  const visitingBays = new Set<Bay>();
+
+  let snapshot: SpaceSnapshot;
+  let width = 0,
+    height = 0,
+    closeScale = 1,
+    gridScale = 1,
+    scale = 1,
+    overview = false,
+    center = 0,
+    left = 0,
+    serial = 0;
+  let columns = 1;
+  let colBays: Bay[][] = [];
+  let colHeightSum: number[] = [];
+  let curTopOff = 0,
+    curRowGap = 0,
+    prevTopOff = 0,
+    prevRowGap = 0;
+  let layoutBuilt = false,
+    rendered = false,
+    layoutDirty = true,
+    materializeBeforeRebuild = false,
+    settling = false,
+    agentRefsDirty = true;
+  let lastBoardWidth = -1,
+    lastFloorHeight = -1,
+    lastOverview: boolean | undefined,
+    lastZoomLabel = "",
+    lastZoomTop = NaN,
+    lastZoomHidden = true,
+    lastEmptyTitle = "";
+  let frame = 0,
+    last = 0,
+    lastAnim = -1,
+    animTime = 0,
+    awakeUntil = 0,
+    renderStamp = 0;
+  let nap: number | undefined;
+  const seconds = () => performance.now() / 1000;
+
+  const bayX = (bay: Bay) => (settling ? bay.x : bay.baseX);
+  const bayY = (bay: Bay) => (settling ? bay.y : bay.baseY + curTopOff + bay.row * curRowGap);
+
+  function ensureLayout() {
+    if (!layoutDirty || !width || !height) return;
+    layoutDirty = false;
+    const canBlend =
+      materializeBeforeRebuild &&
+      layoutBuilt &&
+      !settling &&
+      !snapshot?.reduced &&
+      !pinch &&
+      !glide;
+    materializeBeforeRebuild = false;
+    if (canBlend) {
+      for (const bay of bays.values()) {
+        if (Number.isFinite(bay.baseY)) {
+          bay.x = bay.baseX;
+          bay.y = bay.baseY + prevTopOff + bay.row * prevRowGap;
+        }
+      }
+    }
+    const count = Math.max(1, bays.size);
+    columns = Math.min(
+      count,
+      Math.max(2, Math.floor(width / 190)),
+      Math.max(
+        1,
+        Math.floor(width / 360),
+        Math.round(Math.sqrt(((count * width) / height) * 0.75)),
+      ),
+    );
+    colBays = Array.from({ length: columns }, () => []);
+    colHeightSum = Array<number>(columns).fill(0);
+    const colHeights = Array<number>(columns).fill(0);
+    for (const bay of bays.values()) {
+      let col = 0;
+      let minH = colHeights[0]!;
+      for (let c = 1; c < columns; c++) {
+        const h = colHeights[c]!;
+        if (h < minH) {
+          minH = h;
+          col = c;
+        }
+      }
+      const list = colBays[col]!;
+      bay.col = col;
+      bay.row = list.length;
+      bay.baseX =
+        (col + 0.5 - columns / 2) * pitch + (columns === 1 ? (bay.index % 2 ? 17 : -17) : 0);
+      bay.baseY = colHeightSum[col]! + bay.height / 2;
+      list.push(bay);
+      colHeightSum[col] = colHeightSum[col]! + bay.height;
+      colHeights[col] = minH + bay.height + 48;
+    }
+    layoutBuilt = true;
+    if (canBlend) {
+      const topPx = (snapshot?.top ?? 0) + Math.max(60, 50 * scale);
+      const padding = Math.max(0, (0.88 - scale) * 57);
+      const rowGapPx = padding + Math.max(46, 48 * scale);
+      const nextTopOff = topPx / scale;
+      const nextRowGap = rowGapPx / scale;
+      let needsSettle = false;
+      for (const bay of bays.values()) {
+        const ty = bay.baseY + nextTopOff + bay.row * nextRowGap;
+        if (!Number.isFinite(bay.y)) {
+          bay.x = bay.baseX;
+          bay.y = ty;
+        } else if (Math.abs(bay.baseX - bay.x) >= 0.12 || Math.abs(ty - bay.y) >= 0.12) {
+          needsSettle = true;
+        } else {
+          bay.x = bay.baseX;
+          bay.y = ty;
+        }
+      }
+      settling = needsSettle;
+    } else if (settling && (snapshot?.reduced || pinch || glide)) {
+      settling = false;
+    }
+  }
+
+  function acquireActor(root: Group3D, teamIdx: number, face: number, lead: boolean) {
+    const poolKey = (teamIdx * 6 + face) * 2 + (lead ? 1 : 0);
+    const bucket = actorPools[poolKey]!;
+    const pooled = bucket.pop();
+    if (pooled) {
+      pooledActorCount--;
+      pooled.actor.site.visible = true;
+      root.add(pooled.actor.site);
+      return { pooled, reused: true };
+    }
+    const actor = makeScientist(root, teams[teamIdx]!, face, lead);
+    return {
+      pooled: { actor, poolKey },
+      reused: false,
+    };
+  }
+
+  function acquireLab(
+    root: Group3D,
+    teamIdx: number,
+    variant: number,
+    side: number,
+    dense: boolean,
+  ) {
+    const poolKey = (teamIdx * 4 + variant) * 2 + (side > 0 ? 1 : 0);
+    const bucket = labPools[poolKey]!;
+    const pooled = bucket.pop();
+    if (pooled) {
+      pooledLabCount--;
+      if (pooled.dense !== dense) {
+        pooled.dense = dense;
+        pooled.equipment.scale.setScalar(dense ? 0.86 : 1);
+      }
+      pooled.equipment.visible = true;
+      root.add(pooled.equipment);
+      return pooled;
+    }
+    const equipment = node(root);
+    if (dense) equipment.scale.setScalar(0.86);
+    const lab = makeLab(equipment, teams[teamIdx]!, variant, side);
+    return { equipment, lab, poolKey, dense };
+  }
+
+  function acquirePersonDom(frag: DocumentFragment, teamIdx: number, className: string): PersonDom {
+    const dom = personDomPool.pop();
+    if (dom) {
+      if (dom.teamIdx !== teamIdx) {
+        dom.teamIdx = teamIdx;
+        setTeamVars(dom.target, teams[teamIdx]!);
+      }
+      if (dom.className !== className) {
+        dom.className = className;
+        dom.target.className = className;
+      }
+      frag.append(dom.target);
+      return dom;
+    }
+    const target = document.createElement("button");
+    target.className = className;
+    setTeamVars(target, teams[teamIdx]!);
+    const bubble = document.createElement("span");
+    target.append(bubble);
+    frag.append(target);
+    return {
+      target,
+      bubble,
+      teamIdx,
+      className,
+      inert: false,
+      label: "",
+      style: "",
+      message: "",
+      tx: NaN,
+      ty: NaN,
+      scale: NaN,
+      dx: 0,
+      dy: 0,
+    };
+  }
+
+  function acquireRingDom(
+    frag: DocumentFragment,
+    teamIdx: number,
+    variant: number,
+    extra: number,
+  ): RingDom {
+    if (extra === 0) {
+      const dom = ringDomPool.pop();
+      if (dom) {
+        if (dom.teamIdx !== teamIdx) {
+          dom.teamIdx = teamIdx;
+          setTeamVars(dom.ring, teams[teamIdx]!);
+        }
+        if (dom.variant !== variant) {
+          dom.variant = variant;
+          dom.path.setAttribute("d", icons[variant]!);
+        }
+        frag.append(dom.ring);
+        return dom;
+      }
+    }
+    const ring = document.createElement("button");
+    ring.className = extra ? "pad cluster" : "pad";
+    setTeamVars(ring, teams[teamIdx]!);
+    if (extra) {
+      for (let i = 0; i <= extra; i++) {
+        const pad = document.createElement("span");
+        pad.className = "satellite";
+        pad.style.top = i * ringStep + "px";
+        pad.style.height = i === extra ? "calc(100% - " + i * ringStep + "px)" : "294px";
+        ring.prepend(pad);
+      }
+    }
+    const plate = document.createElement("div");
+    plate.className = "plate";
+    const namespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(namespace, "svg");
+    svg.setAttribute("viewBox", "-11 -11 22 22");
+    const path = document.createElementNS(namespace, "path");
+    path.setAttribute("d", icons[variant]!);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "white");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+    const title = document.createElement("span");
+    plate.append(svg, title);
+    ring.append(plate);
+    frag.append(ring);
+    return {
+      ring,
+      plate,
+      path,
+      title,
+      extra,
+      teamIdx,
+      variant,
+      ringHeight: NaN,
+      ringX: NaN,
+      ringY: NaN,
+      ringScale: NaN,
+      plateScale: 1,
+      plateWidth: 292,
+      inert: false,
+      hidden: false,
+      ariaLabel: "",
+      titleText: "",
+    };
+  }
+
+  function mount(bay: Bay, frag: DocumentFragment): MountedModel {
+    const variant = bay.index % teams.length;
+    const teamIdx = Math.floor(bay.room.avatar / 6);
+    const side = bay.index % 2 ? 1 : -1;
+    const agents = bay.room.agents;
+    const total = agents.length;
+    const dense = total > 2;
+    const root = node(stage.world);
+    const labPool = acquireLab(root, teamIdx, variant, side, dense);
+    const extra = overflow(total);
+    const ringDom = acquireRingDom(frag, teamIdx, variant, extra);
+    ringToBay.set(ringDom.ring, bay);
+    const berthSide = -side;
+    const people: MountedPerson[] = Array.from({ length: total });
+    for (let i = 0; i < total; i++) {
+      const agent = agents[i]!;
+      const { pooled, reused } = acquireActor(root, teamIdx, (bay.room.avatar + i) % 6, i === 0);
+      const compact = dense && i > 0;
+      const className =
+        "person" + (i === 0 ? " lead" : compact ? " compact" : "") + (total === 2 ? " duo" : "");
+      const dom = acquirePersonDom(frag, teamIdx, className);
+      personToKey.set(dom.target, agent.key);
+      berthOffset(berthSide, total, bay.height, i, scratchPos);
+      people[i] = {
+        actorPool: pooled,
+        dom,
+        ox: scratchPos.x,
+        oy: scratchPos.y,
+        x: 0,
+        y: 0,
+        baseMessage: "",
+        baseStyle: "",
+        sleep: 0,
+        posed: false,
+        needsReset: reused,
+        visible3d: true,
+      };
+    }
+    return {
+      bay,
+      root,
+      labPool,
+      ringDom,
+      people,
+      packed: false,
+      dirty: true,
+      labPosed: false,
+      labVisible3d: true,
+    };
+  }
+
+  function unmount(key: string) {
+    const model = models.get(key);
+    if (!model) return;
+    models.delete(key);
+    stage.world.remove(model.root);
+    if (!model.packed && pooledLabCount < maxLabPool) {
+      model.root.remove(model.labPool.equipment);
+      labPools[model.labPool.poolKey]!.push(model.labPool);
+      pooledLabCount++;
+    }
+    model.ringDom.ring.remove();
+    if (model.ringDom.extra === 0 && ringDomPool.length < maxRingDomPool) {
+      ringDomPool.push(model.ringDom);
+    }
+    const people = model.people;
+    for (let i = 0; i < people.length; i++) {
+      const person = people[i]!;
+      if (pooledActorCount < maxActorPool) {
+        model.root.remove(person.actorPool.actor.site);
+        actorPools[person.actorPool.poolKey]!.push(person.actorPool);
+        pooledActorCount++;
+      }
+      person.dom.target.remove();
+      if (personDomPool.length < maxPersonDomPool) {
+        personDomPool.push(person.dom);
+      }
+    }
+  }
+
+  function walkOff(bx: number, direction: number) {
+    const edge = left + (direction > 0 ? width : 0);
+    return (edge - center) / scale - bx + direction * 215;
+  }
+
+  function place(
+    bay: Bay,
+    bx: number,
+    by: number,
+    person: MountedPerson,
+    agent: SpaceAgent,
+    i: number,
+    t: number,
+    exit: number,
+    direction: number,
+    highlighted: SpaceAgent | undefined,
+    offset: number,
+    stepAnim: boolean,
+    forceBubble: boolean,
+  ) {
+    const total = bay.room.agents.length;
+    const dense = total > 2;
+    const compact = dense && i > 0;
+    const { actorPool, dom } = person;
+    const { actor } = actorPool;
+    const { target, bubble } = dom;
+    const actorMustStep = stepAnim || !person.posed || exit >= 0 || visits.size > 0;
+
+    let x = person.x;
+    let y = person.y;
+    let message = person.baseMessage;
+    let style = person.baseStyle;
+    let sleep = person.sleep;
+
+    if (actorMustStep || forceBubble) {
+      x = bx + person.ox;
+      y = by + person.oy;
+      let facing = agent.state === "attention" ? 0 : -Math.sign(x - bx) * 0.36;
+      let pose: Pose = agent.state;
+      message =
+        agent.state === "attention" ? "!" : agent.state === "working" ? (agent.activity ?? "") : "";
+      style = agent.state === "attention" ? "ask" : "";
+      if (message && !style && (overview || (dense && highlighted !== agent))) {
+        message = "•••";
+        style = "task";
+      }
+      let size = dense ? (i === 0 ? 0.94 : 0.77) : 1;
+      if (exit >= 0) {
+        const delay = 0.12 * Math.min(i, 11);
+        const leave = go(exit, 1.85 + delay, 4.05 + delay);
+        const gather = go(exit, 0, 0.72);
+        x =
+          mix(x, dense ? x + direction * 12 : bx + direction * (i % 2 ? 61 : -50), gather) +
+          leave * walkOff(bx, direction);
+        y = mix(y, dense ? y : by + 16, gather) - leave * 192;
+        size *= 1 - 0.38 * leave;
+        pose = leave > 0 ? "walk" : "pack";
+        facing = leave > 0 ? direction * 2.28 : (i % 2 ? -direction : direction) * 1.08;
+        message = "";
+      } else if (!snapshot.reduced) {
+        const visit = visits.get(agent.key);
+        const host = visit && positions.get(visit.target);
+        const visitor = guests.get(agent.key);
+        if (visit && host) {
+          const age = t - visit.start;
+          const progress = go(age, 0, 1.65) - go(age, 4.4, 6.05);
+          const side = host.x > 0 ? -1 : 1;
+          const dx = host.x + side * 69 - x,
+            dy = host.y + 4 - y;
+          x += dx * progress;
+          y += dy * progress;
+          const chatting = age >= 1.65 && age < 4.4;
+          pose = chatting ? "talk" : "walk";
+          facing = chatting
+            ? -side * 1.07
+            : Math.atan2(dx, dy / depth) + (age >= 4.4 ? Math.PI : 0);
+          message = chatting && age < 3.1 ? "•••" : "";
+          style = "reply";
+        } else if (visitor) {
+          const age = t - visitor.start;
+          if (age > 1.65 && age < 4.4) {
+            pose = "talk";
+            facing = x > 0 ? -1.07 : 1.07;
+            message = age > 3.1 ? "•••" : "";
+            style = "reply";
+          }
+        } else if (agent.state === "working") {
+          const age = (t + bay.index * 3 + i * 4) % 12;
+          const step = go(age, 2, 3.15) - go(age, 5, 6.15);
+          const dir = i === 0 ? direction : -direction;
+          x += dir * step * (total > 1 ? 7 : 21);
+          y += step * (dense ? 5 : 10);
+          if (step > 0 && step < 1) {
+            pose = "walk";
+            facing = (age > 5 ? -2.15 : 1) * dir;
+            if (!dense) message = "";
+          }
+        }
+      }
+      person.x = x;
+      person.y = y;
+
+      const px = center + x * scale;
+      const py = y * scale;
+      const actorVisible =
+        exit >= 0 ||
+        visits.size > 0 ||
+        (py + 55 * scale >= offset &&
+          py - 115 * scale <= offset + height &&
+          px + 115 * scale >= left &&
+          px - 115 * scale <= left + width);
+      if (actorVisible) {
+        const justShown = !person.visible3d;
+        person.visible3d = true;
+        actor.site.visible = true;
+        if (actorMustStep || justShown) {
+          actor.site.position.set(x - bx, 0, (y - by + bay.height / 2 - 82) / depth);
+          actor.site.scale.setScalar(size);
+          if (person.needsReset) {
+            person.needsReset = false;
+            actor.pose(t + 1, pose, facing);
+          }
+          sleep = actor.pose(t, pose, facing);
+          person.sleep = sleep;
+          person.posed = true;
+        }
+      } else if (person.visible3d) {
+        person.visible3d = false;
+        actor.site.visible = false;
+      }
+
+      if (exit < 0 && agent.state === "attention" && style === "reply") {
+        message = "!";
+        style = "ask";
+      } else if (sleep > 0.55 && pose === "idle") {
+        message = "zZ";
+        style = "sleep";
+      }
+      person.baseMessage = message;
+      person.baseStyle = style;
+    } else {
+      const px = center + x * scale;
+      const py = y * scale;
+      const actorVisible =
+        py + 55 * scale >= offset &&
+        py - 115 * scale <= offset + height &&
+        px + 115 * scale >= left &&
+        px - 115 * scale <= left + width;
+      if (actorVisible) {
+        if (!person.visible3d) {
+          person.visible3d = true;
+          actor.site.visible = true;
+          person.posed = false;
+          place(
+            bay,
+            bx,
+            by,
+            person,
+            agent,
+            i,
+            animTime,
+            exit,
+            direction,
+            highlighted,
+            offset,
+            true,
+            false,
+          );
+          return;
+        }
+      } else if (person.visible3d) {
+        person.visible3d = false;
+        actor.site.visible = false;
+      }
+    }
+
+    const px = center + x * scale;
+    const py = y * scale;
+    const outside = px < left || px > left + width;
+    const nextInert = overview || exit >= 0 || outside || covered(py - 38 * scale - offset);
+    if (dom.inert !== nextInert) {
+      dom.inert = nextInert;
+      target.inert = nextInert;
+    }
+    const shownMessage = outside ? "" : message;
+
+    const name = agent.activity ? agent.title + ", " + agent.activity : agent.title;
+    if (dom.label !== name) {
+      dom.label = name;
+      target.ariaLabel = name;
+    }
+    const tx = px - 27.5;
+    const ty = py - (compact ? 54 : 77);
+    if (dom.tx !== tx || dom.ty !== ty || dom.scale !== scale) {
+      dom.tx = tx;
+      dom.ty = ty;
+      dom.scale = scale;
+      target.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+    }
+    if (dom.style !== style) {
+      dom.style = style;
+      bubble.className = style;
+    }
+    if (dom.message !== shownMessage) {
+      dom.message = shownMessage;
+      bubble.textContent = shownMessage;
+    }
+    if (shownMessage) {
+      const bound = Math.min((total === 2 ? 53 : 75) * scale, width / 2);
+      const localX = px - left;
+      const clamped = Math.max(bound, Math.min(width - bound, localX));
+      const dx = (clamped - localX) / scale;
+      const dy = style === "sleep" ? sleep * (compact ? 20 : 40) : 0;
+      if (dom.dx !== dx || dom.dy !== dy) {
+        dom.dx = dx;
+        dom.dy = dy;
+        bubble.style.translate = dx || dy ? dx + "px " + dy + "px" : "";
+      }
+    }
+  }
+
+  const covered = (y: number) => y < snapshot.top || y > height - snapshot.bottom;
+  const midY = () => (height + snapshot.top - snapshot.bottom) / 2;
+  function nearest(x: number, y: number) {
+    if (!rendered) return undefined;
+    ensureLayout();
+    let found: Bay | undefined;
+    let distance = Infinity;
+    const offset = scroll.scrollTop;
+    for (const bay of bays.values()) {
+      if (bay.departure) continue;
+      const dx = center - left + bayX(bay) * scale - x;
+      const dy = Math.max(0, Math.abs(bayY(bay) * scale - offset - y) - (bay.height * scale) / 2);
+      const d = dx * dx + dy * dy;
+      if (d < distance) {
+        distance = d;
+        found = bay;
+      }
+    }
+    return found;
+  }
+
+  type Anchor = Position & { bay: Bay };
+  let pinch: (Anchor & { distance: number; dx: number; dy: number; released: boolean }) | undefined;
+  let glide:
+    | (Anchor & { start: number; from: number; to: number; endX: number; endY: number })
+    | undefined;
+  let scrolling = false;
+  function focus(to: number, selected?: Bay) {
+    ensureLayout();
+    const bay = selected ?? nearest(width / 2, midY());
+    if (!bay) return;
+    const x = center - left + bayX(bay) * scale;
+    const y = bayY(bay) * scale - scroll.scrollTop;
+    glide = {
+      bay,
+      start: seconds(),
+      from: scale,
+      to,
+      x,
+      y,
+      endX: selected ? width / 2 : x,
+      endY: selected ? midY() : y,
+    };
+    pinch = undefined;
+    wake(2);
+  }
+  zoomButton.onclick = () =>
+    focus((glide ? glide.to === gridScale : overview) ? closeScale : gridScale);
+
+  floor.addEventListener("click", (event) => {
+    const btn = (event.target as Element | null)?.closest("button");
+    if (!btn) return;
+    const key = personToKey.get(btn);
+    if (key !== undefined) {
+      post({ type: "open", key });
+      return;
+    }
+    const bay = ringToBay.get(btn);
+    if (!bay) return;
+    if (overview) {
+      focus(closeScale, bay);
+      return;
+    }
+    const rect = btn.getBoundingClientRect();
+    post({
+      type: "menu",
+      key: bay.room.key,
+      x: rect.x + rect.width / 2,
+      y: rect.y + rect.height / 2,
+    });
+  });
+
+  function fingers(touches: TouchList) {
+    const a = touches[0]!,
+      b = touches[1]!;
+    return {
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+      distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+    };
+  }
+  let suppressClick = false;
+  scroll.addEventListener(
+    "touchstart",
+    (event) => {
+      if (event.touches.length === 1) suppressClick = false;
+      if (event.touches.length !== 2 || !snapshot?.active) return;
+      ensureLayout();
+      left = scroll.scrollLeft;
+      const point = fingers(event.touches);
+      const bay = nearest(point.x, point.y);
+      if (!bay || covered(point.y)) return;
+      event.preventDefault();
+      suppressClick = true;
+      glide = undefined;
+      pinch = {
+        ...point,
+        bay,
+        released: false,
+        dx: (point.x + left - center) / scale - bayX(bay),
+        dy: (point.y + scroll.scrollTop) / scale - bayY(bay),
+      };
+    },
+    { passive: false },
+  );
+  scroll.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      const point = fingers(event.touches);
+      pinch.x = point.x;
+      pinch.y = point.y;
+      scale = Math.max(
+        gridScale,
+        Math.min(Math.max(1.85, closeScale * 1.85), (scale * point.distance) / pinch.distance),
+      );
+      pinch.distance = point.distance;
+      wake();
+    },
+    { passive: false },
+  );
+  function release() {
+    if (!pinch || pinch.released) return;
+    // Apply the final touch sample even if touchend arrived before the next animation frame.
+    pinch.released = true;
+    wake(1);
+  }
+  scroll.addEventListener("touchend", release);
+  scroll.addEventListener("touchcancel", release);
+  scroll.addEventListener(
+    "click",
+    (event) => {
+      if (pinch || glide || (suppressClick && event.detail)) event.stopPropagation();
+    },
+    true,
+  );
+
+  const positions = new Map<string, Position>();
+  const guests = new Map<string, Visit>();
+
+  function updatePlate(ringDom: RingDom, labelScale: number, labelWidth: number) {
+    if (ringDom.plateScale !== labelScale) {
+      ringDom.plateScale = labelScale;
+      ringDom.plate.style.transform =
+        labelScale === 1 ? "" : "translateX(-50%) scale(" + labelScale + ")";
+    }
+    if (ringDom.plateWidth !== labelWidth) {
+      ringDom.plateWidth = labelWidth;
+      ringDom.plate.style.maxWidth = labelWidth === 292 ? "" : labelWidth + "px";
+    }
+  }
+
+  function render(t: number) {
+    const dt = Math.max(0, t - last);
+    last = t;
+    const progress = glide && !snapshot.reduced ? go(t - glide.start, 0, 0.29) : 1;
+    if (glide) scale = mix(glide.from, glide.to, progress);
+    const nextZoom = scale / closeScale;
+    if (stage.camera.zoom !== nextZoom) {
+      stage.camera.zoom = nextZoom;
+      stage.camera.updateProjectionMatrix();
+    }
+    overview = scale < Math.min(closeScale * 0.94, 0.76);
+    const overviewChanged = overview !== lastOverview;
+    const labelScale = Math.max(0.78, scale) / scale;
+    const labelWidth = Math.min(292, 354 / labelScale);
+
+    // Read native scroll offsets before any DOM writes to avoid forced synchronous layout.
+    let offset = 0;
+    if (!pinch && !glide) {
+      left = scroll.scrollLeft;
+      offset = scroll.scrollTop;
+    }
+
+    if (departing.size) {
+      for (const key of departing) {
+        const bay = bays.get(key);
+        if (!bay?.departure) {
+          departing.delete(key);
+          continue;
+        }
+        const exit = t - bay.departure.start;
+        if (snapshot.reduced || exit >= 4.2 + 0.12 * Math.min(11, bay.room.agents.length)) {
+          unmount(key);
+          departing.delete(key);
+          if (bay.departure.removed) {
+            bays.delete(key);
+            materializeBeforeRebuild = true;
+            layoutDirty = true;
+            agentRefsDirty = true;
+          } else {
+            delete bay.departure;
+          }
+        }
+      }
+    }
+
+    ensureLayout();
+    const padding = Math.max(0, (0.88 - scale) * 57);
+    const topPx = snapshot.top + Math.max(60, 50 * scale);
+    const rowGapPx = padding + Math.max(46, 48 * scale);
+    curTopOff = topPx / scale;
+    curRowGap = rowGapPx / scale;
+    prevTopOff = curTopOff;
+    prevRowGap = curRowGap;
+
+    let moving = departing.size > 0;
+    if (settling) {
+      if (snapshot.reduced || pinch || glide) {
+        settling = false;
+      } else {
+        const blend = 1 - Math.exp(-12 * dt);
+        let stillSettling = false;
+        for (const bay of bays.values()) {
+          const x = bay.baseX;
+          const y = bay.baseY + curTopOff + bay.row * curRowGap;
+          if (!Number.isFinite(bay.y) || Math.abs(x - bay.x) < 0.12) bay.x = x;
+          else bay.x = mix(bay.x, x, blend);
+          if (!Number.isFinite(bay.y) || Math.abs(y - bay.y) < 0.12) bay.y = y;
+          else bay.y = mix(bay.y, y, blend);
+          if (bay.x !== x || bay.y !== y) stillSettling = true;
+        }
+        settling = stillSettling;
+        moving ||= stillSettling;
+      }
+    }
+
+    visitingBays.clear();
+    if (visits.size) {
+      positions.clear();
+      guests.clear();
+      if (agentRefsDirty) {
+        agentRefs.clear();
+        for (const bay of bays.values()) {
+          const agents = bay.room.agents;
+          for (let i = 0; i < agents.length; i++) {
+            agentRefs.set(agents[i]!.key, { bay, index: i });
+          }
+        }
+        agentRefsDirty = false;
+      }
+      for (const [key, visit] of visits) {
+        const fromRef = agentRefs.get(key);
+        const toRef = agentRefs.get(visit.target);
+        if (
+          t - visit.start >= 6.05 ||
+          !fromRef ||
+          !toRef ||
+          fromRef.bay.departure ||
+          toRef.bay.departure
+        ) {
+          visits.delete(key);
+          continue;
+        }
+        const hostBay = toRef.bay;
+        berthOffset(
+          hostBay.index % 2 ? -1 : 1,
+          hostBay.room.agents.length,
+          hostBay.height,
+          toRef.index,
+          scratchPos,
+        );
+        positions.set(visit.target, {
+          x: bayX(hostBay) + scratchPos.x,
+          y: bayY(hostBay) + scratchPos.y,
+        });
+        guests.set(visit.target, visit);
+        visitingBays.add(fromRef.bay);
+      }
+    } else if (positions.size || guests.size) {
+      positions.clear();
+      guests.clear();
+    }
+
+    center = Math.max(width, columns * pitch * scale) / 2;
+    let maxStack = topPx;
+    for (let c = 0; c < columns; c++) {
+      const s = topPx + colHeightSum[c]! * scale + colBays[c]!.length * rowGapPx;
+      if (s > maxStack) maxStack = s;
+    }
+    const nextBoardWidth = center * 2;
+    const nextFloorHeight = Math.max(height, maxStack + snapshot.bottom);
+    const maxScrollLeft = Math.max(0, Math.round(nextBoardWidth) - width);
+    const maxScrollTop = Math.max(0, Math.round(nextFloorHeight) - height);
+
+    let writeScroll = false;
+    if (pinch) {
+      const bx = bayX(pinch.bay);
+      const by = bayY(pinch.bay);
+      left = Math.max(
+        0,
+        Math.min(maxScrollLeft, Math.round(center + (bx + pinch.dx) * scale - pinch.x)),
+      );
+      offset = Math.max(0, Math.min(maxScrollTop, Math.round((by + pinch.dy) * scale - pinch.y)));
+      writeScroll = true;
+      if (pinch.released) pinch = undefined;
+    } else if (glide) {
+      const bx = bayX(glide.bay);
+      const by = bayY(glide.bay);
+      left = Math.max(
+        0,
+        Math.min(
+          maxScrollLeft,
+          Math.round(center + bx * scale - mix(glide.x, glide.endX, progress)),
+        ),
+      );
+      offset = Math.max(
+        0,
+        Math.min(maxScrollTop, Math.round(by * scale - mix(glide.y, glide.endY, progress))),
+      );
+      writeScroll = true;
+      if (progress === 1) glide = undefined;
+    } else {
+      if (left > maxScrollLeft) left = maxScrollLeft;
+      if (offset > maxScrollTop) offset = maxScrollTop;
+    }
+
+    if (nextBoardWidth !== lastBoardWidth) {
+      lastBoardWidth = nextBoardWidth;
+      board.style.width = nextBoardWidth + "px";
+    }
+    if (nextFloorHeight !== lastFloorHeight) {
+      lastFloorHeight = nextFloorHeight;
+      floor.style.height = nextFloorHeight + "px";
+    }
+    if (overviewChanged) {
+      lastOverview = overview;
+      floor.classList.toggle("overview", overview);
+      zoomButton.classList.toggle("overview", overview);
+    }
+    const nextZoomLabel = overview ? snapshot.closeupLabel : snapshot.overviewLabel;
+    if (lastZoomLabel !== nextZoomLabel) {
+      lastZoomLabel = nextZoomLabel;
+      zoomButton.setAttribute("aria-label", nextZoomLabel);
+    }
+    const nextZoomTop = snapshot.top + 4;
+    if (lastZoomTop !== nextZoomTop) {
+      lastZoomTop = nextZoomTop;
+      zoomButton.style.top = nextZoomTop + "px";
+    }
+    const nextZoomHidden = !bays.size;
+    if (lastZoomHidden !== nextZoomHidden) {
+      lastZoomHidden = nextZoomHidden;
+      zoomButton.hidden = nextZoomHidden;
+    }
+    const emptyTitle = bays.size ? "" : snapshot.emptyLabel;
+    if (lastEmptyTitle !== emptyTitle) {
+      lastEmptyTitle = emptyTitle;
+      empty.textContent = emptyTitle;
+    }
+
+    const pan = center - left - width / 2;
+    const topMargin = padding / 2 + 40 * scale + 15;
+    const bottomMargin = 95 * scale + 25;
+    const minVisY = offset - topMargin;
+    const maxVisY = offset + height + bottomMargin;
+    const maxVisX = width / 2 + 190 * scale;
+
+    renderStamp++;
+    visibleBays.length = 0;
+
+    if (settling) {
+      for (const bay of bays.values()) {
+        const cy = bay.y * scale;
+        const halfH = (bay.height * scale) / 2;
+        if (
+          cy + halfH >= minVisY &&
+          cy - halfH <= maxVisY &&
+          Math.abs(bay.x * scale + pan) <= maxVisX
+        ) {
+          bay.seenStamp = renderStamp;
+          visibleBays.push(bay);
+        }
+      }
+    } else {
+      for (let c = 0; c < columns; c++) {
+        const colX = (c + 0.5 - columns / 2) * pitch;
+        if (Math.abs(colX * scale + pan) > maxVisX + 17 * scale) continue;
+        const list = colBays[c]!;
+        let lo = 0;
+        let hi = list.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          const bay = list[mid]!;
+          const bottom = (bay.baseY + curTopOff + bay.row * curRowGap + bay.height / 2) * scale;
+          if (bottom < minVisY) lo = mid + 1;
+          else hi = mid;
+        }
+        for (let idx = lo; idx < list.length; idx++) {
+          const bay = list[idx]!;
+          const cy = (bay.baseY + curTopOff + bay.row * curRowGap) * scale;
+          const halfH = (bay.height * scale) / 2;
+          if (cy - halfH > maxVisY) break;
+          if (Math.abs(bay.baseX * scale + pan) <= maxVisX) {
+            bay.seenStamp = renderStamp;
+            visibleBays.push(bay);
+          }
+        }
+      }
+    }
+
+    if (departing.size) {
+      for (const key of departing) {
+        const bay = bays.get(key);
+        if (bay && bay.seenStamp !== renderStamp) {
+          bay.seenStamp = renderStamp;
+          visibleBays.push(bay);
+        }
+      }
+    }
+    if (visitingBays.size) {
+      for (const bay of visitingBays) {
+        if (bay.seenStamp !== renderStamp) {
+          bay.seenStamp = renderStamp;
+          visibleBays.push(bay);
+        }
+      }
+    }
+
+    // Unmount offscreen rooms first so newly visible rooms reuse their pooled 3D and DOM nodes.
+    for (const [key, model] of models) {
+      if (model.bay.seenStamp !== renderStamp) unmount(key);
+    }
+
+    let frag: DocumentFragment | undefined;
+    for (let i = 0; i < visibleBays.length; i++) {
+      const bay = visibleBays[i]!;
+      if (!models.has(bay.room.key)) {
+        frag ??= document.createDocumentFragment();
+        models.set(bay.room.key, mount(bay, frag));
+      }
+    }
+    if (frag) floor.append(frag);
+
+    const stepAnim =
+      !snapshot.reduced && (lastAnim < 0 || t - lastAnim >= 1 / 30 - 0.002 || visits.size > 0);
+    if (stepAnim) {
+      lastAnim = t;
+      animTime = t;
+    } else if (snapshot.reduced) {
+      animTime = 0;
+    }
+    const time = snapshot.reduced ? 0 : animTime;
+    const menuSuffix = ", " + (overview ? snapshot.closeupLabel : snapshot.menuLabel);
+
+    for (let i = 0; i < visibleBays.length; i++) {
+      const bay = visibleBays[i]!;
+      const model = models.get(bay.room.key)!;
+      const { root, labPool, ringDom, people } = model;
+      const bx = bayX(bay);
+      const by = bayY(bay);
+      const cy = by * scale;
+      const direction = bay.index % 2 ? 1 : -1;
+      root.position.set(
+        bx + pan / scale,
+        0,
+        ((cy - offset - height / 2) / scale - bay.height / 2 + 82) / depth,
+      );
+
+      const exit = bay.departure ? t - bay.departure.start : -1;
+      const bayTop = cy - (bay.height * scale) / 2;
+      const labVisible =
+        exit >= 0 ||
+        (bayTop + 185 * scale >= offset &&
+          bayTop - 85 * scale <= offset + height &&
+          Math.abs(bx * scale + pan) <= maxVisX);
+      if (labVisible) {
+        const justShown = !model.labVisible3d;
+        model.labVisible3d = true;
+        labPool.equipment.visible = true;
+        if (exit >= 0) {
+          model.packed = true;
+          const leaveProgress = go(exit, 1.9, 4.14);
+          labPool.lab.pack(exit, walkOff(bx, direction) * leaveProgress, 25 - leaveProgress * 192);
+          model.labPosed = true;
+        } else if (stepAnim || !model.labPosed || justShown) {
+          labPool.lab.update(time);
+          model.labPosed = true;
+        }
+      } else if (model.labVisible3d) {
+        model.labVisible3d = false;
+        labPool.equipment.visible = false;
+      }
+
+      const ringInert = exit >= 0;
+      if (ringDom.inert !== ringInert) {
+        ringDom.inert = ringInert;
+        ringDom.ring.inert = ringInert;
+      }
+      // Partly visible bays may still have a tappable name above the native dock.
+      const hidden = covered(cy + padding / 2 - offset) || Math.abs(bx * scale + pan) > width / 2;
+      if (ringDom.hidden !== hidden) {
+        ringDom.hidden = hidden;
+        ringDom.ring.tabIndex = hidden ? -1 : 0;
+        ringDom.ring.ariaHidden = hidden ? "true" : null;
+      }
+      const ringHeight = bay.height + padding / scale;
+      if (ringDom.ringHeight !== ringHeight) {
+        ringDom.ringHeight = ringHeight;
+        ringDom.ring.style.height = ringHeight + "px";
+      }
+      updatePlate(ringDom, labelScale, labelWidth);
+      const ringX = center + bx * scale - 171;
+      const ringY = cy + (padding - ringHeight) / 2;
+      const ringScale = exit >= 0 ? scale * (1 - go(exit, 1.56, 2.54)) : scale;
+      if (ringDom.ringX !== ringX || ringDom.ringY !== ringY || ringDom.ringScale !== ringScale) {
+        ringDom.ringX = ringX;
+        ringDom.ringY = ringY;
+        ringDom.ringScale = ringScale;
+        ringDom.ring.style.transform =
+          "translate(" + ringX + "px," + ringY + "px) scale(" + ringScale + ")";
+      }
+      const label = bay.room.title + menuSuffix;
+      if (ringDom.ariaLabel !== label) {
+        ringDom.ariaLabel = label;
+        ringDom.ring.ariaLabel = label;
+      }
+      if (ringDom.titleText !== bay.room.title) {
+        ringDom.titleText = bay.room.title;
+        ringDom.title.textContent = bay.room.title;
+      }
+
+      const agents = bay.room.agents;
+      const highlighted = overview ? undefined : agents[0];
+      const forceBubble = overviewChanged || model.dirty;
+      model.dirty = false;
+      for (let j = 0; j < agents.length; j++) {
+        place(
+          bay,
+          bx,
+          by,
+          people[j]!,
+          agents[j]!,
+          j,
+          time,
+          exit,
+          direction,
+          highlighted,
+          offset,
+          stepAnim,
+          forceBubble,
+        );
+      }
+    }
+
+    // Apply scroll offsets after all DOM mutations so pinch/glide resolve in a single layout pass.
+    if (writeScroll) {
+      scroll.scrollLeft = left;
+      scroll.scrollTop = offset;
+    }
+
+    stage.draw();
+    rendered = true;
+    return moving || visits.size > 0;
+  }
+
+  function tick() {
+    frame = 0;
+    if (!snapshot?.active || document.hidden || !width || !height) return;
+    const t = seconds();
+    if (t - last < 1 / 30 - 0.002 && !snapshot.reduced && !scrolling && !pinch && !glide) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    scrolling = false;
+    const moving = render(t);
+    if (snapshot.reduced || !bays.size) return;
+    // Give an unattended, stationary map a rest between short ambient gestures.
+    if (glide || moving || t < awakeUntil) frame = requestAnimationFrame(tick);
+    else nap = window.setTimeout(() => wake(2.2), 4400);
+  }
+  function wake(duration = 0) {
+    if (nap !== undefined) {
+      window.clearTimeout(nap);
+      nap = undefined;
+    }
+    awakeUntil = Math.max(awakeUntil, seconds() + duration);
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+  function resize() {
+    const nextWidth = scroll.clientWidth;
+    const nextHeight = scroll.clientHeight;
+    if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return;
+    const ratio = scale / closeScale;
+    const selected = width && height && snapshot ? nearest(width / 2, midY()) : undefined;
+    pinch = glide = undefined;
+    width = nextWidth;
+    height = nextHeight;
+    const across = Math.max(1, Math.floor(width / 360));
+    closeScale = Math.min(width / (pitch * across), 1.35);
+    gridScale = Math.min(width / (Math.max(2, Math.floor(width / 190)) * pitch), 0.64);
+    scale = overview ? gridScale : Math.max(gridScale, closeScale * ratio);
+    layoutDirty = true;
+    materializeBeforeRebuild = false;
+    settling = false;
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    canvas.style.marginBottom = -height + "px";
+    if (selected) focus(scale, selected);
+    // The tilted floor spans a much deeper frustum on tall, zoomed-out maps.
+    const distance = height / (2 * gridScale * depth) + 300;
+    stage.camera.position.setLength(distance);
+    stage.camera.far = 2 * distance;
+    stage.resize(width, height, closeScale);
+    wake();
+  }
+  window.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", () => wake(5));
+  scroll.addEventListener(
+    "scroll",
+    () => {
+      scrolling = true;
+      wake(2);
+    },
+    { passive: true },
+  );
+  canvas.addEventListener("webglcontextlost", () => post({ type: "error" }));
+  resize();
+  return {
+    pause() {
+      if (snapshot) snapshot = { ...snapshot, active: false };
+    },
+    update(next: SpaceSnapshot) {
+      snapshot = next;
+      roomMap.clear();
+      for (const room of next.rooms) roomMap.set(room.key, room);
+      let layoutChanged = false;
+      let refsChanged = false;
+      for (const [key, bay] of bays) {
+        const room = roomMap.get(key);
+        if (bay.departure) {
+          if (!room) bay.departure.removed = true;
+          if (!bay.departure.removed || !room) continue;
+          delete bay.departure;
+          departing.delete(key);
+          unmount(key);
+        }
+        if (!room) {
+          unmount(key);
+          departing.delete(key);
+          bays.delete(key);
+          layoutChanged = true;
+          refsChanged = true;
+          continue;
+        }
+        const prevAgents = bay.room.agents;
+        const nextAgents = room.agents;
+        let structureChanged = prevAgents.length !== nextAgents.length;
+        if (!structureChanged) {
+          for (let i = 0; i < nextAgents.length; i++) {
+            if (prevAgents[i]?.key !== nextAgents[i]!.key) {
+              structureChanged = true;
+              break;
+            }
+          }
+        }
+        if (structureChanged) {
+          unmount(key);
+          refsChanged = true;
+        } else {
+          const model = models.get(key);
+          if (model) {
+            model.dirty = true;
+            for (let i = 0; i < nextAgents.length; i++) {
+              if (prevAgents[i]!.state !== nextAgents[i]!.state) {
+                model.people[i]!.posed = false;
+              }
+            }
+          }
+        }
+        bay.room = room;
+        const nextHeight = spacing(nextAgents.length);
+        if (bay.height !== nextHeight) {
+          bay.height = nextHeight;
+          layoutChanged = true;
+        }
+      }
+      for (const room of next.rooms) {
+        if (bays.has(room.key)) continue;
+        const index = serial++;
+        bays.set(room.key, {
+          room,
+          index,
+          x: index % 2 ? 17 : -17,
+          y: NaN,
+          height: spacing(room.agents.length),
+          col: 0,
+          row: 0,
+          baseX: index % 2 ? 17 : -17,
+          baseY: NaN,
+          seenStamp: 0,
+        });
+        layoutChanged = true;
+        refsChanged = true;
+      }
+      if (layoutChanged) {
+        if (layoutBuilt) materializeBeforeRebuild = true;
+        layoutDirty = true;
+      }
+      if (refsChanged) agentRefsDirty = true;
+      for (const event of next.conversations) {
+        if (seen.get(event.to) === event.at) continue;
+        seen.set(event.to, event.at);
+        const age = Date.now() - Date.parse(event.at);
+        if (!next.reduced && age >= -5000 && age < 30000)
+          visits.set(event.from, { target: event.to, start: seconds() });
+      }
+      wake(9);
+    },
+    depart(key: string) {
+      const bay = bays.get(key);
+      if (bay) {
+        bay.departure = { start: seconds(), removed: false };
+        departing.add(key);
+      }
+      wake(5);
+    },
+  };
+}
+let scene: ReturnType<typeof makeScene>;
+export function start() {
+  scene = makeScene();
+  post({ type: "ready" });
+}
+export function update(snapshot: SpaceSnapshot) {
+  scene.update(snapshot);
+}
+export function depart(key: string) {
+  scene.depart(key);
+}
+export function pause() {
+  scene.pause();
+}

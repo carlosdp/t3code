@@ -2,7 +2,7 @@ import { act, createContext, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-const header = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
+const header = vi.hoisted(() => ({ options: {} as Record<string, unknown>, split: false }));
 
 vi.mock("react-native", () => ({
   View: (props: { readonly children?: ReactNode }) => props.children,
@@ -40,7 +40,7 @@ vi.mock("../../native/use-native-mail-search-toolbar", () => ({
   useNativeMailSearchToolbar: () => false,
 }));
 vi.mock("../../features/layout/AdaptiveWorkspaceLayout", () => ({
-  useAdaptiveWorkspaceLayout: () => ({ layout: { usesSplitView: false } }),
+  useAdaptiveWorkspaceLayout: () => ({ layout: { usesSplitView: header.split } }),
 }));
 vi.mock("../../features/layout/useSidebarToggle", () => ({ useSidebarToggle: () => null }));
 vi.mock("../../features/layout/inspector-bar-store", () => ({
@@ -54,6 +54,7 @@ vi.mock("../../features/settings/appearance/AppearancePreferencesProvider", () =
   useAppearancePreferences: () => ({ themeVariables: {} }),
 }));
 
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { AppBar } from "./AppBar";
 
 let root: Root | null = null;
@@ -62,6 +63,29 @@ afterEach(() => {
   if (root) act(() => root?.unmount());
   root = null;
   header.options = {};
+  header.split = false;
+});
+
+it("keeps native Back for a thread pushed from a full-width tab on a split-capable iPad", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  header.split = true;
+  const appBarRoot = createRoot(document.createElement("div"));
+  root = appBarRoot;
+  const render = (usesColumns: boolean) =>
+    act(() =>
+      appBarRoot.render(
+        <NativeWorkspaceTabActivityContext
+          value={{ active: true, isActive: () => true, usesColumns }}
+        >
+          <AppBar title="Thread" onBackToList={() => {}} />
+        </NativeWorkspaceTabActivityContext>,
+      ),
+    );
+
+  render(true);
+  expect(header.options.headerBackVisible).toBe(false);
+  render(false);
+  expect(header.options.headerBackVisible).toBe(true);
 });
 
 it("turns swipe-back on again when a guarded form has nothing left to lose", () => {

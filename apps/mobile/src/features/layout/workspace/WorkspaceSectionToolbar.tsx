@@ -4,7 +4,7 @@ import { selectedNavigationTab, visibleNavigationTabs } from "./navigation-tab-o
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import {
-  NAVIGATION_TAB_ICONS,
+  navigationTabSymbol,
   WORKSPACE_TAB_LABELS,
   useNavigationTabOrder,
   useHiddenNavigationTabs,
@@ -40,7 +40,7 @@ export function WorkspaceTabToolbarButtons() {
           icon={
             tab === "issues"
               ? { type: "image", source: ISSUE_ICON, tinted: true }
-              : NAVIGATION_TAB_ICONS[tab]
+              : navigationTabSymbol(tab, selected === tab)
           }
           tintColor={selected === tab ? selectedTint : undefined}
           onPress={() => selectTab(tab)}

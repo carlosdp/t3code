@@ -1,4 +1,9 @@
-import type { AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
+import { leadAvatar } from "@t3tools/shared/leadAvatar";
+import {
+  AGENT_ACTIVITY_MAX_ROWS,
+  liveActivityRows,
+  type AgentActivityAggregateState,
+} from "@t3tools/shared/agentAwareness";
 import { mSource, msg, plural, part } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -17,17 +22,25 @@ export type AgentActivityWidgetSource =
   | { readonly kind: "snapshot"; readonly aggregate: AgentActivityAggregateState | null };
 
 function countTable(maxCount: number, format: (count: number) => string) {
-  return Object.fromEntries(
-    Array.from({ length: maxCount }, (_, index) => [String(index + 1), format(index + 1)]),
+  const counts = Array.from(
+    { length: Math.min(AGENT_ACTIVITY_MAX_ROWS, maxCount) },
+    (_, index) => index + 1,
   );
+  if (maxCount > AGENT_ACTIVITY_MAX_ROWS) counts.push(maxCount);
+  return Object.fromEntries(counts.map((count) => [String(count), format(count)]));
 }
 
-/** Translated widget copy, with count tables for counts up to `maxCount`. */
+/** Localize the visible counts and the total, even when the roster overflows. */
 export function agentActivityText(
   maxCount: number,
   resolve: MessageResolver = mSource,
 ): AgentActivityText {
   return {
+    labRoster: resolve(msg("Lab roster")),
+    handsUp: resolve(msg("Hands up")),
+    allClear: resolve(msg("All clear")),
+    working: resolve(msg("Working")),
+    connecting: resolve(msg("Connecting")),
     outOfDate: resolve(msg("Out of date")),
     failed: resolve(msg({ context: "agent work status" })`Failed`),
     done: resolve(msg({ context: "agent work status" })`Done`),
@@ -84,6 +97,47 @@ export function agentActivityText(
   };
 }
 
+export function agentLiveActivityProps(
+  props: AgentActivityProps,
+  urlScheme: string,
+): AgentActivityProps {
+  const attention = props.activities.filter(
+    (row) => row.phase === "waiting_for_input" || row.phase === "waiting_for_approval",
+  ).length;
+  const copy = props.text;
+  const label = (table: Readonly<Record<string, string>>, count: number) => {
+    const value = table[count];
+    return value ? { [count]: value } : {};
+  };
+  const text = copy && {
+    ...copy,
+    active: label(copy.active, props.activeCount),
+    activeAgents: label(copy.activeAgents, props.activeCount),
+    needYou: label(copy.needYou, attention),
+    needAttention: label(copy.needAttention, attention),
+  };
+  const encoder = new TextEncoder();
+  for (const length of [72, 36, 18, 8]) {
+    const fitted = {
+      ...props,
+      ...(text ? { text } : {}),
+      urlScheme,
+      activities: liveActivityRows(props.activities, length, length === 8),
+    };
+    const content = JSON.stringify({ name: "AgentActivity", props: JSON.stringify(fitted) });
+    if (encoder.encode(content).byteLength <= 4096) return fitted;
+  }
+  // A very long translation can exhaust the remaining budget. Keep every portrait.
+  return {
+    title: props.title,
+    subtitle: props.subtitle,
+    activeCount: props.activeCount,
+    updatedAt: props.updatedAt,
+    urlScheme,
+    activities: liveActivityRows(props.activities, 8, true),
+  };
+}
+
 export function agentActivityWidgetTimeline(
   source: AgentActivityWidgetSource,
   now: number,
@@ -122,7 +176,10 @@ export function agentActivityWidgetTimeline(
     subtitle: aggregate.subtitle,
     activeCount: aggregate.activeCount,
     updatedAt: aggregate.updatedAt,
-    activities: aggregate.activities,
+    activities: aggregate.activities.map((row) => ({
+      ...row,
+      leadAvatar: leadAvatar(row.threadId),
+    })),
   };
   const hasInFlightRows = props.activities.some(
     (row) => row.phase !== "completed" && row.phase !== "failed",

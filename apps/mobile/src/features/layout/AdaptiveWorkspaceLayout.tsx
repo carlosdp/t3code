@@ -294,11 +294,13 @@ function AdaptiveWorkspaceLayoutContent(
   const selectedTabUsesColumns = useWorkspaceTabsSelector((state) =>
     workspaceUsesColumns(state.selectedTab),
   );
-  // Settings and Usage occupy the workspace rather than a list/detail pair.
   const androidSettingsOpen = useAndroidWorkspaceRoot()?.settingsOpen ?? false;
   const safeAreaInsets = useSafeAreaInsets();
-  const workspacePage =
-    Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
+  const iosPage =
+    Platform.OS === "ios" && !workspace?.settingsOpen && selectedTabUsesColumns === false;
+  const androidPage =
+    androidSettingsOpen || (Platform.OS === "android" && selectedTabUsesColumns === false);
+  const workspacePage = iosPage || androidPage;
   const navigation = useNavigation();
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
@@ -402,12 +404,15 @@ function AdaptiveWorkspaceLayoutContent(
   const shouldRenderPrimarySidebar = layout.usesSplitView;
   const fileInspector = useMemo(
     () =>
-      deriveFileInspectorPaneLayout({
-        layout,
-        viewportWidth: width,
-        preferredWidth: fileInspectorPreferredWidth ?? undefined,
-      }),
-    [fileInspectorPreferredWidth, layout, width],
+      // A thread pushed over a full-width tab has no inspector column, even on iPad.
+      iosPage
+        ? { supported: false, width: null }
+        : deriveFileInspectorPaneLayout({
+            layout,
+            viewportWidth: width,
+            preferredWidth: fileInspectorPreferredWidth ?? undefined,
+          }),
+    [fileInspectorPreferredWidth, iosPage, layout, width],
   );
   const setInspectorWidth = (preferredWidth: number) =>
     setFileInspectorPreferredWidth(
@@ -423,7 +428,7 @@ function AdaptiveWorkspaceLayoutContent(
   const [inspectorSheetRoute, setInspectorSheetRoute] = useState<string | null>(null);
   const inspectorSheetOpen =
     !fileInspector.supported &&
-    !workspacePage &&
+    !androidPage &&
     inspectorSheetRoute !== null &&
     workspaceInspector?.active === true &&
     workspaceInspector.routeKey === inspectorSheetRoute;

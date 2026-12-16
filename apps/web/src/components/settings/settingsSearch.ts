@@ -28,7 +28,6 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/providers"
-  | "/settings/command"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -111,7 +110,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
-  "/settings/command": msg("Command"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -161,7 +159,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
-      "/settings/command",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -1298,38 +1295,6 @@ const SETTINGS_SEARCH_ITEMS = [
     providerSettingsOnly: true,
   },
   {
-    id: "command-monitoring",
-    title: msg("Automatic monitoring"),
-    to: "/settings/command",
-    searchTerms: [msg("command dashboard project views sweep monitor active threads")],
-    environmentOnly: true,
-    scope: "environment-defaults",
-  },
-  {
-    id: "command-model",
-    title: msg("Agent, model & reasoning"),
-    to: "/settings/command",
-    searchTerms: [msg("command model provider agent reasoning effort thinking")],
-    environmentOnly: true,
-    scope: "environment-defaults",
-  },
-  {
-    id: "command-refresh-interval",
-    title: msg("Refresh interval"),
-    to: "/settings/command",
-    searchTerms: [msg("command interval minutes schedule cadence refresh")],
-    environmentOnly: true,
-    scope: "environment-defaults",
-  },
-  {
-    id: "command-instructions",
-    title: msg("Project view instructions"),
-    to: "/settings/command",
-    searchTerms: [msg("command prompt instructions project grouping charts graphs")],
-    environmentOnly: true,
-    scope: "environment-defaults",
-  },
-  {
     id: "scheduled-tasks",
     title: msg("Scheduled tasks"),
     to: "/settings/scheduled-tasks",
@@ -1791,7 +1756,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
-  "/settings/command": "environment-defaults",
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,

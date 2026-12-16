@@ -6,21 +6,20 @@ import { AppBar } from "../../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
-import type { SharedSlotTab } from "./navigation-tab-order";
-import { SharedSlotTitle } from "./SharedSlotTitle";
+import { AppText } from "../../../components/ui/AppText";
 import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import type { ListFilterMenuConfig } from "./ListFilterMenuType";
 import { openSettings } from "../../settings/settings-navigation";
 
 /** Issue search shares the thread list's Android header. */
 export function ListSearchToolbar(props: {
-  readonly tab: SharedSlotTab;
   readonly filters?: ListFilterMenuConfig | null;
   readonly onRequestVisibility?: () => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const { filters, tab: section } = props;
+  const { filters } = props;
+  const section = "issues";
   const workspace = useWorkspaceTabControls()!;
   const { dispatch, getScrollOffset, recordScrollOffset, isTabActive } = workspace;
   const { onRequestVisibility } = props;
@@ -64,7 +63,11 @@ export function ListSearchToolbar(props: {
         <WorkspaceConnectionTitle
           grow
           onPress={() => openSettings(navigation, "SettingsEnvironments")}
-          brand={<SharedSlotTitle tab={section} />}
+          brand={
+            <AppText className="font-t3-bold text-xl text-foreground" numberOfLines={1}>{gt({
+              context: "screen title, list of issues",
+            })`Issues`}</AppText>
+          }
         />
       }
       search={{

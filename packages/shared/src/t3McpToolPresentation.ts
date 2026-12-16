@@ -458,15 +458,6 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Delete", "Deleting", "Deleted", "a Home Screen widget"],
     "widget-delete",
   ),
-  t3_command_snapshot: tool(["Read", "Reading", "Read", "Command activity"], "project-list"),
-  t3_command_upsert_project: tool(
-    ["Update", "Updating", "Updated", "a Command project card"],
-    "project-update",
-  ),
-  t3_command_remove_project: tool(
-    ["Remove", "Removing", "Removed", "a Command project card"],
-    "project-delete",
-  ),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],

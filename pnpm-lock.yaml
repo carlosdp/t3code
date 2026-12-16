@@ -902,6 +902,9 @@ importers:
       tailwind-merge:
         specifier: ^3.5.0
         version: 3.6.0
+      three:
+        specifier: 0.180.0
+        version: 0.180.0
       unified:
         specifier: 'catalog:'
         version: 11.0.5
@@ -930,6 +933,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      '@types/three':
+        specifier: 0.180.0
+        version: 0.180.0
       aws4fetch:
         specifier: 1.0.20
         version: 1.0.20

@@ -1603,6 +1603,10 @@ type ShellThreadRow = {
   readonly pending_secret_request_payload_json: string | null;
   readonly pending_link_request_payload_json: string | null;
   readonly latest_user_message_at: string | null;
+  readonly latest_agent_message_id: string | null;
+  readonly latest_prompt_created_at: string | null;
+  readonly sender_thread_id: string | null;
+  readonly sender_environment_id: string | null;
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
 };
@@ -2200,6 +2204,30 @@ const runlessWorkActivityStatus = (
 ): NonNullable<OrchestrationV2ThreadShell["activityRunStatus"]> | null =>
   status === "pending" ? "starting" : status === "running" || status === "waiting" ? status : null;
 
+// Launch prompts, delegations and moves can name a sender too. Only sendToThread's
+// stableOperationMessageId has this operation segment. Edits must not refresh the send time.
+function latestThreadSend(
+  recipient: ThreadId,
+  messageId: string | null,
+  sender: string | null,
+  environment: string | null,
+  at: string | null,
+): OrchestrationV2ThreadShell["latestThreadSend"] {
+  if (
+    !sender ||
+    (!environment && sender === recipient) ||
+    !at ||
+    !messageId ||
+    !/^message:mcp:[^:]+:thread-send:[^:]+$/.test(messageId)
+  )
+    return null;
+  return {
+    threadId: ThreadId.make(sender),
+    ...(environment ? { environmentId: EnvironmentId.make(environment) } : {}),
+    at,
+  };
+}
+
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadShell {
@@ -2380,6 +2408,16 @@ export function threadShellFromProjection(
     // initial hydration and streaming updates independent of transcript size.
     latestVisibleMessage: null,
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
+    latestThreadSend:
+      latestUserMessage?.createdBy === "agent" && latestUserMessage.creationSource === "mcp"
+        ? latestThreadSend(
+            projection.thread.id,
+            latestUserMessage.id,
+            latestUserMessage.linkedSender?.threadId ?? latestUserMessage.senderThreadId ?? null,
+            latestUserMessage.linkedSender?.environmentId ?? null,
+            DateTime.formatIso(latestUserMessage.createdAt),
+          )
+        : null,
     latestUserAuthoredMessageAt,
     hasActionableProposedPlan: projection.plans.some(
       (plan) => plan.kind === "proposed_plan" && plan.status === "active",
@@ -2572,6 +2610,7 @@ type ShellThreadState = {
   readonly usageLimitResetAt: OrchestrationV2ThreadShell["usageLimitResetAt"];
   readonly pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null;
   readonly latestUserMessageAt: DateTime.Utc | null;
+  readonly latestThreadSend: OrchestrationV2ThreadShell["latestThreadSend"];
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
   readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
@@ -2668,6 +2707,7 @@ function shellFromState(input: {
     pendingGuestMessageCount: pendingGuestMessageCount(input.state.thread.guestShare),
     latestVisibleMessage: null,
     latestUserMessageAt: input.state.latestUserMessageAt,
+    latestThreadSend: input.state.latestThreadSend,
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
     pendingBackgroundTasks: input.state.pendingBackgroundTasks,
@@ -11468,15 +11508,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ORDER BY link.updated_at DESC, link.turn_item_id DESC
                 LIMIT 1
               ) AS pending_link_request_payload_json,
-              (
-                SELECT message.updated_at
-                FROM orchestration_v2_projection_messages message
-                WHERE message.thread_id = t.thread_id
-                  AND message.role = 'user'
-                  AND NOT ${isIdleCompactionMessage("message")}
-                ORDER BY message.updated_at DESC, message.message_id DESC
-                LIMIT 1
-              ) AS latest_user_message_at,
+              prompt.updated_at AS latest_user_message_at,
+              prompt.created_at AS latest_prompt_created_at,
+              CASE WHEN json_extract(prompt.payload_json, '$.createdBy') = 'agent'
+                AND json_extract(prompt.payload_json, '$.creationSource') = 'mcp'
+                THEN prompt.message_id END AS latest_agent_message_id,
+              coalesce(json_extract(prompt.payload_json, '$.linkedSender.threadId'),
+                json_extract(prompt.payload_json, '$.senderThreadId')) AS sender_thread_id,
+              json_extract(prompt.payload_json, '$.linkedSender.environmentId') AS sender_environment_id,
               (
                 SELECT message.updated_at
                 FROM orchestration_v2_projection_messages message
@@ -11496,6 +11535,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND plan.status = 'active'
               ) AS has_actionable_proposed_plan
             FROM orchestration_v2_projection_threads t
+            LEFT JOIN orchestration_v2_projection_messages prompt ON prompt.rowid = (
+              SELECT message.rowid
+              FROM orchestration_v2_projection_messages message
+              WHERE message.thread_id = t.thread_id
+                AND message.role = 'user'
+                AND NOT ${isIdleCompactionMessage("message")}
+              ORDER BY message.updated_at DESC, message.message_id DESC
+              LIMIT 1
+            )
             LEFT JOIN orchestration_v2_projection_runs active ON active.run_id = (
               SELECT r.run_id
               FROM orchestration_v2_projection_runs r
@@ -12276,6 +12324,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ? null
               : DateTime.makeUnsafe(row.latest_user_message_at),
           latestUserAuthoredMessageAt,
+          latestThreadSend: latestThreadSend(
+            thread.id,
+            row.latest_agent_message_id,
+            row.sender_thread_id,
+            row.sender_environment_id,
+            row.latest_prompt_created_at,
+          ),
           hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
           pendingBackgroundTasks,
           runningSubagentCount,

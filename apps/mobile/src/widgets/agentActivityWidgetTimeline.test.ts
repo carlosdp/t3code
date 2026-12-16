@@ -6,6 +6,7 @@ import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay"
 import {
   AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS,
   agentActivityWidgetTimeline,
+  agentLiveActivityProps,
 } from "./agentActivityWidgetTimeline";
 
 const now = Date.parse("2026-10-18T10:00:00.000Z");
@@ -59,6 +60,32 @@ describe("agentActivityWidgetTimeline", () => {
       ["completed", "Done"],
     ]);
   });
+  it("fits ten portraits and their translated totals in the Live Activity envelope", () => {
+    const activities = Array.from({ length: 10 }, (_, index) => ({
+      ...row(index === 0 ? "waiting_for_input" : "running", "Working"),
+      threadId: `thread-${index}` as ThreadId,
+      threadTitle: "🧑🏿‍🔬リリース".repeat(55),
+    }));
+    const [entry] = agentActivityWidgetTimeline(
+      { kind: "snapshot", aggregate: { ...aggregate(activities), activeCount: 1100 } },
+      now,
+    );
+    const fitted = agentLiveActivityProps(entry!.props, "wade-dev");
+    expect(fitted.activities.map((item) => item.leadAvatar)).toEqual(
+      entry!.props.activities.map((item) => item.leadAvatar),
+    );
+    expect(fitted.activities).toHaveLength(10);
+    expect(fitted.activities[9]!.deepLink).toEqual(activities[9]!.deepLink);
+    expect(fitted.text?.active["1100"]).toBe("1100 active");
+    expect(fitted.text?.needYou["1"]).toBe("1 needs you");
+    expect(fitted.urlScheme).toBe("wade-dev");
+    expect(
+      new TextEncoder().encode(
+        JSON.stringify({ name: "AgentActivity", props: JSON.stringify(fitted) }),
+      ).length,
+    ).toBeLessThanOrEqual(4096);
+  });
+
   it("renders a generic connect prompt when no environments are configured and passes urlScheme", () => {
     const timeline = agentActivityWidgetTimeline(
       { kind: "no-environments" },

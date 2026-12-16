@@ -4986,6 +4986,9 @@ describe("OrchestratorMcpService thread stop", () => {
             (event) => Queue.offer(child.events, event),
             { discard: true },
           );
+          const childShell = orchestrator.getThreadShell(childThreadId);
+          assert.isNull((yield* childShell)?.latestThreadSend);
+          yield* TestClock.adjust(Duration.millis(1));
           const sent = yield* service.sendToThread(owner, {
             threadId: childThreadId,
             message: "Also check the logs",
@@ -4994,6 +4997,10 @@ describe("OrchestratorMcpService thread stop", () => {
           });
           yield* worker.drain();
           assert.equal(sent.status, "queued");
+          assert.deepEqual((yield* childShell)?.latestThreadSend, {
+            threadId: parentThreadId,
+            at: DateTime.formatIso(yield* DateTime.now),
+          });
           const cancelled = yield* service.cancelTask(owner, {
             taskId: task.id,
             clientRequestId: "cancel-task",

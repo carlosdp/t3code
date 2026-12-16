@@ -6,6 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
+import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -152,10 +153,12 @@ it.effect("builds Expo-compatible alert payloads and fits Live Activity payloads
       aps: {
         alert: { title: "Build coordinator", body: "Approval: wade" },
         sound: "default",
+        "mutable-content": 1,
         "thread-id": `${envId}/${threadId}`,
       },
       body: {
         environmentId: envId,
+        leadAvatar: 21,
         threadId,
         deepLink: `/threads/${envId}/${threadId}`,
       },
@@ -213,17 +216,17 @@ it.effect("builds Expo-compatible alert payloads and fits Live Activity payloads
     // 4 KB UTF-8 fitting for huge multibyte rows.
     const hugeTitle = "🔥日本語テスト".repeat(60);
     const oversizedState = makeAggregate({
-      activeCount: 5,
-      activities: Array.from({ length: 5 }, (_, idx) => ({
+      activeCount: 10,
+      activities: Array.from({ length: 10 }, (_, idx) => ({
         environmentId: envId,
-        threadId: ThreadId.make(`thread-${idx}`),
+        threadId: ThreadId.make(`thread-${"a".repeat(80)}-${idx}`),
         projectTitle: hugeTitle,
         threadTitle: hugeTitle,
         modelTitle: hugeTitle,
         phase: "running" as const,
         status: "Working",
         updatedAt: "2026-10-18T10:00:00.000Z",
-        deepLink: `/threads/${envId}/thread-${idx}`,
+        deepLink: `/threads/${envId}/thread-${"a".repeat(80)}-${idx}`,
       })),
     });
     const fitted = CoordinatorApnsClient.buildApnsLiveActivityRequest({
@@ -233,6 +236,16 @@ it.effect("builds Expo-compatible alert payloads and fits Live Activity payloads
       nowEpochSeconds: 2000,
     });
     expect(Buffer.byteLength(fitted.payloadJson, "utf8")).toBeLessThanOrEqual(4096);
+    const props = JSON.parse(fitted.payload.aps["content-state"]!.props);
+    expect(props.activities).toHaveLength(10);
+    expect(props.activities[0].deepLink).toBe(oversizedState.activities[0]!.deepLink);
+    for (const [index, row] of oversizedState.activities.entries()) {
+      expect(props.activities[index]).toMatchObject({
+        leadAvatar: leadAvatar(row.threadId),
+        phase: "running",
+        threadTitle: expect.stringContaining("🔥"),
+      });
+    }
   }),
 );
 

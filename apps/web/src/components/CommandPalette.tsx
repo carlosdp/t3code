@@ -84,7 +84,6 @@ import {
   PinIcon,
   PinOffIcon,
   PlugIcon,
-  RadarIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -1987,17 +1986,6 @@ function OpenCommandPaletteDialog(props: {
       run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
     });
   }
-
-  actionItems.push({
-    kind: "action",
-    value: "action:command",
-    searchTerms: ["command", "projects", "dashboard", "views", "status", "briefing", "monitor"],
-    title: gt`Open Command`,
-    icon: <RadarIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/command" });
-    },
-  });
 
   if (
     environments.some(

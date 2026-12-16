@@ -1,4 +1,6 @@
 import { useGT } from "gt-react-native";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
 import {
   createNavigatorFactory,
   NavigationContext,
@@ -34,12 +36,23 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
-import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
+import {
+  resolveWorkspaceTabOrder,
+  workspaceTabOf,
+  workspaceUsesColumns,
+} from "./workspace/workspace-tabs-state";
+import { resolveSelectedNavigationTab } from "./workspace/navigation-tab-order";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { useDeadlinePassed } from "../../lib/clock";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
-import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
+import {
+  useDeviceType,
+  useNativeLayoutMetrics,
+  useNativeLayoutMetricsDeadline,
+} from "../../native/native-layout-metrics";
 
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
 import { DisplaceWorkspaceDrawer } from "./DisplaceWorkspaceDrawer.ios";
@@ -431,7 +444,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
         hidden={
           projection.detail.length > 0 &&
           !primaryVisible &&
-          !layout.usesSplitView &&
+          (!layout.usesSplitView || workspacePage) &&
           (metrics?.verticalBarEdge ?? "none") === "none"
         }
       >
@@ -537,6 +550,20 @@ function WorkspaceStackNavigator({
 }: NativeStackNavigatorProps) {
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const nativeWorkspaceColumnsReady = useNativeWorkspaceColumnsReady();
+  const startupTab = useAtomValue(mobilePreferencesAtom, (preferences) => {
+    if (AsyncResult.isInitial(preferences)) return null;
+    if (!AsyncResult.isSuccess(preferences)) return "threads";
+    const saved = preferences.value;
+    return (
+      resolveSelectedNavigationTab(
+        resolveWorkspaceTabOrder(saved.navigationTabOrder),
+        saved.hiddenNavigationTabs,
+        saved.startupTab ?? "threads",
+      ) ?? "threads"
+    );
+  });
+  const deadline = useNativeLayoutMetricsDeadline();
+  const timedOut = useDeadlinePassed(startupTab === null ? deadline : null);
   const { state, describe, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     StackNavigationState<ParamListBase>,
     StackRouterOptions,
@@ -554,7 +581,9 @@ function WorkspaceStackNavigator({
     screenLayout,
     UNSTABLE_router,
   });
-  if (!nativeWorkspaceColumnsReady) return null;
+  const destination = state.routes.find((route) => route.name !== "Home");
+  // Pick the first native slot before mounting it, within the existing launch deadline.
+  if (!nativeWorkspaceColumnsReady || (!destination && !startupTab && !timedOut)) return null;
   const settingsOpen = settingsOpenIn(
     state.routes.slice(0, state.index + 1).filter((route) => {
       return !isPresentedRoute(descriptors[route.key]?.options);
@@ -562,8 +591,11 @@ function WorkspaceStackNavigator({
   );
   return (
     <NativeWorkspaceModeContext value={usesNativeWorkspaceColumns}>
-      <NavigationContent>
-        <WorkspaceTabsProvider settingsOpen={settingsOpen}>
+      <WorkspaceTabsProvider
+        settingsOpen={settingsOpen}
+        initialTab={destination ? workspaceTabOf(destination.name) : (startupTab ?? "threads")}
+      >
+        <NavigationContent>
           <WorkspaceStackView
             nativeColumns={usesNativeWorkspaceColumns}
             {...rest}
@@ -572,8 +604,8 @@ function WorkspaceStackNavigator({
             descriptors={descriptors}
             navigation={navigation}
           />
-        </WorkspaceTabsProvider>
-      </NavigationContent>
+        </NavigationContent>
+      </WorkspaceTabsProvider>
     </NativeWorkspaceModeContext>
   );
 }

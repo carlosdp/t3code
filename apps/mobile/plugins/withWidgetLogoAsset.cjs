@@ -38,6 +38,21 @@ function withAssetFiles(config) {
       fs.writeFileSync(path.join(catalogDir, "Contents.json"), CATALOG_CONTENTS);
       fs.writeFileSync(path.join(imageSetDir, "Contents.json"), IMAGE_SET_CONTENTS);
       fs.copyFileSync(source, path.join(imageSetDir, SVG_NAME));
+      const space = path.join(cfg.modRequest.projectRoot, "assets", "space");
+      for (const filename of fs.readdirSync(space)) {
+        if (!filename.endsWith(".png")) continue;
+        const set = path.join(catalogDir, path.basename(filename, ".png") + ".imageset");
+        fs.mkdirSync(set, { recursive: true });
+        fs.copyFileSync(path.join(space, filename), path.join(set, filename));
+        fs.writeFileSync(
+          path.join(set, "Contents.json"),
+          JSON.stringify({
+            images: [{ idiom: "universal", filename, scale: "2x" }],
+            info: { author: "expo", version: 1 },
+            properties: { "template-rendering-intent": "original" },
+          }),
+        );
+      }
       return cfg;
     },
   ]);

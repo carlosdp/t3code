@@ -26,9 +26,6 @@ import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
 import * as HomeWidgets from "../homeWidgets.ts";
-import * as CommandService from "../command/CommandService.ts";
-import * as CommandStore from "../command/CommandStore.ts";
-import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as IssueService from "../issue/IssueService.ts";
@@ -304,7 +301,6 @@ const layerPeersAndHandoff = Layer.mergeAll(
   ThreadHandoff.layer,
   HandoffImport.layer,
   ThreadIssueService.layer,
-  CommandService.layer.pipe(Layer.provide(CommandStore.layer), Layer.provide(HtmlRender.layer)),
 ).pipe(Layer.provideMerge(layerPeerForwarding));
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(

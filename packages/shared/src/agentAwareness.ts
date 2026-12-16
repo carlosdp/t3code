@@ -9,6 +9,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
+import { leadAvatar } from "./leadAvatar.ts";
 import {
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
@@ -101,7 +102,7 @@ export interface AgentAwarenessState {
   readonly deepLink: string;
 }
 
-function buildAgentAwarenessDeepLink(input: {
+export function buildAgentAwarenessDeepLink(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }): string {
@@ -252,7 +253,7 @@ function headlineForPhase(phase: AgentAwarenessPhase): string {
 }
 
 const AGENT_ACTIVITY_TERMINAL_DISPLAY_TTL_MS = 15 * 60_000;
-export const AGENT_ACTIVITY_MAX_ROWS = 5;
+export const AGENT_ACTIVITY_MAX_ROWS = 10;
 
 const MAX_SUMMARY_TEXT_LENGTH = 120;
 const MAX_STATUS_TEXT_LENGTH = 40;
@@ -327,6 +328,31 @@ function sanitizeWidgetDeepLink(value: string): string {
     return "/";
   }
   return truncateWidgetText(trimmed, MAX_DEEP_LINK_LENGTH);
+}
+
+// Expo double-encodes props in ActivityKit’s 4 KB envelope. Older Swift decoders require
+// the unused string keys. Keep the priority link even when the others cannot fit.
+export function liveActivityRows(
+  rows: ReadonlyArray<
+    Omit<AgentActivityAggregateRow, "environmentId" | "threadId"> & { readonly threadId: string }
+  >,
+  titleLength: number,
+  priorityLinkOnly: boolean,
+) {
+  const active = rows.filter((row) => !isTerminalAgentAwarenessPhase(row.phase));
+  const shown = (active.length ? active : rows).slice(0, AGENT_ACTIVITY_MAX_ROWS);
+  return shown.map((row, index) => ({
+    leadAvatar: leadAvatar(row.threadId),
+    environmentId: "",
+    threadId: "",
+    updatedAt: "",
+    modelTitle: shown.length === 1 ? truncateWidgetText(row.modelTitle, titleLength) : "",
+    projectTitle: shown.length <= 3 ? truncateWidgetText(row.projectTitle, titleLength) : "",
+    threadTitle: truncateWidgetText(row.threadTitle, titleLength),
+    phase: row.phase,
+    status: truncateWidgetText(row.status, MAX_STATUS_TEXT_LENGTH),
+    deepLink: index === 0 || !priorityLinkOnly ? sanitizeWidgetDeepLink(row.deepLink) : "",
+  }));
 }
 
 function isRecentTerminalState(state: AgentAwarenessState, nowMs: number): boolean {

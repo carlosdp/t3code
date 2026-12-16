@@ -61,6 +61,31 @@ function threadShell(
 }
 
 describe("agentActivitySnapshot", () => {
+  it("reserves all ten roster slots for active work and counts overflow", () => {
+    const aggregate = buildLocalAgentActivityAggregate(
+      [
+        {
+          environmentId: envDirect,
+          projects: [{ id: projectId, title: "wade" }],
+          threads: [
+            threadShell({ id: ThreadId.make("recent"), title: "Recent", status: "completed" }),
+            ...Array.from({ length: 14 }, (_, index) =>
+              threadShell({
+                id: ThreadId.make("run-" + index),
+                title: "Run " + index,
+                status: "running",
+              }),
+            ),
+          ],
+        },
+      ],
+      nowMs,
+    );
+    expect(aggregate?.activeCount).toBe(14);
+    expect(aggregate?.activities).toHaveLength(10);
+    expect(aggregate?.activities.every((row) => row.phase === "running")).toBe(true);
+  });
+
   it("projects active and recently finished threads directly from Tailscale environments", () => {
     const aggregate = buildLocalAgentActivityAggregate(
       [

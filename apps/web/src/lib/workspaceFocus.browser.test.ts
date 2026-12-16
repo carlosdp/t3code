@@ -215,8 +215,8 @@ describe("workspace area focus", () => {
   it("waits for a requested area to mount", async () => {
     using fixture = setup();
     fixture.area("composer", 2);
-    fixture.controller.request({ area: "command" });
-    const list = fixture.area("command", 1);
+    fixture.controller.request({ area: "panel" });
+    const list = fixture.area("panel", 1);
     await vi.waitFor(() => expect(document.activeElement).toBe(list.button));
   });
 });

@@ -80,6 +80,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`row height`,
   ],
   SettingsNavigation: [
+    ...(process.env.EXPO_OS === "ios"
+      ? [
+          msg("Startup tab"),
+          msg({ context: "settings search keyword" })`default tab`,
+          msg({ context: "navigation tab, map of agents" })`Space`,
+        ]
+      : []),
     msg({ context: "settings search keyword" })`tabs`,
     msg({ context: "settings search keyword" })`tab order`,
     msg({ context: "settings search keyword" })`reorder`,
@@ -108,14 +115,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`read aloud`,
     msg({ context: "settings search keyword" })`text to speech`,
     msg({ context: "settings search keyword" })`speech provider`,
-  ],
-  SettingsCommand: [
-    msg({ context: "settings search keyword" })`command`,
-    msg({ context: "settings search keyword" })`dashboard`,
-    msg({ context: "settings search keyword" })`projects`,
-    msg({ context: "settings search keyword" })`monitor`,
-    msg({ context: "settings search keyword" })`reasoning`,
-    msg({ context: "settings search keyword" })`interval`,
   ],
   SettingsScheduledTasks: [
     msg({ context: "settings search keyword" })`automations`,

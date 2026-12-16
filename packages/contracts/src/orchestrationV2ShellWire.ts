@@ -95,6 +95,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   pendingGuestMessageCount: { default: 0 },
   latestVisibleMessage: "null",
   latestUserMessageAt: "null",
+  latestThreadSend: "null",
   latestUserAuthoredMessageAt: "null",
   hasActionableProposedPlan: { default: false },
   pendingBackgroundTasks: "empty-array",

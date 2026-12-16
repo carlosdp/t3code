@@ -10332,6 +10332,10 @@
   "bae08e8a0a01c39a": "피드백을 제출하기 전에 메시지를 보내세요.",
   "b5b36c15ab6a86c1": "대기 메시지를 저장하지 못했습니다.",
   "dda9fdfd76d93cca": [["elapsed"], "초째 실행 중"],
+  "2211c2bd61a235e8": "연구실 명단",
+  "98df7c733713d15f": "손든 연구원",
+  "0b8ebb2d7116b139": "모두 해결됨",
+  "81637e5d81ca080e": "연결 중",
   "1e9683e8ced34c3f": "위로 이동",
   "3d7bbc303ccd2dd1": "추가 작업",
   "7396d44bd1e6a2d7": "검색어 지우기",
@@ -11255,6 +11259,7 @@
     "를 누른 채 보내세요."
   ],
   "06cd6b2977eca575": "하드웨어 키보드가 연결되었을 때 입력창에 적용됩니다.",
+  "a7dfb5415bcbbe41": "시작 탭",
   "594e7e2af13a8e52": "휴대폰에는 사용하도록 설정된 처음 네 섹션이 표시되고, Android 태블릿 레일에는 사용하도록 설정된 모든 섹션이 표시됩니다. 나머지 섹션은 설정 상단에 표시됩니다. 숨긴 섹션은 여기에만 표시됩니다. 설정은 항상 마지막에 있습니다. 이 기기에 저장됩니다.",
   "e4ae57e5f7524e2b": "탐색에 표시할 링크를 선택하세요. 설정은 항상 표시됩니다. 이 기기에 저장됩니다.",
   "36c7621ada1896ee": "탐색 항목",
@@ -11476,6 +11481,7 @@
   "fd51ab16d2e59566": "명령 편집 검색",
   "e80fbd234b8cb902": "작업 로그",
   "3f9292c8eec80d91": "최종 답변만",
+  "6b7b6b10779e0944": "기본 탭",
   "6bf89f76f3c14957": "탭",
   "7dfe676a6cb0b4da": "순서 변경",
   "de082c52595ec918": "탭 숨기기",
@@ -11537,6 +11543,11 @@
   "349238065faa8a28": ["‘", ["name"], "’의 크기를 확인할 수 없습니다."],
   "bcf3678c7b69f65d": "공유된 항목 하나가 지원되는 이미지가 아닙니다.",
   "605b0c558dad1c54": ["‘", ["name"], "’은(는) 지원되지 않는 이미지 형식입니다."],
+  "dc1975dcebba6440": "연구실 한눈에 보기",
+  "48998f50f6903706": "연구실 확대",
+  "48d13bc9ce37be5e": "스레드 작업",
+  "b9a76837f247181c": "활성 스레드 없음",
+  "42327eb4f3691a92": "공간을 불러오지 못했습니다",
   "06714781700eb884": "터미널 출력을 보는 중입니다.",
   "a2921f05005996dc": "네이티브 터미널을 사용할 수 없습니다. 텍스트 대체 모드를 사용합니다.",
   "44cf6b259a833938": "셸을 시작하려면 터미널을 여세요.",
@@ -12521,7 +12532,6 @@
     ]
   ],
   "627b14be9aa10437": "기기에 보기를 저장할 수 없습니다. 다시 시도하세요.",
-  "2e6d340986340a5d": [["list"], ", 목록 전환"],
   "90ad2e9842897efe": "스레드",
   "f90f0350d232b28f": "스레드 필터",
   "f1f93588e6aae8ba": "스레드 목록 옵션",
@@ -12531,6 +12541,7 @@
   "abea4309fea8f0d0": "탐색",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "스레드",
+  "a132a7c74f01d7c6": "공간",
   "d25bb6870d32fe56": [
     {
       "i": 1,
@@ -13523,7 +13534,6 @@
   "09dfa1deb53b0ff7": "이 프롬프트에는 숨겨진 문자만 있어 악성일 수 있습니다. Wade에서 열지 않았습니다.",
   "11b36fb487337c4a": "이 링크는 Wade가 읽을 수 없는 풀 리퀘스트를 가리킵니다.",
   "db6791464f3f1fbf": "이 링크는 Wade가 읽을 수 없는 저장소를 가리킵니다.",
-  "23cc5aaa9124554a": "Command",
   "7491f044655785b5": "Wade, 스레드",
   "bfd7987c05e67380": "파일을 불러올 수 없습니다.",
   "40f936a3a3e2dc8d": "Connect an environment to see agents",
@@ -13533,119 +13543,6 @@
     "에서 실행 중인 Wade 버전은 이 기기에서 localhost 페이지를 열 수 없습니다. 그곳에서 업데이트한 후 다시 시도하세요."
   ],
   "fb6fa63efdab1104": "Wade 팀이 연결 문제를 해결하는 데 도움이 됩니다. 트레이스에는 소요 시간, 오류 유형, 이 앱 세션의 ID, 앱 버전이 포함되며 스레드, 프롬프트, 코드는 포함되지 않습니다. 설정 > Wade 정보 > 진단에서 변경할 수 있습니다.",
-  "0d7cecfb8873b6c3": "On track",
-  "0325345a208bc875": "Active",
-  "969c6dfdfacd5f51": "Needs attention",
-  "e2409a74e480d0c1": "Blocked",
-  "786a27973895e08f": "Wrapping up",
-  "fd7c6e62cf75edb9": "Refresh Command",
-  "205a3e1c79dcc777": "Command settings",
-  "302ebb30a51216dc": "Command monitors running threads across your connected machines and builds live visual project briefings.",
-  "cc90c83fc96a6415": "Refreshing",
-  "6fdade57aa8b63bf": "Set up Command",
-  "152d0ea576f1f771": "No active project views yet",
-  "4882c11f14614b2b": "Pick an agent, model, and reasoning level in Command settings to start automatic visual project briefings.",
-  "7eee13a265ea4646": "Run a sweep to scan your active threads across all machines and generate live project briefings.",
-  "b0500f1fd7dd55d1": "Run sweep now",
-  "de60f43f1f5fb67f": [
-    "Active threads (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ")"
-  ],
-  "ed7c6fd1583d92d0": "Refreshing project views…",
-  "1b20c62ea6a79034": [
-    {
-      "t": "Plural",
-      "i": 1,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C2",
-            "i": 2,
-            "c": [
-              {
-                "i": 3,
-                "v": "v"
-              },
-              " project"
-            ]
-          },
-          "other": [
-            {
-              "i": 2,
-              "v": "v"
-            },
-            " projects"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 2,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C3",
-            "i": 3,
-            "c": [
-              {
-                "i": 4,
-                "v": "v"
-              },
-              " active thread"
-            ]
-          },
-          "other": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " active threads"
-          ]
-        },
-        "t": "p"
-      }
-    },
-    " ",
-    "·",
-    " ",
-    {
-      "t": "Plural",
-      "i": 3,
-      "d": {
-        "b": {
-          "one": {
-            "t": "C4",
-            "i": 4,
-            "c": [
-              {
-                "i": 5,
-                "v": "v"
-              },
-              " machine"
-            ]
-          },
-          "other": [
-            {
-              "i": 4,
-              "v": "v"
-            },
-            " machines"
-          ]
-        },
-        "t": "p"
-      }
-    }
-  ],
-  "5d002565b041b6be": "Loading Command…",
   "587a1ee368a47542": [
     ["device"],
     "이(가) ",
@@ -13769,24 +13666,6 @@
     " 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요."
   ],
   "a520944eedce3dbc": "이슈를 탐색하려면 환경의 Wade 서버를 업데이트하세요.",
-  "3cbac41eddac50a5": "Monitor",
-  "686586ddb82d1edc": "Command keeps a persistent agent thread that monitors active work across connected machines and maintains visual-first project briefings.",
-  "3c4e992d09d76ddd": "Automatic monitoring",
-  "08a721a92430789f": "Agent, model & reasoning",
-  "2170302ca69252e1": "Refresh interval",
-  "762beee4444cebf7": ["Every ", ["minutes"], " minutes"],
-  "53aeeef9f110a5b8": "Reset Command thread",
-  "30436c2b9d8fb3d0": "Command model",
-  "6a8eb002d70c2a5f": "Default model",
-  "b01814887f7b1175": "Connect an environment to configure Command.",
-  "758b9294971823d4": [
-    "Environment ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not connected."
-  ],
   "e22354bd4b5a41a4": "Choose Coordinator in Environments",
   "3cbde78bdcfad981": "Designate one always-on server as your Coordinator to receive iOS push notifications and Live Activity updates across your tailnet.",
   "f28c744713a0d9ae": "Unavailable in this app build",
@@ -13809,14 +13688,7 @@
   "42436899fb7689f1": "Run fails",
   "684f2f65bd7ba75c": "Run finishes",
   "41b12fa646333853": "에이전트가 직접 겪은 Wade 문제도 보고합니다.",
-  "c534b798ff093767": "command",
-  "b0e22b67cd28131a": "dashboard",
-  "ba6805312b0f0622": "projects",
-  "8182d0aa6cfb793d": "monitor",
-  "3cae2fd55f1f9da6": "reasoning",
-  "075bf84a3d0d1e17": "interval",
   "40939eb69aa89f2a": "Wade에서 보냄",
   "2406f6f6d077e121": "Wade는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
-  "d11811dfb52c01bc": "환경에서 받아쓰려면 Wade를 업데이트하세요.",
-  "904fd4e4110a8ee3": "Command"
+  "d11811dfb52c01bc": "환경에서 받아쓰려면 Wade를 업데이트하세요."
 }

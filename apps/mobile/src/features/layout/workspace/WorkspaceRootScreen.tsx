@@ -1,6 +1,5 @@
 import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
-import { isSharedSlotTab } from "./navigation-tab-order";
-import { SharedSlotTitle } from "./SharedSlotTitle";
+import { AppText } from "../../../components/ui/AppText";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
@@ -56,6 +55,13 @@ const TAB_TITLES = WORKSPACE_TAB_LABELS;
 // The iOS splash shows art and fades out, so it waits until Home has drawn something to fade into.
 const releaseLaunchSplash = holdLaunchSplashForHomeRows();
 
+function renderSpaceScreen() {
+  // Keep the bundled WebView script out of startup without suspending on the first tab switch.
+  const { SpaceScreen } =
+    require("../../space/SpaceScreen") as typeof import("../../space/SpaceScreen");
+  return <SpaceScreen />;
+}
+
 function WorkspaceRootTitle(props: {
   readonly columnWidth: number;
   readonly onOpenEnvironments: () => void;
@@ -74,8 +80,10 @@ function WorkspaceRootTitle(props: {
     <View style={{ width: maxWidth, minHeight: 32, justifyContent: "center" }}>
       <WorkspaceConnectionTitle
         brand={
-          !settingsOpen && isSharedSlotTab(state.selectedTab) ? (
-            <SharedSlotTitle tab={state.selectedTab} />
+          !settingsOpen && state.selectedTab === "issues" ? (
+            <AppText className="font-t3-bold text-xl text-foreground" numberOfLines={1}>
+              {tabTitle}
+            </AppText>
           ) : (
             <CompactBrandTitle
               accessibilityLabel={gt`${{ product: "Wade" }}, ${{ title: tabTitle }}`}
@@ -118,7 +126,8 @@ function WorkspaceRootContent() {
   const { state } = workspace;
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
-  const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
+  const activity = use(NativeWorkspaceTabActivityContext);
+  const headerOnly = activity?.headerOnly === true;
   const renderHeaderTitle = () => (
     <WorkspaceRootTitle
       columnWidth={width}
@@ -179,6 +188,9 @@ function WorkspaceRootContent() {
               ? { backgroundColor: "transparent" }
               : undefined,
             contentStyle: undefined,
+            ...(state.selectedTab === "space" && !settingsOpen
+              ? { headerSearchBarOptions: undefined }
+              : {}),
             ...(enabled.length === 0
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
@@ -186,9 +198,7 @@ function WorkspaceRootContent() {
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation ||
-              (!settingsOpen &&
-                (workspaceUsesColumns(state.selectedTab) || isSharedSlotTab(state.selectedTab)))
+              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -203,6 +213,10 @@ function WorkspaceRootContent() {
             <HomeRouteScreen />
           ) : state.selectedTab === "issues" ? (
             <IssuesScreen />
+          ) : state.selectedTab === "space" ? (
+            activity?.active !== false ? (
+              renderSpaceScreen()
+            ) : null
           ) : (
             <WorkspaceExtraTab
               tab={state.selectedTab}

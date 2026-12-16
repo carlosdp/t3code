@@ -126,10 +126,6 @@ import {
   SettingsEnvironmentSourceControlRouteScreen,
 } from "./features/settings/SettingsServerControlsRouteScreen";
 import {
-  SettingsCommandModelRouteScreen,
-  SettingsCommandRouteScreen,
-} from "./features/settings/SettingsCommandRouteScreen";
-import {
   SettingsScheduledTasksRouteScreen,
   SettingsScheduledTaskNewRouteScreen,
   SettingsScheduledTaskEditRouteScreen,
@@ -211,7 +207,6 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsVoice: msg("Voice"),
   SettingsVoiceAdvanced: msg("Advanced"),
   SettingsFollowUp: msg({ context: "noun, settings page title" })`Chat`,
-  SettingsCommand: msg("Command"),
   SettingsScheduledTasks: msg("Scheduled tasks"),
   SettingsScheduledTaskNew: msg("New scheduled task"),
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
@@ -400,15 +395,6 @@ const SETTINGS_SCREENS = {
     screen: SettingsFollowUpRouteScreen,
     linking: "settings/follow-ups",
     options: settingsPage(),
-  }),
-  SettingsCommand: createNativeStackScreen({
-    screen: SettingsCommandRouteScreen,
-    linking: "settings/command",
-    options: settingsPage(),
-  }),
-  SettingsCommandModel: createNativeStackScreen({
-    screen: SettingsCommandModelRouteScreen,
-    options: THREAD_SETTINGS_ROUTE,
   }),
   SettingsScheduledTasks: createNativeStackScreen({
     screen: SettingsScheduledTasksRouteScreen,

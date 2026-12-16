@@ -14,6 +14,7 @@ import { View } from "react-native";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
 import { ScreenHeaderButton } from "./ScreenHeaderButton";
 import { NativeStackScreenOptions, useScreenOptionsWriter } from "../../native/StackHeader";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType } from "../../native/native-layout-metrics";
 import { isDuoDevice } from "../../lib/device-type";
@@ -99,7 +100,12 @@ export function AppBar(props: AppBarProps) {
       return route?.name === "Thread" && index > 0 && routes?.[index - 1]?.name === "Thread";
     },
   );
-  const listBeside = layout.usesSplitView && props.onBackToList !== undefined && !threadBelow;
+  const tab = use(NativeWorkspaceTabActivityContext);
+  const listBeside =
+    layout.usesSplitView &&
+    tab?.usesColumns !== false &&
+    props.onBackToList !== undefined &&
+    !threadBelow;
   const rootBack =
     ownsInspectorBar && props.onBack
       ? props.onBack
