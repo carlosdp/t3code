@@ -73,7 +73,9 @@ export function HomeRouteScreen() {
   // read live rows, so the held list is off screen and catches up meanwhile.
   const searching = searchQuery.trim().length > 0;
   useThreadListOnScreen(
-    visible && !searching && (!layout.usesSplitView || Boolean(nativePrimaryColumn)),
+    visible &&
+      !searching &&
+      (!layout.usesSplitView || Platform.OS === "ios" || Boolean(nativePrimaryColumn)),
   );
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(
@@ -95,7 +97,8 @@ export function HomeRouteScreen() {
   const { remember: rememberQuery } = useThreadSearchHistory(setSearchQuery);
   // Split layouts keep the query; only the stacked layout opens the thread over the list.
   // Android's search field keeps its own open state, which a cleared query would leave open.
-  const clearsSearchOnOpen = Platform.OS !== "android" && !layout.usesSplitView;
+  const clearsSearchOnOpen =
+    Platform.OS === "ios" || (Platform.OS !== "android" && !layout.usesSplitView);
   const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
     rememberQuery(searchQuery);
     if (searchQuery !== "" && clearsSearchOnOpen && workspace)
@@ -190,7 +193,7 @@ export function HomeRouteScreen() {
     setSelection(effectiveSelection);
   }
 
-  if (layout.usesSplitView && !nativePrimaryColumn) {
+  if (Platform.OS !== "ios" && layout.usesSplitView && !nativePrimaryColumn) {
     return (
       <WorkspaceListEmptyDetail
         hasConnections={catalogState.hasConnections}

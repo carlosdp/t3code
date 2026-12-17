@@ -14,7 +14,7 @@ import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
-import { useNowAfter } from "../../lib/clock";
+import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
 import { downscaleProjectFavicon } from "../../lib/projectFaviconDatabaseCache";
 import {
   projectAutoMonogram,
@@ -31,6 +31,7 @@ import { projectFaviconUrlAtom } from "../../state/assets";
 import { environmentProjects } from "../../state/projects";
 import { environmentSession } from "../../state/session";
 import { environmentThreadShells, staleThreadRowEnvironmentIdsAtom } from "../../state/threads";
+import { savedEnvironmentLabelsAtom } from "../../state/use-remote-environment-registry";
 import { useHomeListOptions } from "../home/home-list-options";
 import {
   buildHomeProjectScopes,
@@ -40,6 +41,7 @@ import {
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { threadRowStatusLabel } from "../threads/thread-list-items";
 import {
+  createSpaceTimeLabel,
   isSpaceCandidate,
   reconcileSpaceGroups,
   selectSpaceGroups,
@@ -111,21 +113,37 @@ function nextDeadlineAfter(deadlines: readonly number[], afterMs: number): numbe
   return null;
 }
 
-function useSpaceScope() {
+function useSpaceScope(resolve: ReturnType<typeof useMessages>) {
   const environments = useAtomValue(environmentSetAtom);
   const { options } = useHomeListOptions(environments);
   const { selectedEnvironmentId: environmentId, selectedProjectKey, projectGroupingMode } = options;
+  const projectsAtom = useMemo(
+    () =>
+      Atom.make((get) => {
+        const scopes = buildHomeProjectScopes(
+          { projects: get(environmentProjects.projectsAtom), environmentId, projectGroupingMode },
+          resolve,
+        );
+        const titles = new Map<string, string>();
+        for (const scope of scopes) {
+          for (const ref of scope.projectRefs) {
+            titles.set(scopedProjectKey(ref.environmentId, ref.projectId), scope.title);
+          }
+        }
+        return { scopes, titles };
+      }),
+    [environmentId, projectGroupingMode, resolve],
+  );
   const scopedProjectKeysAtom = useMemo(
     () =>
       selectedProjectKey === null
         ? NO_SCOPED_PROJECTS_ATOM
         : Atom.make((get): ReadonlySet<string> | null => {
             const projects = get(environmentProjects.projectsAtom);
-            const scope = resolveHomeProjectFilterScope(
-              buildHomeProjectScopes({ projects, environmentId, projectGroupingMode }),
-              projects,
-              { selectedProjectKey, projectGroupingMode },
-            );
+            const scope = resolveHomeProjectFilterScope(get(projectsAtom).scopes, projects, {
+              selectedProjectKey,
+              projectGroupingMode,
+            });
             return scope
               ? new Set(
                   scope.projectRefs.map((ref) =>
@@ -134,13 +152,13 @@ function useSpaceScope() {
                 )
               : null;
           }).pipe(Atom.withEquality(sameOptionalStringSet)),
-    [environmentId, selectedProjectKey, projectGroupingMode],
+    [projectsAtom, selectedProjectKey, projectGroupingMode],
   );
   const scopedProjectKeys = useAtomValue(scopedProjectKeysAtom);
-  return { environmentId, scopedProjectKeys, projectGroupingMode };
+  return { environmentId, scopedProjectKeys, projectsAtom };
 }
 
-function useSpaceNow(): string {
+function useSpaceNow(): number {
   const mountedAtMs = useNowAfter(null);
   const [latestMs, setLatestMs] = useState(mountedAtMs);
   const nextWakeMs = useAtomValue(snoozeDeadlinesAtom, (deadlines) =>
@@ -149,7 +167,7 @@ function useSpaceNow(): string {
   const afterWakeMs = useNowAfter(nextWakeMs);
   const nowMs = Math.max(latestMs, afterWakeMs);
   if (nowMs !== latestMs) setLatestMs(nowMs);
-  return new Date(nowMs).toISOString();
+  return nowMs;
 }
 
 function createActivityResolver(resolve: ReturnType<typeof useMessages>, _locale: string) {
@@ -173,27 +191,36 @@ const thumbnailAtom = Atom.family((url: string) =>
 export function useSpaceThreads() {
   const resolve = useMessages();
   const locale = useLocale();
-  const { environmentId, scopedProjectKeys, projectGroupingMode } = useSpaceScope();
+  const { environmentId, scopedProjectKeys, projectsAtom } = useSpaceScope(resolve);
   const { themeAppearance } = useAppearancePreferences();
-  const now = useSpaceNow();
-  const activity = useMemo(() => createActivityResolver(resolve, locale), [resolve, locale]);
+  const nowMs = Math.max(useSpaceNow(), useNowMinuteMs());
+  const { activity, timeLabel } = useMemo(
+    () => ({
+      activity: createActivityResolver(resolve, locale),
+      timeLabel: createSpaceTimeLabel(resolve),
+    }),
+    [resolve, locale],
+  );
   const groupsAtom = useMemo(
     () =>
       Atom.make((get): readonly SpaceGroup[] => {
         const next = selectSpaceGroups({
           environmentId,
           scopedProjectKeys,
+          projectTitles: get(projectsAtom).titles,
+          environmentLabels: get(savedEnvironmentLabelsAtom),
+          timeLabel,
           threads: get(environmentThreadShells.quietThreadShellsAtom),
           delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
           deniedEnvironments: get(deniedEnvironmentSetAtom),
           syncingEnvironments: get(staleThreadRowEnvironmentIdsAtom),
-          now,
+          now: new Date(nowMs).toISOString(),
           activity,
         });
         const previous = Option.getOrNull(get.self<readonly SpaceGroup[]>());
         return previous !== null ? reconcileSpaceGroups(previous, next) : next;
       }),
-    [environmentId, scopedProjectKeys, now, activity],
+    [environmentId, scopedProjectKeys, projectsAtom, timeLabel, nowMs, activity],
   );
   const iconsAtom = useMemo(() => {
     const keys = Atom.make(
@@ -207,9 +234,7 @@ export function useSpaceThreads() {
     return Atom.make((get) => {
       const visible = get(keys);
       const projects = get(environmentProjects.projectsAtom);
-      const fallbacks = homeProjectIconFallbacksByKey(
-        buildHomeProjectScopes({ projects, environmentId, projectGroupingMode }),
-      );
+      const fallbacks = homeProjectIconFallbacksByKey(get(projectsAtom).scopes);
       const images = new Map<string, string>();
       for (const project of projects) {
         const key = scopedProjectKey(project.environmentId, project.id);
@@ -253,6 +278,6 @@ export function useSpaceThreads() {
       }
       return images;
     });
-  }, [groupsAtom, environmentId, projectGroupingMode, themeAppearance]);
+  }, [groupsAtom, projectsAtom, themeAppearance]);
   return { groups: useAtomValue(groupsAtom), icons: useAtomValue(iconsAtom) };
 }

@@ -94,10 +94,7 @@ export function SettingsNavigationRouteScreen() {
         <SettingsSection title={customizable ? gt`Tab order` : gt`Navigation entries`}>
           {order
             .filter(
-              (tab) =>
-                customizable ||
-                tab === "space" ||
-                OPTIONAL_NAVIGATION_ENTRIES.some((entry) => entry === tab),
+              (tab) => customizable || OPTIONAL_NAVIGATION_ENTRIES.some((entry) => entry === tab),
             )
             .map((tab, index) => (
               <View key={tab} className="flex-row items-center gap-3 px-4 py-3">

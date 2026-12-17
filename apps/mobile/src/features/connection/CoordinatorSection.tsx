@@ -687,7 +687,7 @@ function LocalCoordinatorSection() {
       </SettingsSection>
 
       {Platform.OS === "ios" && selectedCoordinator && preferencesReady ? (
-        <SettingsSection title={gt`Space thought bubbles`}>
+        <SettingsSection title={gt`Chat thought bubbles`}>
           <View>
             <Text className="px-4 py-3 text-sm text-foreground-muted">
               {gt`The coordinator uses its text generation model to summarize visible agents’ replies and questions.`}

@@ -23,14 +23,12 @@ export const WORKSPACE_TAB_LABELS = {
 
 export const NAVIGATION_TAB_ICONS = {
   threads: "text.bubble",
-  space: { ios: "map", android: "public" },
   issues: "git.issue",
   workflows: "point.3.connected.trianglepath.dotted",
   usage: "chart.bar.xaxis",
 } as const satisfies Readonly<Record<NavigationTab, AppSymbolName>>;
 
 export function navigationTabSymbol(tab: Exclude<NavigationTab, "issues">, selected = false) {
-  if (tab === "space") return selected ? "map.fill" : NAVIGATION_TAB_ICONS.space.ios;
   if (tab === "threads" && selected) return "text.bubble.fill";
   return NAVIGATION_TAB_ICONS[tab];
 }

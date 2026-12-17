@@ -30,7 +30,7 @@ vi.mock("react-native-screens", () => ({
 import { V5StackHeader } from "./V5StackHeader.ios";
 import { NativeWorkspaceTabActivityContext } from "./v5-workspace-context";
 
-it("keeps one New chat action on the Duo rail when switching between columns and Space", () => {
+it("keeps one New chat action on the Duo rail when switching between columns and Honey", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(document.createElement("div"));
   const onPress = vi.fn();
@@ -68,7 +68,7 @@ it("keeps one New chat action on the Duo rail when switching between columns and
     act(() =>
       root.render(
         <NativeWorkspaceTabActivityContext
-          value={{ ...activity, railBack: { label: "Space", onPress: back } }}
+          value={{ ...activity, railBack: { label: "Chats", onPress: back } }}
         >
           <V5StackHeader canGoBack={false} options={{ headerShown: false }} />
         </NativeWorkspaceTabActivityContext>,

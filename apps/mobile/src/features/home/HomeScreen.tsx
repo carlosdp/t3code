@@ -128,6 +128,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
@@ -253,6 +254,20 @@ function HomeScrollView(props: ComponentProps<typeof ScrollView>) {
 function renderHomeScrollView(props: ScrollViewProps) {
   // The list passes its content and ref in these props; keep the marker inside the real ScrollView.
   return <HomeScrollView {...props} />;
+}
+
+type ChatSection = "active" | "snoozed" | "settled" | "pending";
+
+function sectionItems(items: readonly ThreadListRowItem[], section: ChatSection) {
+  if (section === "pending") return items.filter((item) => item.type === "list-pending");
+  if (section === "active") return items;
+  const start = items.findIndex(
+    (item) => item.type === (section === "snoozed" ? "list-snoozed-shelf" : "list-settled-shelf"),
+  );
+  if (start === -1) return [];
+  const end =
+    section === "snoozed" ? items.findIndex((item) => item.type === "list-settled-shelf") : -1;
+  return items.slice(start + 1, end === -1 ? undefined : end);
 }
 
 export function HomeScreen(props: HomeScreenProps) {
@@ -489,6 +504,12 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const [section, setSection] = useState<ChatSection>("active");
+  const [rendererFailed, setRendererFailed] = useState(false);
+  const supportsLabs =
+    Platform.OS === "ios" && !sidebarSurface && !boringSidebarEnabled && !rendererFailed;
+  const labList = supportsLabs && !hasSearchQuery;
+  const activeSection = labList ? section : "active";
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -531,7 +552,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const {
     layout: threadListLayout,
-    items: threadListItems,
+    items: allThreadListItems,
     contentOnlyThreadKeys,
     olderSettledShelf,
     olderSettledFailed,
@@ -558,11 +579,12 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
-    snoozedShelfExpanded,
-    settledShelfExpanded,
+    snoozedShelfExpanded: labList ? activeSection === "snoozed" : snoozedShelfExpanded,
+    settledShelfExpanded: labList ? activeSection === "settled" : settledShelfExpanded,
     selectedThreadKey: selectionTarget ?? selectedThreadKey,
     toggledGroupKeys,
   });
+  const threadListItems = sectionItems(allThreadListItems, activeSection);
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
   const { onSelectThread, onNewThreadInProject } = props;
@@ -899,7 +921,8 @@ export function HomeScreen(props: HomeScreenProps) {
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
-  const hasRowsToLayOut = props.visible && hasAnyThreads && threadListItems.length > 0;
+  const showLabs = labList && activeSection === "active" && !selectionMode;
+  const hasRowsToLayOut = !showLabs && props.visible && hasAnyThreads && threadListItems.length > 0;
   // Until the sidebar column measures itself, Home lays out with the screen's insets (the unfolded
   // Duo's bar edge), then jumps. The column reports presented only after that, so check the tab.
   const awaitsColumnInsets =
@@ -982,11 +1005,49 @@ export function HomeScreen(props: HomeScreenProps) {
 
   const topSpacer = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
 
+  const pendingCount = allThreadListItems.filter((item) => item.type === "list-pending").length;
+  const sections = [
+    { id: "active", title: gt`Active` },
+    { id: "pending", title: gt`Pending`, count: pendingCount },
+    {
+      id: "snoozed",
+      title: gt({ context: "thread list section" })`Snoozed`,
+      count: threadListLayout.snoozedCount,
+    },
+    {
+      id: "settled",
+      title: gt({ context: "thread list section" })`Settled`,
+      count: threadListLayout.settledCount,
+    },
+  ] as const;
+  const currentSection = sections.find((s) => s.id === activeSection)!;
   const listHeader = (
     <>
       {topSpacer}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
+          sectionMenu={
+            labList &&
+            (activeSection !== "active" ||
+              pendingCount > 0 ||
+              threadListLayout.settledCount > 0 ||
+              threadListLayout.snoozedCount > 0) ? (
+              <ListFilterMenu
+                label={currentSection.title}
+                accessibilityLabel={gt`Filter threads`}
+                active={activeSection !== "active"}
+                actions={sections.map((item) => ({
+                  id: item.id,
+                  title: "count" in item ? item.title + " (" + item.count + ")" : item.title,
+                  state: activeSection === item.id ? "on" : "off",
+                }))}
+                onSelect={(id) => {
+                  const match = sections.find((s) => s.id === id);
+                  if (match) setSection(match.id);
+                }}
+              />
+            ) : null
+          }
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
           projects={pickableProjectGroups(
@@ -1070,7 +1131,7 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
-  return (
+  const nativeList = showLabs ? null : (
     <View className={containerClassName}>
       <ScreenContent surface="screen">
         <View
@@ -1108,7 +1169,8 @@ export function HomeScreen(props: HomeScreenProps) {
                 // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
                 ListHeaderComponentStyle={{ zIndex: 1 }}
                 ListFooterComponent={
-                  settledShelfExpanded && threadListLayout.hiddenSettledCount > 0 ? (
+                  (labList ? activeSection === "settled" : settledShelfExpanded) &&
+                  threadListLayout.hiddenSettledCount > 0 ? (
                     <ThreadListShowMoreRow
                       pane={sidebarSurface ? "sidebar" : "screen"}
                       hiddenCount={threadListLayout.hiddenSettledCount}
@@ -1153,5 +1215,18 @@ export function HomeScreen(props: HomeScreenProps) {
       </ScreenContent>
       {bottomNotice}
     </View>
+  );
+  if (!supportsLabs) return nativeList;
+  // Keep the same WebView and scroll position while search, selection or a shelf takes over.
+  const { SpaceScreen } = require("../space/SpaceScreen") as typeof import("../space/SpaceScreen");
+  return (
+    <>
+      <SpaceScreen
+        shown={showLabs}
+        header={showLabs ? listHeader : null}
+        onFailure={() => setRendererFailed(true)}
+      />
+      {nativeList}
+    </>
   );
 }

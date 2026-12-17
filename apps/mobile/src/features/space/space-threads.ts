@@ -2,8 +2,16 @@ import {
   threadFollowsConnection,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import {
+  filterVisibleThreadListThreads,
+  relativeTime,
+} from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  resolveThreadActivityTimestamp,
+  sortActiveThreadsByOrderKey,
+  sortPinnedThreadsByOrderKey,
+} from "@t3tools/client-runtime/state/thread-sort";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -13,6 +21,7 @@ import {
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
+import type { MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 
 export interface SpaceMember {
@@ -25,11 +34,13 @@ export interface SpaceMember {
 export interface SpaceGroup {
   readonly key: string;
   readonly title: string;
+  readonly projectTitle: string;
+  readonly environmentLabel: string;
+  readonly timeLabel: string;
   readonly lead: SpaceMember;
   readonly members: readonly SpaceMember[];
 }
 
-const rank = { attention: 0, working: 1, done: 2, idle: 3 };
 const EMPTY_MEMBERS: readonly SpaceMember[] = [];
 
 function compareStrings(left: string, right: string) {
@@ -74,6 +85,9 @@ function sameSpaceMember(left: SpaceMember, right: SpaceMember): boolean {
       right.thread.source.pendingRuntimeRequest?.id &&
     left.thread.pendingUserInputAt === right.thread.pendingUserInputAt &&
     left.thread.title === right.thread.title &&
+    left.thread.pinnedAt === right.thread.pinnedAt &&
+    left.thread.pinOrderKey === right.thread.pinOrderKey &&
+    left.thread.activeOrderKey === right.thread.activeOrderKey &&
     left.thread.projectId === right.thread.projectId &&
     (a === b ||
       (a?.at === b?.at && a?.threadId === b?.threadId && a?.environmentId === b?.environmentId))
@@ -94,16 +108,15 @@ function sameSpaceGroup(left: SpaceGroup, right: SpaceGroup): boolean {
   return (
     left.key === right.key &&
     left.title === right.title &&
+    left.projectTitle === right.projectTitle &&
+    left.environmentLabel === right.environmentLabel &&
+    left.timeLabel === right.timeLabel &&
     sameSpaceMember(left.lead, right.lead) &&
     sameSpaceMembers(left.members, right.members)
   );
 }
 
-/**
- * Reuses `previous` when no Space-visible room fields changed (including order-only
- * `updatedAt` shuffles, which the mounted lab floor ignores), and preserves unchanged
- * `SpaceGroup` references when only a subset of rooms changed.
- */
+/** Reuse unchanged rows without dropping order-only changes from Chats. */
 export function reconcileSpaceGroups(
   previous: readonly SpaceGroup[],
   next: readonly SpaceGroup[],
@@ -124,7 +137,6 @@ export function reconcileSpaceGroups(
   const prevByKey = new Map<string, SpaceGroup>();
   for (const group of previous) prevByKey.set(group.key, group);
 
-  let allSame = previous.length === next.length;
   let reusedAny = false;
   const reconciled = new Array<SpaceGroup>(next.length);
   for (let i = 0; i < next.length; i++) {
@@ -135,11 +147,24 @@ export function reconcileSpaceGroups(
       reusedAny = true;
     } else {
       reconciled[i] = candidate;
-      allSame = false;
     }
   }
-  if (allSame) return previous;
   return reusedAny ? reconciled : next;
+}
+
+export function createSpaceTimeLabel(resolve: MessageResolver) {
+  const labels = new WeakMap<EnvironmentThreadShell, { nowMs: number; text: string }>();
+  return (thread: EnvironmentThreadShell, nowMs: number) => {
+    const cached = labels.get(thread);
+    if (cached?.nowMs === nowMs) return cached.text;
+    const text = relativeTime(
+      resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
+      nowMs,
+      resolve,
+    );
+    labels.set(thread, { nowMs, text });
+    return text;
+  };
 }
 
 export function selectSpaceGroups(input: {
@@ -148,6 +173,9 @@ export function selectSpaceGroups(input: {
   readonly deniedEnvironments: ReadonlySet<EnvironmentId>;
   readonly environmentId: EnvironmentId | null;
   readonly scopedProjectKeys: ReadonlySet<string> | null;
+  readonly projectTitles: ReadonlyMap<string, string>;
+  readonly environmentLabels: ReadonlyMap<EnvironmentId, string>;
+  readonly timeLabel: (thread: EnvironmentThreadShell, nowMs: number) => string;
   readonly now: string;
   readonly syncingEnvironments: ReadonlySet<EnvironmentId>;
   readonly activity: (
@@ -240,21 +268,19 @@ export function selectSpaceGroups(input: {
     visibleLeadThreads = leadThreads.filter((thread) => listed.has(thread));
   }
 
-  const leads = visibleLeadThreads
-    .map((thread) => member(thread, true))
-    .sort((left, right) => {
-      return (
-        rank[left.state] - rank[right.state] ||
-        compareStrings(right.thread.updatedAt, left.thread.updatedAt) ||
-        byCreation(left, right)
-      );
-    });
+  const pinned: EnvironmentThreadShell[] = [];
+  const active: EnvironmentThreadShell[] = [];
+  for (const thread of visibleLeadThreads) {
+    (thread.pinnedAt == null ? active : pinned).push(thread);
+  }
+  const leads = [
+    ...sortPinnedThreadsByOrderKey(pinned),
+    ...sortActiveThreadsByOrderKey(active, undefined, visibleLeadThreads),
+  ];
 
-  return leads.map((lead) => {
+  function collectMembers(lead: SpaceMember): readonly SpaceMember[] {
     const rootChildren = children.get(lead.thread.environmentId)?.get(lead.thread.id);
-    if (!rootChildren) {
-      return { key: lead.key, title: lead.thread.title, lead, members: EMPTY_MEMBERS };
-    }
+    if (!rootChildren) return EMPTY_MEMBERS;
     const members: SpaceMember[] = [];
     // An idle child can still connect a running grandchild to the listed thread.
     const queue = [lead.thread];
@@ -276,11 +302,21 @@ export function selectSpaceGroups(input: {
       }
     }
     if (members.length > 1) members.sort(byCreation);
+    return members.length === 0 ? EMPTY_MEMBERS : members;
+  }
+
+  const nowMs = Date.parse(input.now);
+  return leads.map((thread) => {
+    const lead = member(thread, true);
     return {
       key: lead.key,
-      title: lead.thread.title,
+      title: thread.title,
+      projectTitle:
+        input.projectTitles.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? "",
+      environmentLabel: input.environmentLabels.get(thread.environmentId) ?? "",
+      timeLabel: input.timeLabel(thread, nowMs),
       lead,
-      members: members.length === 0 ? EMPTY_MEMBERS : members,
+      members: collectMembers(lead),
     };
   });
 }

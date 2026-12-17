@@ -22,7 +22,10 @@ export function workspaceTabColumns(
   tab: WorkspaceTab | "settings",
   columns: boolean,
 ) {
-  return columns && (platform === "ios" || (platform === "android" && tab === "settings"));
+  return (
+    columns &&
+    ((platform === "ios" && tab !== "threads") || (platform === "android" && tab === "settings"))
+  );
 }
 
 // Pages a Settings row opens, minus Project overview: it shows the project chosen in the

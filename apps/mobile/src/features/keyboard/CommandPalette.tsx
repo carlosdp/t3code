@@ -83,11 +83,6 @@ import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareK
 import { threadJumpIndex } from "./threadKeyboardShortcuts";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../settings/settings-navigation";
-import {
-  NAVIGATION_TAB_ICONS,
-  WORKSPACE_TAB_LABELS,
-  useEnabledNavigationTabs,
-} from "../layout/workspace/navigation-tabs";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
@@ -109,7 +104,6 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   appearance: "paintbrush",
   toggleBoringSidebar: "folder",
   environments: "desktopcomputer",
-  space: NAVIGATION_TAB_ICONS.space,
   usage: "chart.bar.xaxis",
   archive: "archivebox",
   files: "doc.text",
@@ -252,8 +246,6 @@ export function CommandPalette(props: {
   const navigation = useNavigation();
   const gt = useGT();
   const selectTab = useSelectWorkspaceTab();
-  const m = useMessages();
-  const spaceEnabled = useEnabledNavigationTabs().includes("space");
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
   const runCommand = props.onCommand;
@@ -414,15 +406,6 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsArchive"),
       },
     ];
-    if (spaceEnabled) {
-      actions.push({
-        key: "space",
-        kind: "action",
-        title: m(WORKSPACE_TAB_LABELS.space),
-        searchTerms: ["agents", "map"],
-        run: () => selectTab("space"),
-      });
-    }
     if (boringSidebarEnabled !== null) {
       actions.push({
         key: "toggleBoringSidebar",
@@ -599,8 +582,6 @@ export function CommandPalette(props: {
     return [...actions, ...projectItems, ...threadItems];
   }, [
     selectTab,
-    m,
-    spaceEnabled,
     activeThread,
     activeThreadRef,
     boringSidebarEnabled,

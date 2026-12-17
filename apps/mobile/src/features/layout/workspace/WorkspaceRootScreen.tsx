@@ -26,6 +26,7 @@ import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
+import { SpaceConversationContext } from "../space-conversation";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
@@ -54,13 +55,6 @@ import { holdLaunchSplashForHomeRows } from "../../home/home-launch-splash";
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
 // The iOS splash shows art and fades out, so it waits until Home has drawn something to fade into.
 const releaseLaunchSplash = holdLaunchSplashForHomeRows();
-
-function renderSpaceScreen() {
-  // Keep the bundled WebView script out of startup without suspending on the first tab switch.
-  const { SpaceScreen } =
-    require("../../space/SpaceScreen") as typeof import("../../space/SpaceScreen");
-  return <SpaceScreen />;
-}
 
 function WorkspaceRootTitle(props: {
   readonly columnWidth: number;
@@ -126,7 +120,7 @@ function WorkspaceRootContent() {
   const { state } = workspace;
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
-  const showMap = state.selectedTab === "space" && !settingsOpen && enabled.length > 0;
+  const conversation = use(SpaceConversationContext) !== null;
   const activity = use(NativeWorkspaceTabActivityContext);
   const headerOnly = activity?.headerOnly === true;
   const renderHeaderTitle = () => (
@@ -176,23 +170,24 @@ function WorkspaceRootContent() {
             width,
             sidebarNavigation,
             enabled.length,
+            conversation,
           ]}
           options={{
-            title: showMap
+            title: conversation
               ? ""
               : settingsOpen
                 ? gt`Settings`
                 : enabled.length
                   ? m(TAB_TITLES[state.selectedTab])
                   : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
-            headerShown: !showMap,
-            nativeContentInsetHorizontally: !showMap,
+            headerShown: !conversation,
+            nativeContentInsetHorizontally: !conversation,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED
               ? { backgroundColor: "transparent" }
               : undefined,
             contentStyle: undefined,
-            ...(showMap ? { headerSearchBarOptions: undefined } : {}),
+            ...(conversation ? { headerSearchBarOptions: undefined } : {}),
             ...(enabled.length === 0
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
@@ -200,8 +195,10 @@ function WorkspaceRootContent() {
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              !showMap &&
-              (sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab)))
+              !conversation &&
+              (sidebarNavigation ||
+                (!settingsOpen &&
+                  (state.selectedTab === "threads" || workspaceUsesColumns(state.selectedTab))))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -216,10 +213,6 @@ function WorkspaceRootContent() {
             <HomeRouteScreen />
           ) : state.selectedTab === "issues" ? (
             <IssuesScreen />
-          ) : state.selectedTab === "space" ? (
-            activity?.active !== false ? (
-              renderSpaceScreen()
-            ) : null
           ) : (
             <WorkspaceExtraTab
               tab={state.selectedTab}
@@ -230,11 +223,12 @@ function WorkspaceRootContent() {
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
+        {conversation || (enabled.length === 0 && !settingsOpen) ? null : settingsOpen ||
+          state.selectedTab === "threads" ||
           workspaceUsesColumns(state.selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
-          <WorkspaceSectionToolbar showCompose={!showMap && state.selectedTab !== "usage"} />
+          <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
         )}
       </View>
     </WorkspaceTabsContext>

@@ -222,42 +222,24 @@ function makeUnitOctDisc() {
 }
 
 export const stageShapes = {
-  headHi: makeGeodesicSphere("oct", 3),
-  headLo: makeGeodesicSphere("ico", 1),
-  headShadowHi: makeGeodesicSphere("oct", 1),
-  headShadowLo: makeGeodesicSphere("ico", 0),
-  limbHi: makeGeodesicSphere("ico", 1),
-  limbLo: makeGeodesicSphere("oct", 1),
-  limbShadowHi: makeGeodesicSphere("ico", 0),
-  limbShadowLo: makeGeodesicSphere("oct", 0),
-  detailHi: makeGeodesicSphere("oct", 1),
-  detailLo: makeGeodesicSphere("ico", 0),
+  head: makeGeodesicSphere("oct", 3),
+  headShadow: makeGeodesicSphere("oct", 1),
+  limb: makeGeodesicSphere("ico", 1),
+  limbShadow: makeGeodesicSphere("ico", 0),
+  detail: makeGeodesicSphere("oct", 1),
   cube: makeUnitCube(),
   cubeShadow: makeUnitCubeShadow(),
   roundedBox: makeUnitRoundedBox(),
-  cylHi: makeUnitCyl(14),
-  cylLo: makeUnitCyl(10),
+  cyl: makeUnitCyl(14),
   cylShadow: makeUnitCyl(8, false),
   cylThin: makeUnitCyl(6),
-  torusHi: makeUnitTorus(4, 16),
-  torusLo: makeUnitTorus(4, 10),
+  torus: makeUnitTorus(4, 16),
   shade: makeUnitOctDisc(),
 };
 
-export const overviewShapes: ReadonlyMap<T.BufferGeometry, T.BufferGeometry> = new Map([
-  [stageShapes.headHi, stageShapes.headLo],
-  [stageShapes.limbHi, stageShapes.limbLo],
-  [stageShapes.detailHi, stageShapes.detailLo],
-  [stageShapes.cylHi, stageShapes.cylLo],
-  [stageShapes.torusHi, stageShapes.torusLo],
-]);
-
-export const shadowShapes: ReadonlyMap<
-  T.BufferGeometry,
-  readonly [T.BufferGeometry, T.BufferGeometry]
-> = new Map([
-  [stageShapes.headHi, [stageShapes.headShadowHi, stageShapes.headShadowLo]],
-  [stageShapes.limbHi, [stageShapes.limbShadowHi, stageShapes.limbShadowLo]],
+export const shadowShapes: ReadonlyMap<T.BufferGeometry, T.BufferGeometry> = new Map([
+  [stageShapes.head, stageShapes.headShadow],
+  [stageShapes.limb, stageShapes.limbShadow],
 ]);
 
 // Materialized rounded box derived from the shared unit bevel topology so both direct rendering
@@ -326,9 +308,9 @@ export function orb(
 ) {
   const radius = Math.max(w, h, d);
   const shape =
-    radius <= 5 ? stageShapes.detailHi : radius <= 17 ? stageShapes.limbHi : stageShapes.headHi;
+    radius <= 5 ? stageShapes.detail : radius <= 17 ? stageShapes.limb : stageShapes.head;
   const obj = mesh(p, shape, color, x, y, z);
-  obj.castShadow = shape !== stageShapes.detailHi;
+  obj.castShadow = shape !== stageShapes.detail;
   obj.scale.set(w, h, d);
   return obj;
 }

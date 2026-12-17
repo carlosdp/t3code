@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   workspaceSelectionsIn,
+  workspaceTabColumns,
   workspaceTabNavigationState,
   workspaceTabPage,
 } from "./workspace-tab-navigation";
@@ -50,7 +51,12 @@ describe("opening a workspace tab", () => {
   it("opens the remembered page beside the list with columns, and the list without", () => {
     const state = { routes: [home, thread] };
     const selections = { threads: thread.params, issues: issue.params };
-    expect(workspaceTabNavigationState(state, "space", selections, columns).routes).toEqual([home]);
+    expect(
+      workspaceTabNavigationState(state, "threads", selections, {
+        ...columns,
+        columns: workspaceTabColumns("ios", "threads", true),
+      }).routes,
+    ).toEqual([home]);
     expect(names(workspaceTabNavigationState(state, "issues", selections, columns))).toEqual([
       "Home",
       "Issue",

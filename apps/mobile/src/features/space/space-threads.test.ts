@@ -1,10 +1,11 @@
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import { mSource } from "gt-react-native";
 import { expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
-import { selectSpaceGroups } from "./space-threads";
+import { createSpaceTimeLabel, reconcileSpaceGroups, selectSpaceGroups } from "./space-threads";
 
 const local = EnvironmentId.make("local");
 const remote = EnvironmentId.make("remote");
@@ -15,6 +16,15 @@ const options = {
   delegatedUnderParent: new Set<string>(),
   environmentId: null,
   scopedProjectKeys: null,
+  projectTitles: new Map([
+    [`${local}:${root.projectId}`, "Local checkout"],
+    [`${remote}:${root.projectId}`, "Remote checkout"],
+  ]),
+  environmentLabels: new Map([
+    [local, "Work Mac"],
+    [remote, "Linux box"],
+  ]),
+  timeLabel: createSpaceTimeLabel(mSource),
   now: "2026-01-01T00:00:00.000Z",
   activity: () => undefined,
 };
@@ -45,6 +55,8 @@ it("keeps live descendants with their delegating chat only while their host is r
   expect(selectSpaceGroups(input)).toMatchObject([
     {
       key: "local:root",
+      projectTitle: "Local checkout",
+      environmentLabel: "Work Mac",
       lead: { state: "idle" },
       members: [{ key: "remote:child", state: "working" }],
     },
@@ -97,4 +109,19 @@ it("shows Done only for an unread, confirmed completion and clears it after visi
     selectSpaceGroups({ ...input, threads: [{ ...thread, hasPendingApprovals: true }] })[0]?.lead
       .state,
   ).toBe("attention");
+});
+
+it("updates pinned chat order and the menu even when no agent changes state", () => {
+  const other = { ...root, id: ThreadId.make("other"), pinnedAt: options.now, pinOrderKey: "m" };
+  const list = (pinOrderKey: string | null) =>
+    selectSpaceGroups({
+      ...options,
+      threads: [other, { ...root, pinnedAt: pinOrderKey ? options.now : null, pinOrderKey }],
+    });
+  const initial = list("a");
+  const moved = reconcileSpaceGroups(initial, list("z"));
+  expect(initial.map((room) => room.key)).toEqual(["local:root", "local:other"]);
+  expect(moved.map((room) => room.key)).toEqual(["local:other", "local:root"]);
+  expect(moved[0]).toBe(initial[1]);
+  expect(reconcileSpaceGroups(moved, list(null))[1]?.lead.thread.pinnedAt).toBeNull();
 });

@@ -3,10 +3,11 @@ import { use, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, {
+  Easing,
   FadeIn,
   FadeInRight,
   FadeOut,
-  Keyframe,
+  FadeOutRight,
   ReduceMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,17 +25,7 @@ import {
 } from "./workspace-content-width";
 import { SpaceConversationContext } from "./space-conversation";
 
-const enter = FadeInRight.withInitialValues({ transform: [{ translateX: 46 }] })
-  .delay(100)
-  .duration(310)
-  .reduceMotion(ReduceMotion.System);
-const fade = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
-const leave = new Keyframe({
-  0: { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] },
-  100: { opacity: 0, transform: [{ translateX: 46 }, { scale: 0.97 }] },
-})
-  .duration(200)
-  .reduceMotion(ReduceMotion.System);
+const fade = FadeIn.delay(742).duration(160).reduceMotion(ReduceMotion.System);
 const cream = "#fff0ce";
 const cocoa = "#58351e";
 
@@ -77,7 +68,7 @@ export function SpaceConversation({
   const m = useMessages();
   const activity = use(NativeWorkspaceTabActivityContext);
   const rail = activity?.railCompose != null;
-  const label = m(WORKSPACE_TAB_LABELS.space);
+  const label = m(WORKSPACE_TAB_LABELS.threads);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardState((state) => state.height);
   const wide = width >= 620 || (width >= 520 && height < 500);
@@ -87,6 +78,17 @@ export function SpaceConversation({
   const strip = Math.round(Math.min(120, height * 0.14));
   const left = wide ? lane + insets.left : inset;
   const right = inset + insets.right;
+  // Let the team start running before the bubble follows, clearing its tail and shadow.
+  const offscreen = { opacity: 0.88, translateX: width - left + 32 };
+  const enter = FadeInRight.withInitialValues(offscreen)
+    .delay(545)
+    .duration(415)
+    .easing(Easing.bezier(0.56, 0, 0.34, 1))
+    .reduceMotion(ReduceMotion.System);
+  const leave = FadeOutRight.withTargetValues(offscreen)
+    .duration(415)
+    .easing(Easing.bezier(0.66, 0, 0.44, 1))
+    .reduceMotion(ReduceMotion.System);
   const panelTop = wide ? top : top + strip;
   const radius = wide ? 40 : 26;
   const available = Math.max(112, height - keyboard);

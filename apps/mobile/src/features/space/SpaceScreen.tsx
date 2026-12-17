@@ -4,19 +4,19 @@ import { StackActions, useIsFocused, useNavigation } from "@react-navigation/nat
 import spaceScript from "@t3tools/mobile-space-stream";
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import { useGT } from "gt-react-native";
-import { use, useEffect, useEffectEvent, useRef, useState } from "react";
+import { use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Pressable, StatusBar, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { environmentThreadDetails } from "../../state/threads";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadUndoNotice } from "../home/thread-undo-notice";
 import { SpaceConversationContext } from "../layout/space-conversation";
@@ -32,7 +32,7 @@ import { SpaceMenu } from "./SpaceMenu";
 import { useSpaceSummaries } from "./useSpaceSummaries";
 import { useSpaceThreads, type SpaceGroup, type SpaceMember } from "./useSpaceThreads";
 
-const backgroundColor = "#f9f9ff";
+const backgroundColor = "#f2f5f9";
 type Renderer = { status: "loading" | "ready" | "error"; attempt: number };
 const initialRenderer: Renderer = { status: "loading", attempt: 0 };
 
@@ -47,25 +47,30 @@ type Selection = { lead: SpaceMember; tint: number; anchor: { x: number; y: numb
 
 function sceneContent(groups: readonly SpaceGroup[], untitled: string) {
   const conversations: SpaceSnapshot["conversations"][number][] = [];
-  const rooms = groups.map(({ key, title, lead, members }) => {
-    const agents = [lead, ...members].map(({ key, thread, state, activity }) => {
-      const event = recentConversation(thread);
-      if (event) conversations.push(event);
+  const rooms = groups.map(
+    ({ key, title, lead, members, projectTitle, environmentLabel, timeLabel }) => {
+      const agents = [lead, ...members].map(({ key, thread, state, activity }) => {
+        const event = recentConversation(thread);
+        if (event) conversations.push(event);
+        return {
+          key,
+          title: thread.title.trim() || untitled,
+          state,
+          ...(activity ? { activity } : {}),
+        };
+      });
       return {
         key,
-        title: thread.title.trim() || untitled,
-        state,
-        ...(activity ? { activity } : {}),
+        projectKey: scopedProjectKey(lead.thread.environmentId, lead.thread.projectId),
+        projectTitle,
+        environmentLabel,
+        timeLabel,
+        title: title.trim() || untitled,
+        avatar: leadAvatar(lead.thread.id),
+        agents,
       };
-    });
-    return {
-      key,
-      projectKey: scopedProjectKey(lead.thread.environmentId, lead.thread.projectId),
-      title: title.trim() || untitled,
-      avatar: leadAvatar(lead.thread.id),
-      agents,
-    };
-  });
+    },
+  );
   return { rooms, conversations };
 }
 
@@ -78,7 +83,10 @@ function findMember(groups: readonly SpaceGroup[], key: string) {
   return null;
 }
 
-const appear = FadeInDown.delay(270).duration(210).reduceMotion(ReduceMotion.System);
+const appear = FadeInDown.duration(190).reduceMotion(ReduceMotion.System);
+// In portrait the filters occupy the scientist's lane until the camera pulls back.
+const restoreFilters = FadeIn.delay(495).duration(165).reduceMotion(ReduceMotion.System);
+const hideFilters = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
 function ActivityCallout({
   speaker,
@@ -138,7 +146,17 @@ function ActivityCallout({
   );
 }
 
-export function SpaceScreen() {
+export function SpaceScreen({
+  shown,
+  header,
+  onFailure,
+}: {
+  readonly shown: boolean;
+  readonly header: ReactNode;
+  readonly onFailure: () => void;
+}) {
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const top = useContentTopInset();
   const navigation = useNavigation();
   const gt = useGT();
   const web = useRef<WebView<object>>(null);
@@ -151,13 +169,19 @@ export function SpaceScreen() {
   const focused = useIsFocused();
   const foreground = useAppActive();
   const conversation = use(SpaceConversationContext);
-  const active = (focused || conversation?.visible === true) && foreground;
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  const active = shown && (focused || conversation?.visible === true) && foreground && tabActive;
   const speaker = conversation && findMember(groups, conversation.key);
   const starting = status === "loading" && active && laidOut;
   const notice = useThreadUndoNotice();
   const [clearance, setClearance] = useState(0);
   const untitled = gt`Untitled thread`;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A failed WebView must leave the native list and its thread actions reachable.
+  useEffect(() => {
+    if (status === "error") onFailure();
+  }, [status, onFailure]);
   const presenting = active && !menu && status === "ready";
+  const [arrived, setArrived] = useState<string | null>(null);
   const [visible, setVisible] = useState<readonly string[]>([]);
   const summaries = useSpaceSummaries(groups, visible, conversation?.key ?? null, presenting);
   const summary = speaker ? summaries.get(speaker.key) : undefined;
@@ -171,17 +195,9 @@ export function SpaceScreen() {
   const viewport = {
     active: true,
     reduced: useReduceMotionEnabled(),
-    overviewLabel: gt`Show lab overview`,
-    closeupLabel: gt`Zoom in on lab`,
-    guideLabels: {
-      top: gt`Lab above`,
-      bottom: gt`Lab below`,
-      left: gt`Lab to the left`,
-      right: gt`Lab to the right`,
-    },
     menuLabel: gt`Thread actions`,
     emptyLabel: gt`No active threads`,
-    top: useContentTopInset(),
+    top: top + headerHeight,
     left: insets.left,
     right: insets.right,
     bottom: Math.max(notice ? clearance : 0, useWorkspaceTabControls()?.bottomClearance ?? 0),
@@ -252,23 +268,28 @@ export function SpaceScreen() {
     setMenu(null);
     navigation.dispatch(StackActions.push("Thread", params));
   }
-  function openMember({ thread }: SpaceMember) {
-    open({ environmentId: thread.environmentId, threadId: thread.id });
+  function openMember({ key, thread }: SpaceMember) {
+    setMenu(null);
+    setArrived(null);
+    navigation.dispatch(
+      StackActions.push("Thread", {
+        environmentId: thread.environmentId,
+        threadId: thread.id,
+        spaceAgent: key,
+      }),
+    );
   }
   return (
     <View
-      style={{ flex: 1, backgroundColor }}
+      style={shown ? styles.list : styles.hidden}
+      accessibilityElementsHidden={!shown}
+      pointerEvents={shown ? "auto" : "none"}
       onLayout={({ nativeEvent: { layout } }) => {
         if (layout.width > 0 && layout.height > 0) setLaidOut(true);
       }}
     >
-      {focused ? <StatusBar barStyle="dark-content" /> : null}
-      {status === "error" ? (
-        <View style={styles.center}>
-          <AppText style={{ color: "#192336" }}>{gt`Space couldn’t load`}</AppText>
-          <Button label={gt`Try again`} onPress={() => setRenderer(initialRenderer)} />
-        </View>
-      ) : starting || status === "ready" ? (
+      {shown && focused ? <StatusBar barStyle="dark-content" /> : null}
+      {starting || status === "ready" ? (
         <WebView<object>
           accessibilityElementsHidden={!!conversation}
           pointerEvents={conversation ? "none" : "auto"}
@@ -300,6 +321,10 @@ export function SpaceScreen() {
               setVisible(message.keys);
               return;
             }
+            if (message.type === "arrived") {
+              if (message.key === conversation?.key) setArrived(message.key);
+              return;
+            }
             if (menu || !active || conversation) return;
             if (message.type === "menu") {
               const group = groups.find((g) => g.key === message.key);
@@ -311,18 +336,20 @@ export function SpaceScreen() {
                 });
             } else if (message.type === "open") {
               const member = findMember(groups, message.key);
-              if (member) {
-                navigation.dispatch(
-                  StackActions.push("Thread", {
-                    environmentId: member.thread.environmentId,
-                    threadId: member.thread.id,
-                    spaceAgent: member.key,
-                  }),
-                );
-              }
+              if (member) openMember(member);
             }
           }}
         />
+      ) : null}
+      {shown && !conversation ? (
+        <Animated.View
+          entering={arrived ? restoreFilters : undefined}
+          exiting={hideFilters}
+          style={{ position: "absolute", top, left: insets.left, right: insets.right }}
+          onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
+        >
+          {header}
+        </Animated.View>
       ) : null}
       {conversation?.visible ? (
         <Pressable
@@ -332,6 +359,7 @@ export function SpaceScreen() {
         />
       ) : null}
       {conversation?.visible &&
+      conversation.key === arrived &&
       speaker &&
       (summary || speaker.activity) &&
       (conversation.sideWidth > 0 ||
@@ -349,7 +377,7 @@ export function SpaceScreen() {
           <AppActivityIndicator />
         </View>
       ) : null}
-      {menu ? (
+      {shown && menu ? (
         <SpaceMenu
           thread={menu.lead.thread}
           anchor={menu.anchor}
@@ -364,7 +392,7 @@ export function SpaceScreen() {
           }}
         />
       ) : null}
-      {notice ? (
+      {shown && notice ? (
         <ThreadUndoNotice
           visible={focused && active}
           onOpenThread={open}
@@ -375,6 +403,8 @@ export function SpaceScreen() {
   );
 }
 const styles = StyleSheet.create({
+  list: { flex: 1, backgroundColor },
+  hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
   callout: {
     paddingHorizontal: 12,
     paddingVertical: 10,

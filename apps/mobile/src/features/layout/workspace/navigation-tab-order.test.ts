@@ -8,20 +8,15 @@ vi.unstubAllEnvs();
 it("keeps the saved order and hidden tabs when a section is retired", () => {
   expect(visibleNavigationTabs(["usage", "retired", "threads"], ["retired", "usage"])).toEqual([
     "threads",
-    "space",
     "issues",
   ]);
 });
 
-it("adds Space after Chats for existing iOS users without inheriting Command visibility", () => {
-  const saved = ["threads", "command", "issues", "usage"];
-  const order = resolveWorkspaceTabOrder(saved);
-  expect(visibleNavigationTabs(order, ["command"])).toEqual([
-    "threads",
-    "space",
-    "issues",
-    "usage",
-  ]);
+it("migrates the retired map tab to Chats even when it was not first", () => {
+  const order = resolveWorkspaceTabOrder(["usage", "space", "threads", "issues"]);
   expect(visibleNavigationTabs(order, ["space"])).toEqual(["threads", "issues", "usage"]);
-  expect(resolveSelectedNavigationTab(order, ["space"], "space")).toBe("threads");
+  expect(resolveSelectedNavigationTab(["usage", "threads", "issues"], ["space"], "space")).toBe(
+    "threads",
+  );
+  expect(resolveSelectedNavigationTab(order, ["threads"], "space")).toBe("issues");
 });

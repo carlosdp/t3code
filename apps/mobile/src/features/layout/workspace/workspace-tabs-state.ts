@@ -17,9 +17,9 @@ export type WorkspaceTab = NavigationTab;
 export type WorkspaceSearchTab = WorkspaceTab | "settings";
 export type WorkspaceSearchMode = "resting" | "active" | "expanded";
 
-/** Settings, Chats, and issues pair a list with a detail column; the others are one page. */
+/** On iOS the conversation animates over the full-width Chats list, including on iPad. */
 export function workspaceUsesColumns(tab: WorkspaceTab, settingsOpen = false) {
-  return settingsOpen || tab === "threads" || tab === "issues";
+  return settingsOpen || tab === "issues" || (tab === "threads" && process.env.EXPO_OS !== "ios");
 }
 
 export interface WorkspaceTabState {
@@ -62,7 +62,6 @@ export function initialWorkspaceTabsState(
     selectionRevision: 0,
     tabs: {
       threads: emptyTab(),
-      space: emptyTab(),
       issues: emptyTab(),
       workflows: emptyTab(),
       usage: emptyTab(),
@@ -98,7 +97,7 @@ export function workspaceTabsReducer(
           selectionRevision: state.selectionRevision + 1,
         };
   const tab = action.tab ?? state.selectedTab;
-  if (tab !== "settings" && !workspaceUsesColumns(tab)) return state;
+  if (tab !== "settings" && tab !== "threads" && tab !== "issues") return state;
   const current = state.tabs[tab];
   let next: WorkspaceTabState;
   switch (action.type) {

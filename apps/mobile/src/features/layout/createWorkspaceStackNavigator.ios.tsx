@@ -433,7 +433,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const first = projection.detail[0];
   const params = first?.name === "Thread" ? first.params : undefined;
   const spaceAgent =
-    workspace.state.selectedTab === "space" &&
+    workspace.state.selectedTab === "threads" &&
     !workspace.settingsOpen &&
     params &&
     "spaceAgent" in params &&
@@ -491,8 +491,8 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               />
             );
           }
-          const isSpace = tab === "space" && !headerOnly;
-          const agent = isSpace ? spaceAgent : null;
+          const isChats = tab === "threads" && !headerOnly;
+          const agent = isChats ? spaceAgent : null;
           const cards = agent ? [primaryRoute] : [primaryRoute, ...detail];
           const stack = (
             <V5CardStackView
@@ -508,7 +508,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               }}
             />
           );
-          if (!isSpace) return stack;
+          if (!isChats) return stack;
           return (
             <SpaceConversation
               agent={agent}

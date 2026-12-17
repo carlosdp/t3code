@@ -81,11 +81,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsNavigation: [
     ...(process.env.EXPO_OS === "ios"
-      ? [
-          msg("Startup tab"),
-          msg({ context: "settings search keyword" })`default tab`,
-          msg({ context: "navigation tab, map of agents" })`Space`,
-        ]
+      ? [msg("Startup tab"), msg({ context: "settings search keyword" })`default tab`]
       : []),
     msg({ context: "settings search keyword" })`tabs`,
     msg({ context: "settings search keyword" })`tab order`,

@@ -265,7 +265,7 @@ export function WorkspaceNativeTabs(props: {
                         }
                       : { type: "sfSymbol", name: navigationTabSymbol(tab) },
                   selectedIcon:
-                    !settings && (tab === "threads" || tab === "space")
+                    !settings && tab === "threads"
                       ? { type: "sfSymbol", name: navigationTabSymbol(tab, true) }
                       : undefined,
                   overrideScrollViewContentInsetAdjustmentBehavior: false,

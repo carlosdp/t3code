@@ -247,7 +247,7 @@ export function V5StackHeader(props: {
   const activity = use(NativeWorkspaceTabActivityContext);
   const railCompose = activity?.railCompose;
   if (railCompose && props.column !== "primary") {
-    // The detail owns the rail even with its sidebar closed. Space hides the navigation
+    // The detail owns the rail even with its sidebar closed. Honey hides the navigation
     // bar, so its action must come from the independent toolbar.
     const actions = options.headerShown === false ? bottom : trailing;
     actions.unshift({
@@ -263,7 +263,7 @@ export function V5StackHeader(props: {
   if (activity?.railBack && props.column !== "primary") {
     bottom.unshift({
       type: "item",
-      id: "workspace-space-back",
+      id: "workspace-chat-back",
       title: activity.railBack.label,
       icon: { type: "sfSymbol", name: "chevron.backward" },
       axisBehavior: "verticalPreferred",

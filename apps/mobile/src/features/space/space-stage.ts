@@ -1,13 +1,5 @@
 import * as T from "three";
-import {
-  depth,
-  overviewShapes,
-  shadowShapes,
-  ShapeKind,
-  stageShapes,
-  tilt,
-  type ParamShapeTag,
-} from "./geometry";
+import { depth, shadowShapes, ShapeKind, stageShapes, tilt, type ParamShapeTag } from "./geometry";
 
 const vertical = Math.cos(tilt);
 const sunSx = 370 / 760;
@@ -227,16 +219,12 @@ interface Batch {
   count: number;
   array: Float32Array;
   ib: T.InstancedInterleavedBuffer;
-  baseHi: T.BufferGeometry;
-  baseLo: T.BufferGeometry;
-  shadowBaseHi?: T.BufferGeometry;
-  shadowBaseLo?: T.BufferGeometry;
+  base: T.BufferGeometry;
+  shadowBase?: T.BufferGeometry;
   attrs: readonly AttrSpec[];
   shadowAttrs?: readonly AttrSpec[];
-  geoHi: T.InstancedBufferGeometry;
-  geoLo: T.InstancedBufferGeometry;
-  shadowGeoHi?: T.InstancedBufferGeometry;
-  shadowGeoLo?: T.InstancedBufferGeometry;
+  geo: T.InstancedBufferGeometry;
+  shadowGeo?: T.InstancedBufferGeometry;
   mesh: T.Mesh;
   shadowMesh?: T.Mesh;
 }
@@ -306,6 +294,8 @@ export function makeStage(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = false;
   renderer.sortObjects = false;
+  // All stage shaders are static literals; skip synchronous GPU-process info-log queries at startup.
+  renderer.debug.checkShaderErrors = false;
 
   const camera = new T.OrthographicCamera(-201, 201, 400, -400, 10, 3000);
   camera.position.set(0, depth * 1350, vertical * 1350);
@@ -377,12 +367,10 @@ export function makeStage(canvas: HTMLCanvasElement) {
   function createBatch(opts: {
     stride: number;
     capacity: number;
-    baseHi: T.BufferGeometry;
-    baseLo: T.BufferGeometry;
+    base: T.BufferGeometry;
     mainMat: T.Material;
     attrs: readonly AttrSpec[];
-    shadowBaseHi?: T.BufferGeometry;
-    shadowBaseLo?: T.BufferGeometry;
+    shadowBase?: T.BufferGeometry;
     shadowMat?: T.Material;
     shadowAttrs?: readonly AttrSpec[];
     renderOrder?: number;
@@ -390,24 +378,19 @@ export function makeStage(canvas: HTMLCanvasElement) {
     const array = new Float32Array(opts.capacity * opts.stride);
     const ib = new T.InstancedInterleavedBuffer(array, opts.stride);
     ib.setUsage(T.DynamicDrawUsage);
-    const geoHi = makeInstancedWrapper(opts.baseHi, ib, opts.attrs);
-    const geoLo =
-      opts.baseLo === opts.baseHi ? geoHi : makeInstancedWrapper(opts.baseLo, ib, opts.attrs);
-    const mesh = new T.Mesh(geoHi, opts.mainMat);
+    const geo = makeInstancedWrapper(opts.base, ib, opts.attrs);
+    const mesh = new T.Mesh(geo, opts.mainMat);
     mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
     mesh.visible = false;
     if (opts.renderOrder !== undefined) mesh.renderOrder = opts.renderOrder;
-    let shadowGeoHi: T.InstancedBufferGeometry | undefined;
-    let shadowGeoLo: T.InstancedBufferGeometry | undefined;
+    let shadowGeo: T.InstancedBufferGeometry | undefined;
     let shadowMesh: T.Mesh | undefined;
-    if (opts.shadowBaseHi && opts.shadowMat && opts.shadowAttrs) {
-      shadowGeoHi = makeInstancedWrapper(opts.shadowBaseHi, ib, opts.shadowAttrs);
-      shadowGeoLo =
-        !opts.shadowBaseLo || opts.shadowBaseLo === opts.shadowBaseHi
-          ? shadowGeoHi
-          : makeInstancedWrapper(opts.shadowBaseLo, ib, opts.shadowAttrs);
-      shadowMesh = new T.Mesh(shadowGeoHi, opts.shadowMat);
+    if (opts.shadowBase && opts.shadowMat && opts.shadowAttrs) {
+      shadowGeo = makeInstancedWrapper(opts.shadowBase, ib, opts.shadowAttrs);
+      shadowMesh = new T.Mesh(shadowGeo, opts.shadowMat);
       shadowMesh.frustumCulled = false;
+      shadowMesh.matrixAutoUpdate = false;
       shadowMesh.visible = false;
       shadowMesh.renderOrder = -1;
     }
@@ -417,16 +400,12 @@ export function makeStage(canvas: HTMLCanvasElement) {
       count: 0,
       array,
       ib,
-      baseHi: opts.baseHi,
-      baseLo: opts.baseLo,
-      ...(opts.shadowBaseHi ? { shadowBaseHi: opts.shadowBaseHi } : {}),
-      ...(opts.shadowBaseLo ? { shadowBaseLo: opts.shadowBaseLo } : {}),
+      base: opts.base,
+      ...(opts.shadowBase ? { shadowBase: opts.shadowBase } : {}),
       attrs: opts.attrs,
       ...(opts.shadowAttrs ? { shadowAttrs: opts.shadowAttrs } : {}),
-      geoHi,
-      geoLo,
-      ...(shadowGeoHi ? { shadowGeoHi } : {}),
-      ...(shadowGeoLo ? { shadowGeoLo } : {}),
+      geo,
+      ...(shadowGeo ? { shadowGeo } : {}),
       mesh,
       ...(shadowMesh ? { shadowMesh } : {}),
     };
@@ -440,37 +419,20 @@ export function makeStage(canvas: HTMLCanvasElement) {
     nextArray.set(b.array);
     const nextIb = new T.InstancedInterleavedBuffer(nextArray, b.stride);
     nextIb.setUsage(T.DynamicDrawUsage);
-    const oldGeoHi = b.geoHi;
-    const oldGeoLo = b.geoLo;
-    const oldShadowHi = b.shadowGeoHi;
-    const oldShadowLo = b.shadowGeoLo;
-    const useLo = b.mesh.geometry === oldGeoLo && oldGeoLo !== oldGeoHi;
-    const useShadowLo =
-      b.shadowMesh !== undefined &&
-      oldShadowLo !== undefined &&
-      b.shadowMesh.geometry === oldShadowLo &&
-      oldShadowLo !== oldShadowHi;
+    const oldGeo = b.geo;
+    const oldShadow = b.shadowGeo;
 
     b.capacity = nextCapacity;
     b.array = nextArray;
     b.ib = nextIb;
-    b.geoHi = makeInstancedWrapper(b.baseHi, nextIb, b.attrs);
-    b.geoLo = b.baseLo === b.baseHi ? b.geoHi : makeInstancedWrapper(b.baseLo, nextIb, b.attrs);
-    b.mesh.geometry = useLo ? b.geoLo : b.geoHi;
-
-    if (b.shadowBaseHi && b.shadowAttrs && b.shadowMesh) {
-      b.shadowGeoHi = makeInstancedWrapper(b.shadowBaseHi, nextIb, b.shadowAttrs);
-      b.shadowGeoLo =
-        !b.shadowBaseLo || b.shadowBaseLo === b.shadowBaseHi
-          ? b.shadowGeoHi
-          : makeInstancedWrapper(b.shadowBaseLo, nextIb, b.shadowAttrs);
-      b.shadowMesh.geometry = useShadowLo ? b.shadowGeoLo : b.shadowGeoHi;
+    b.geo = makeInstancedWrapper(b.base, nextIb, b.attrs);
+    b.mesh.geometry = b.geo;
+    if (b.shadowBase && b.shadowAttrs && b.shadowMesh) {
+      b.shadowGeo = makeInstancedWrapper(b.shadowBase, nextIb, b.shadowAttrs);
+      b.shadowMesh.geometry = b.shadowGeo;
     }
-
-    disposeInstancedWrapper(oldGeoHi);
-    if (oldGeoLo !== oldGeoHi) disposeInstancedWrapper(oldGeoLo);
-    if (oldShadowHi) disposeInstancedWrapper(oldShadowHi);
-    if (oldShadowLo && oldShadowLo !== oldShadowHi) disposeInstancedWrapper(oldShadowLo);
+    disposeInstancedWrapper(oldGeo);
+    if (oldShadow) disposeInstancedWrapper(oldShadow);
   }
 
   const extraShadowBatches = new Map<T.BufferGeometry, Batch>();
@@ -481,19 +443,15 @@ export function makeStage(canvas: HTMLCanvasElement) {
     castShadow: boolean,
     initialCapacity: number,
   ) {
-    const lo = overviewShapes.get(geometry) ?? geometry;
-    const shadowPair = castShadow ? shadowShapes.get(geometry) : undefined;
     return createBatch({
       stride: 13,
       capacity: initialCapacity,
-      baseHi: geometry,
-      baseLo: lo,
+      base: geometry,
       mainMat: baseMat,
       attrs: baseAttrs,
       ...(castShadow
         ? {
-            shadowBaseHi: shadowPair ? shadowPair[0] : geometry,
-            shadowBaseLo: shadowPair ? shadowPair[1] : lo,
+            shadowBase: shadowShapes.get(geometry) ?? geometry,
             shadowMat: shadowBaseMat,
             shadowAttrs: shadowBaseAttrs,
           }
@@ -502,12 +460,12 @@ export function makeStage(canvas: HTMLCanvasElement) {
   }
 
   // Pre-register primitive batches in shader-grouped scene insertion order.
-  // Size capacities for phone vs tablet viewports so steady pans and pinch-to-overview avoid VBO/VAO reallocation.
+  // Wider viewports fit more desks per row. Reserve their buffers before scrolling.
   const capScale =
     typeof window !== "undefined" && Math.max(window.innerWidth, window.innerHeight) > 900 ? 2 : 1;
-  const headBatch = bindStandardGeo(stageShapes.headHi, true, 512 * capScale);
-  const limbBatch = bindStandardGeo(stageShapes.limbHi, true, 4096 * capScale);
-  const detailBatch = bindStandardGeo(stageShapes.detailHi, false, 2048 * capScale);
+  const headBatch = bindStandardGeo(stageShapes.head, true, 512 * capScale);
+  const limbBatch = bindStandardGeo(stageShapes.limb, true, 4096 * capScale);
+  const detailBatch = bindStandardGeo(stageShapes.detail, false, 2048 * capScale);
   const cubeShadowBatch = bindStandardGeo(stageShapes.cube, true, 1024 * capScale);
   const cubeFlatBatch = bindStandardGeo(stageShapes.cube, false, 1024 * capScale);
   const cylThinBatch = bindStandardGeo(stageShapes.cylThin, false, 1024 * capScale);
@@ -515,40 +473,34 @@ export function makeStage(canvas: HTMLCanvasElement) {
   const roundedBoxBatch = createBatch({
     stride: 17,
     capacity: 256 * capScale,
-    baseHi: stageShapes.roundedBox,
-    baseLo: stageShapes.roundedBox,
+    base: stageShapes.roundedBox,
     mainMat: boxMat,
     attrs: boxAttrs,
-    shadowBaseHi: stageShapes.cubeShadow,
-    shadowBaseLo: stageShapes.cubeShadow,
+    shadowBase: stageShapes.cubeShadow,
     shadowMat: shadowBoxMat,
     shadowAttrs: shadowBoxAttrs,
   });
   const cylBatch = createBatch({
     stride: 14,
     capacity: 1024 * capScale,
-    baseHi: stageShapes.cylHi,
-    baseLo: stageShapes.cylLo,
+    base: stageShapes.cyl,
     mainMat: cylMat,
     attrs: cylAttrs,
-    shadowBaseHi: stageShapes.cylShadow,
-    shadowBaseLo: stageShapes.cylShadow,
+    shadowBase: stageShapes.cylShadow,
     shadowMat: shadowCylMat,
     shadowAttrs: shadowCylAttrs,
   });
   const torusBatch = createBatch({
     stride: 15,
     capacity: 128 * capScale,
-    baseHi: stageShapes.torusHi,
-    baseLo: stageShapes.torusLo,
+    base: stageShapes.torus,
     mainMat: torusMat,
     attrs: torusAttrs,
   });
   const shadeBatch = createBatch({
     stride: 13,
     capacity: 512 * capScale,
-    baseHi: stageShapes.shade,
-    baseLo: stageShapes.shade,
+    base: stageShapes.shade,
     mainMat: shadeMat,
     attrs: baseAttrs,
     renderOrder: 0,
@@ -565,8 +517,7 @@ export function makeStage(canvas: HTMLCanvasElement) {
   }
   scene.add(shadeBatch.mesh);
 
-  // Prewarm all shader programs, static/instance VBOs, Hi/Lo VAOs, and GPU pipeline states using
-  // one offscreen clipped instance per batch so panning and pinching never stall on lazy GL setup.
+  // Prewarm each shader and buffer with a single clipped instance before scrolling starts.
   for (let i = 0; i < batches.length; i++) {
     const b = batches[i]!;
     const a = b.array;
@@ -577,44 +528,23 @@ export function makeStage(canvas: HTMLCanvasElement) {
     a[10] = 1e-4;
     for (let k = 13; k < b.stride; k++) a[k] = 1;
     b.mesh.visible = true;
-    b.mesh.geometry = b.geoHi;
-    b.geoHi.instanceCount = 1;
-    if (b.shadowMesh && b.shadowGeoHi) {
+    b.mesh.geometry = b.geo;
+    b.geo.instanceCount = 1;
+    if (b.shadowMesh && b.shadowGeo) {
       b.shadowMesh.visible = true;
-      b.shadowMesh.geometry = b.shadowGeoHi;
-      b.shadowGeoHi.instanceCount = 1;
+      b.shadowMesh.geometry = b.shadowGeo;
+      b.shadowGeo.instanceCount = 1;
     }
   }
-  renderer.render(scene, camera);
-  for (let i = 0; i < batches.length; i++) {
-    const b = batches[i]!;
-    const hasLo = b.geoLo !== b.geoHi;
-    b.mesh.visible = hasLo;
-    if (hasLo) {
-      b.mesh.geometry = b.geoLo;
-      b.geoLo.instanceCount = 1;
-    }
-    if (b.shadowMesh && b.shadowGeoHi && b.shadowGeoLo) {
-      const hasShadowLo = b.shadowGeoLo !== b.shadowGeoHi;
-      b.shadowMesh.visible = hasShadowLo;
-      if (hasShadowLo) {
-        b.shadowMesh.geometry = b.shadowGeoLo;
-        b.shadowGeoLo.instanceCount = 1;
-      }
-    }
-  }
+  renderer.compile(scene, camera);
   renderer.render(scene, camera);
   for (let i = 0; i < batches.length; i++) {
     const b = batches[i]!;
     b.array.fill(0, 0, b.stride);
-    b.geoHi.instanceCount = 0;
-    b.geoLo.instanceCount = 0;
-    b.mesh.geometry = b.geoHi;
+    b.geo.instanceCount = 0;
     b.mesh.visible = false;
-    if (b.shadowMesh && b.shadowGeoHi && b.shadowGeoLo) {
-      b.shadowGeoHi.instanceCount = 0;
-      b.shadowGeoLo.instanceCount = 0;
-      b.shadowMesh.geometry = b.shadowGeoHi;
+    if (b.shadowMesh && b.shadowGeo) {
+      b.shadowGeo.instanceCount = 0;
       b.shadowMesh.visible = false;
     }
   }
@@ -630,6 +560,7 @@ export function makeStage(canvas: HTMLCanvasElement) {
       const capacity = batch ? batch.count * 2 : 16;
       const next = new T.InstancedMesh(obj.geometry, matObj, capacity);
       next.frustumCulled = false;
+      next.matrixAutoUpdate = false;
       next.instanceMatrix.setUsage(T.DynamicDrawUsage);
       next.count = batch?.count ?? 0;
       if (batch) {
@@ -644,19 +575,16 @@ export function makeStage(canvas: HTMLCanvasElement) {
     batch.setMatrixAt(batch.count++, obj.matrixWorld);
   }
 
-  let closeScale = 1;
-  let mainLow = false;
-  let shadowLow = false;
   let cullLeft = 0;
   let cullRight = 0;
   let cullTop = 0;
   let cullBottom = 0;
 
-  const limbHiGeo = stageShapes.limbHi;
-  const detailHiGeo = stageShapes.detailHi;
+  const limbHiGeo = stageShapes.limb;
+  const detailHiGeo = stageShapes.detail;
   const cubeGeo = stageShapes.cube;
   const cylThinGeo = stageShapes.cylThin;
-  const headHiGeo = stageShapes.headHi;
+  const headHiGeo = stageShapes.head;
   const shadeGeo = stageShapes.shade;
 
   function resolveExtraBatch(geometry: T.BufferGeometry, cast: boolean): Batch {
@@ -771,17 +699,21 @@ export function makeStage(canvas: HTMLCanvasElement) {
       if (!obj.visible) continue;
 
       const hasChildren = obj.children.length > 0;
-      if (
-        !hasChildren &&
-        (obj as T.Mesh).isMesh &&
-        obj.matrixAutoUpdate &&
-        obj.matrixWorldAutoUpdate
-      ) {
-        // Fuse local compose + parent multiply directly into the instance buffer for leaf meshes.
-        const pos = obj.position;
-        const px = pos.x,
-          py = pos.y,
+      if (!hasChildren && (obj as T.Mesh).isMesh && obj.matrixWorldAutoUpdate) {
+        // Fuse local transform + parent multiply directly into the instance buffer for leaf meshes.
+        const auto = obj.matrixAutoUpdate;
+        const lm = auto ? null : obj.matrix.elements;
+        let px: number, py: number, pz: number;
+        if (lm) {
+          px = lm[12]!;
+          py = lm[13]!;
+          pz = lm[14]!;
+        } else {
+          const pos = obj.position;
+          px = pos.x;
+          py = pos.y;
           pz = pos.z;
+        }
         const wx = p0 * px + p4 * py + p8 * pz + p12;
         const wy = p1 * px + p5 * py + p9 * pz + p13;
         const wz = p2 * px + p6 * py + p10 * pz + p14;
@@ -802,7 +734,7 @@ export function makeStage(canvas: HTMLCanvasElement) {
           const cachedColor = matObj.userData._pc as number | undefined;
           colorVal = cachedColor !== undefined ? cachedColor : getPackedColor(matObj);
           if (Number.isNaN(colorVal)) {
-            obj.updateMatrix();
+            if (auto) obj.updateMatrix();
             mulAffine(pMat, obj.matrix.elements, obj.matrixWorld.elements);
             obj.matrixWorldNeedsUpdate = false;
             submitFallback(meshObj);
@@ -832,51 +764,16 @@ export function makeStage(canvas: HTMLCanvasElement) {
         if (batch.count === batch.capacity) growBatch(batch);
         const arr = batch.array;
         const o = batch.count++ * batch.stride;
-        const scl = obj.scale;
-        const sx = scl.x,
-          syS = scl.y,
-          sz = scl.z;
-        const q = obj.quaternion;
-        const qx = q.x,
-          qy = q.y,
-          qz = q.z;
-
-        if (qx === 0 && qy === 0 && qz === 0) {
-          arr[o] = p0 * sx;
-          arr[o + 1] = p4 * syS;
-          arr[o + 2] = p8 * sz;
-          arr[o + 3] = wx;
-          arr[o + 4] = p1 * sx;
-          arr[o + 5] = p5 * syS;
-          arr[o + 6] = p9 * sz;
-          arr[o + 7] = wy;
-          arr[o + 8] = p2 * sx;
-          arr[o + 9] = p6 * syS;
-          arr[o + 10] = p10 * sz;
-          arr[o + 11] = wz;
-        } else {
-          const qw = q.w;
-          const x2 = qx + qx,
-            y2 = qy + qy,
-            z2 = qz + qz;
-          const xx = qx * x2,
-            xy = qx * y2,
-            xz = qx * z2;
-          const yy = qy * y2,
-            yz = qy * z2,
-            zz = qz * z2;
-          const wx2 = qw * x2,
-            wy2 = qw * y2,
-            wz2 = qw * z2;
-          const b0 = (1 - (yy + zz)) * sx,
-            b1 = (xy + wz2) * sx,
-            b2 = (xz - wy2) * sx;
-          const b4 = (xy - wz2) * syS,
-            b5 = (1 - (xx + zz)) * syS,
-            b6 = (yz + wx2) * syS;
-          const b8 = (xz + wy2) * sz,
-            b9 = (yz - wx2) * sz,
-            b10 = (1 - (xx + yy)) * sz;
+        if (lm) {
+          const b0 = lm[0]!,
+            b1 = lm[1]!,
+            b2 = lm[2]!,
+            b4 = lm[4]!,
+            b5 = lm[5]!,
+            b6 = lm[6]!,
+            b8 = lm[8]!,
+            b9 = lm[9]!,
+            b10 = lm[10]!;
           arr[o] = p0 * b0 + p4 * b1 + p8 * b2;
           arr[o + 1] = p0 * b4 + p4 * b5 + p8 * b6;
           arr[o + 2] = p0 * b8 + p4 * b9 + p8 * b10;
@@ -889,6 +786,65 @@ export function makeStage(canvas: HTMLCanvasElement) {
           arr[o + 9] = p2 * b4 + p6 * b5 + p10 * b6;
           arr[o + 10] = p2 * b8 + p6 * b9 + p10 * b10;
           arr[o + 11] = wz;
+        } else {
+          const scl = obj.scale;
+          const sx = scl.x,
+            syS = scl.y,
+            sz = scl.z;
+          const q = obj.quaternion;
+          const qx = q.x,
+            qy = q.y,
+            qz = q.z;
+
+          if (qx === 0 && qy === 0 && qz === 0) {
+            arr[o] = p0 * sx;
+            arr[o + 1] = p4 * syS;
+            arr[o + 2] = p8 * sz;
+            arr[o + 3] = wx;
+            arr[o + 4] = p1 * sx;
+            arr[o + 5] = p5 * syS;
+            arr[o + 6] = p9 * sz;
+            arr[o + 7] = wy;
+            arr[o + 8] = p2 * sx;
+            arr[o + 9] = p6 * syS;
+            arr[o + 10] = p10 * sz;
+            arr[o + 11] = wz;
+          } else {
+            const qw = q.w;
+            const x2 = qx + qx,
+              y2 = qy + qy,
+              z2 = qz + qz;
+            const xx = qx * x2,
+              xy = qx * y2,
+              xz = qx * z2;
+            const yy = qy * y2,
+              yz = qy * z2,
+              zz = qz * z2;
+            const wx2 = qw * x2,
+              wy2 = qw * y2,
+              wz2 = qw * z2;
+            const b0 = (1 - (yy + zz)) * sx,
+              b1 = (xy + wz2) * sx,
+              b2 = (xz - wy2) * sx;
+            const b4 = (xy - wz2) * syS,
+              b5 = (1 - (xx + zz)) * syS,
+              b6 = (yz + wx2) * syS;
+            const b8 = (xz + wy2) * sz,
+              b9 = (yz - wx2) * sz,
+              b10 = (1 - (xx + yy)) * sz;
+            arr[o] = p0 * b0 + p4 * b1 + p8 * b2;
+            arr[o + 1] = p0 * b4 + p4 * b5 + p8 * b6;
+            arr[o + 2] = p0 * b8 + p4 * b9 + p8 * b10;
+            arr[o + 3] = wx;
+            arr[o + 4] = p1 * b0 + p5 * b1 + p9 * b2;
+            arr[o + 5] = p1 * b4 + p5 * b5 + p9 * b6;
+            arr[o + 6] = p1 * b8 + p5 * b9 + p9 * b10;
+            arr[o + 7] = wy;
+            arr[o + 8] = p2 * b0 + p6 * b1 + p10 * b2;
+            arr[o + 9] = p2 * b4 + p6 * b5 + p10 * b6;
+            arr[o + 10] = p2 * b8 + p6 * b9 + p10 * b10;
+            arr[o + 11] = wz;
+          }
         }
         arr[o + 12] = colorVal;
         if (p3 !== undefined) {
@@ -947,7 +903,6 @@ export function makeStage(canvas: HTMLCanvasElement) {
     world,
     camera,
     resize(w: number, h: number, scale: number) {
-      closeScale = scale;
       renderer.setSize(w, h, false);
       camera.left = -w / scale / 2;
       camera.right = -camera.left;
@@ -958,10 +913,6 @@ export function makeStage(canvas: HTMLCanvasElement) {
     draw() {
       for (let i = 0; i < batches.length; i++) batches[i]!.count = 0;
       for (const fb of fallbackBatches.values()) fb.count = 0;
-
-      const effScale = camera.zoom * closeScale;
-      if (mainLow ? effScale > 0.83 : effScale < 0.79) mainLow = !mainLow;
-      if (shadowLow ? effScale > 0.74 : effScale < 0.7) shadowLow = !shadowLow;
 
       const halfW = camera.right / camera.zoom;
       const halfH = camera.top / camera.zoom;
@@ -986,14 +937,8 @@ export function makeStage(canvas: HTMLCanvasElement) {
         b.mesh.visible = visible;
         if (b.shadowMesh) b.shadowMesh.visible = visible;
         if (!visible) continue;
-        const activeGeo = mainLow ? b.geoLo : b.geoHi;
-        activeGeo.instanceCount = n;
-        b.mesh.geometry = activeGeo;
-        if (b.shadowMesh && b.shadowGeoHi && b.shadowGeoLo) {
-          const activeShadow = shadowLow ? b.shadowGeoLo : b.shadowGeoHi;
-          activeShadow.instanceCount = n;
-          b.shadowMesh.geometry = activeShadow;
-        }
+        b.geo.instanceCount = n;
+        if (b.shadowGeo) b.shadowGeo.instanceCount = n;
         b.ib.clearUpdateRanges();
         b.ib.addUpdateRange(0, n * b.stride);
         b.ib.needsUpdate = true;

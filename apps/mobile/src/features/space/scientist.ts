@@ -21,10 +21,11 @@ import {
 } from "./geometry";
 import { makeIdle } from "./idle";
 
-type Pose = "done" | "working" | "attention" | "idle" | "walk" | "talk" | "pack";
+type Pose = "done" | "working" | "attention" | "idle" | "walk" | "run" | "talk" | "pack";
 
 const { sin, cos, abs, max } = Math;
 const sides = [-1, 1] as const;
+const runCadence = 21;
 const faces = [
   { skin: 0xffc999, hair: 0xc84c23, style: "bun" },
   { skin: 0xb5754d, hair: 0x262039, style: "puffs" },
@@ -162,20 +163,25 @@ function addBuddy(site: T.Group, color: number, side: number) {
     return { sign, eye, fin };
   });
 
-  return (t: number, look: number, talk: number, walk: number, hop: number) => {
+  return (t: number, look: number, talk: number, walk: number, hop: number, chase: number) => {
     const wave = 3.7 * t;
     const chat = talk * sin(15 * t);
     const bob = 2.55 * sin(wave) + 1.8 * chat + 10 * hop;
+    const hover = (side === -1 ? 75 : 45) + bob + 5 * look + 18 * walk;
+    const speed = abs(chase);
+    // If the buddy starts on the leading side, swoop behind the scientist to follow.
+    const cross = side * chase > 0 ? 4 * speed * (1 - speed) : 0;
     hull.position.set(
-      side * (39 + 1.3 * cos(wave * 0.61) + 5 * look),
-      (side === -1 ? 75 : 45) + bob + 5 * look + 18 * walk,
-      15,
+      side * (39 + 1.3 * cos(wave * 0.61) + 5 * look) * (1 - speed) - 43 * chase,
+      speed ? mix(hover, 61 + 3 * sin(t * runCadence - 0.7), speed) : hover,
+      15 - 54 * cross,
     );
     anchor.position.x = hull.position.x;
+    anchor.position.z = hull.position.z;
     hull.rotation.set(
       -0.41 + 0.08 * sin(wave) - 0.12 * look,
-      -0.35 * side * (1 - look) + 0.1 * cos(wave * 0.68),
-      0.08 * sin(wave * 0.83) - 0.16 * walk + 0.13 * look,
+      -0.35 * side * (1 - look - speed) + 0.1 * cos(wave * 0.68) + 0.62 * chase,
+      0.08 * sin(wave * 0.83) - 0.16 * walk + 0.13 * look - 0.27 * chase,
       "YXZ",
     );
     antenna.rotation.z = -0.22 - 0.16 * cos(wave) - 0.19 * talk * sin(t * 13);
@@ -183,7 +189,8 @@ function addBuddy(site: T.Group, color: number, side: number) {
     for (const { sign, eye, fin } of parts) {
       eye.scale.y = blink * (1 + 0.16 * look + 0.22 * chat);
       const salute = sign === side ? look * (1.72 + 0.31 * sin(t * 13)) : 0;
-      fin.rotation.z = sign * (0.17 + 0.23 * sin(wave * 2) + 0.16 * walk + 0.43 * talk + salute);
+      fin.rotation.z =
+        sign * (0.17 + 0.23 * sin(wave * 2) + 0.16 * walk + 0.43 * talk + 0.66 * speed + salute);
     }
   };
 }
@@ -303,17 +310,26 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let hop = 0;
   let talk = 0;
   let walk = 0;
+  let run = 0;
   let toss = 0;
   let wave = 0;
   let lastIdentity: number | undefined;
 
-  function pose(t: number, state: Pose, facing: number, identity = seed, recycled = false) {
+  function pose(
+    t: number,
+    state: Pose,
+    facing: number,
+    identity = seed,
+    recycled = false,
+    distance?: number,
+  ) {
     const reset = recycled || identity !== lastIdentity || t < lastTime;
     const dt = reset ? 0 : t - lastTime;
     lastIdentity = identity;
     if (state !== previous || reset) entered = t;
     const age = t - entered;
-    const blend = reset ? 1 : 1 - Math.exp(-12 * dt);
+    const running = state === "run";
+    const blend = reset ? 1 : 1 - Math.exp(-(running ? 28 : run ? 21 : 12) * dt);
     previous = state;
     lastTime = t;
     const delta = facing - turn.rotation.y;
@@ -328,14 +344,23 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     hop = mix(hop, state === "attention" ? pulse(age, 0, 0.42, 0.2) : 0, blend);
     talk = mix(talk, state === "talk" ? 1 : 0, blend);
     walk = mix(walk, state === "walk" ? 1 : packing ? pulse(age, 0.05, 0.78, 0.2) : 0, blend);
+    run = mix(run, running ? (facing < 0 ? -1 : 1) : 0, blend);
+    if (abs(run) < 0.001) run = 0;
     toss = mix(toss, packing ? pulse(age, 0.35, 1.29, 0.31) : 0, blend);
     wave = mix(wave, packing ? pulse(age, 1.28, 2, 0.26) : 0, blend);
-    const motion = idle(t, identity, state === "idle", reset, dt);
+    // Keep the wake-up stages in order, but get to our feet before the row slides away.
+    const motion = idle(t, identity, state === "idle", reset, running ? dt * 9 : dt);
     const { squat, sit, brace, curl, sleep, stretch, sip, phase } = motion;
     const time = t + phase;
     const stride = walk ? sin(time * 14.3) : 0;
     const footPhase = walk ? cos(time * 14.3) : 0;
     const standing = 1 - squat;
+    const sprint = abs(run) * standing;
+    // A tracking shot advances the feet by floor distance, including on the reverse trip.
+    const gait = distance === undefined ? time * runCadence : phase * runCadence + distance / 15;
+    const pump = sprint ? sprint * sin(gait) : 0;
+    const pass = sprint ? cos(gait) : 0;
+    const flight = sprint ? 4 * sprint * max(0, 1 - 2.5 * pass * pass) ** 2 : 0;
     const breath = sin(time * 3.7);
     const typing = work * standing;
     const sway = (walk * stride * 0.09 + sin(time * 2.6) * 0.032 - toss * 0.13) * (1 - typing);
@@ -344,15 +369,15 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     const s = sin(roll);
     // Roll over the rim of the seated coat. The hips stay on the floor as weight moves to the arm.
     const rim = 3.6 * c + 17 * s;
-    const lift = (1.6 * walk * abs(stride) + 7 * hop + 5 * wave) * standing;
+    const lift = (1.6 * walk * abs(stride) + 7 * hop + 5 * wave) * standing + flight;
     const bob = 0.78 * breath + talk * abs(sin(9 * t)) * 3 - 3 * toss;
     const height = mix(mix(18 + bob * (1 - typing), 11, squat), rim, sit) + lift;
     const shift = sleepSide * 17 * curl;
     body.position.set(shift, height, -4 * squat - 2 * sit);
     body.rotation.set(
-      0.27 * (squat - sit),
-      0,
-      standing * (sway + motion.lean) + sleepSide * roll,
+      0.27 * (squat - sit) + 0.26 * sprint,
+      0.14 * pump,
+      standing * (sway + motion.lean) + sleepSide * roll + 0.06 * pump,
       "ZXY",
     );
     head.position.y = 48 + sleep * 0.6 * sin(time * 2.3);
@@ -365,8 +390,11 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         0.15 * talk * sin(t * 16) +
         motion.pitch -
         0.55 * stretch +
-        0.38 * toss,
-      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look - done) * (1 - motion.hold) + motion.yaw,
+        0.38 * toss -
+        0.2 * sprint,
+      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look - done - sprint) * (1 - motion.hold) +
+        motion.yaw -
+        0.18 * run * standing,
       0.052 * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
     );
     shadow.scale.set(91 + curl * 41, 62 + sit * 14, 1);
@@ -383,18 +411,20 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
       const upper = sign === sleepSide;
       const swing = walk * standing * sign;
       const step = swing * stride;
-      const footLift = max(0, swing * footPhase) * 5;
+      const kick = sign * pump;
+      const kneeDrive = sprint * max(0, sign * pass);
+      const footLift = max(0, swing * footPhase) * 5 + 9 * kneeDrive;
       // Plant each sole independently. Knees fold forward before the feet slide out to sit.
       hip.set(shift + sign * 7 * c, height + 2 + sign * sleepSide * 7 * s, body.position.z);
       shoe.position.set(
         mix(sign * (7 + 4 * sit), shift + sleepSide * 4, curl),
-        5.4 + (7 * hop + 5 * wave) * standing + footLift + (upper ? 12 * curl : 0),
-        11 * step + 14 * sit,
+        5.4 + (7 * hop + 5 * wave) * standing + footLift + flight + (upper ? 12 * curl : 0),
+        11 * step + 14 * sit + 17 * kick,
       );
-      shoe.rotation.y = mix(sign * 0.31 * sit, sleepSide * 1.1, curl);
+      shoe.rotation.set(0.48 * kneeDrive, mix(sign * 0.31 * sit, sleepSide * 1.1, curl), 0);
       knee.lerpVectors(hip, shoe.position, 0.5);
       knee.x += sign * (3 * squat + 2 * sit) * (1 - curl) - sleepSide * 11 * curl;
-      knee.y += 4 * sit * (1 - curl);
+      knee.y += 4 * sit * (1 - curl) + 5 * kneeDrive;
       knee.z += 1 + 6 * squat - 4 * sit + footLift;
       segment(thigh, hip, knee);
       segment(shin, knee, shoe.position);
@@ -405,6 +435,8 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
       let twist = sign * (rest + talk * (right ? 0.92 : 0.23) + raise + 0.34 * toss);
       let reach =
         step * 0.82 -
+        0.51 * sprint +
+        1.16 * kick -
         0.8 * sit -
         talk * (right ? 0.89 : 0.22) -
         look * 0.32 -
@@ -475,7 +507,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     smile.visible = sleep < 0.35 && stretch < 0.4 && talk < 0.35 && look < 0.4;
     mouth.visible = !smile.visible;
     if (mouth.visible) mouth.scale.y = 1.2 + 1.5 * stretch + talk * (2 + 1.5 * sin(t * 22));
-    buddy?.(time, look + wave, talk, walk, hop);
+    buddy?.(time, look + wave, talk, walk, hop, run);
     return sleep;
   }
 

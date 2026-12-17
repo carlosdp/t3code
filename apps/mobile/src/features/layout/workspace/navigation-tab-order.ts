@@ -1,9 +1,6 @@
 import { msg, type Msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER =
-  process.env.EXPO_OS === "ios"
-    ? (["threads", "space", "issues", "usage"] as const)
-    : (["threads", "issues", "usage"] as const);
+export const NAVIGATION_TAB_ORDER = ["threads", "issues", "usage"] as const;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
@@ -16,7 +13,6 @@ export function navigationCustomizationAvailable(
 
 export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
   threads: msg({ context: "navigation tab, list of chat threads" })`Threads`,
-  space: msg({ context: "navigation tab, map of agents" })`Space`,
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
   workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
   usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
@@ -30,9 +26,6 @@ function isNavigationTab(value: unknown): value is NavigationTab {
 export function resolveNavigationTabOrder(saved?: readonly unknown[]): readonly NavigationTab[] {
   if (!saved?.length) return NAVIGATION_TAB_ORDER;
   const order = saved.filter(isNavigationTab);
-  if (isNavigationTab("space") && order.includes("threads") && !order.includes("space")) {
-    order.splice(order.indexOf("threads") + 1, 0, "space");
-  }
   return [...new Set([...order, ...NAVIGATION_TAB_ORDER])];
 }
 
@@ -97,5 +90,6 @@ export function resolveSelectedNavigationTab(
   selected: string,
 ) {
   const enabled = enabledNavigationTabs(saved, hidden);
-  return enabled.find((tab) => tab === selected) ?? enabled[0];
+  const preferred = selected === "space" ? "threads" : selected;
+  return enabled.find((tab) => tab === preferred) ?? enabled[0];
 }
