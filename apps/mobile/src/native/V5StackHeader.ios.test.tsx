@@ -64,6 +64,20 @@ it("keeps one New chat action on the Duo rail when switching between columns and
           expect(items[0]).toMatchObject({ axisBehavior: "verticalPreferred", onPress });
       }
     }
+    const back = vi.fn();
+    act(() =>
+      root.render(
+        <NativeWorkspaceTabActivityContext
+          value={{ ...activity, railBack: { label: "Space", onPress: back } }}
+        >
+          <V5StackHeader canGoBack={false} options={{ headerShown: false }} />
+        </NativeWorkspaceTabActivityContext>,
+      ),
+    );
+    expect(bridge.ios?.toolbarItems).toMatchObject([
+      { axisBehavior: "verticalPreferred", onPress: back, icon: { name: "chevron.backward" } },
+      { axisBehavior: "verticalPreferred", onPress },
+    ]);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

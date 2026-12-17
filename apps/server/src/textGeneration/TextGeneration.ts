@@ -46,6 +46,7 @@ type TextGenerationOp =
   | "generatePrContent"
   | "generateBranchName"
   | "generateThreadTitle"
+  | "generateSpaceSummary"
   | "generateReviewGuide"
   | "generateTranscriptionPostProcessing";
 
@@ -204,6 +205,14 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateReviewGuide({ ...input, modelSelection }),
+      );
+    }),
+    generateSpaceSummary: Effect.fn("TextGeneration.generateSpaceSummary")(function (input) {
+      return generate(
+        "generateSpaceSummary",
+        input.modelSelection,
+        null,
+        (service, modelSelection) => service.generateSpaceSummary({ ...input, modelSelection }),
       );
     }),
     generateTranscriptionPostProcessing: Effect.fn(

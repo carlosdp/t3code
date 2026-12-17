@@ -41,6 +41,15 @@ export function parseSpaceEvent(data: string) {
     const event: unknown = JSON.parse(data);
     if (!event || typeof event !== "object" || !("type" in event)) return null;
     if (event.type === "ready" || event.type === "error") return { type: event.type } as const;
+    if (
+      event.type === "visible" &&
+      "keys" in event &&
+      Array.isArray(event.keys) &&
+      event.keys.length <= 16 &&
+      event.keys.every((key): key is string => typeof key === "string")
+    ) {
+      return { type: event.type, keys: event.keys } as const;
+    }
     if (!("key" in event) || typeof event.key !== "string") return null;
     if (event.type === "open") return { type: event.type, key: event.key } as const;
     if (
@@ -122,6 +131,17 @@ button{border:none;padding:0;position:absolute;cursor:pointer;color:inherit;font
 @keyframes shine{0%{opacity:.85;transform:scale(.86)}45%,100%{opacity:0;transform:scale(1.5)}}
 .reduced .person .done,.reduced .person .done::after{animation:none}
 .reduced .person .done::after{display:none}
+@keyframes speak{from{opacity:0;transform:translateY(5px) scale(.93)}to{opacity:1;transform:none}}
+.person .caption{width:max-content;white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:15px;font-size:12px;padding:7px 10px;background:#fffdf5;color:#513421;border-radius:15px;transform-origin:bottom center;box-shadow:0 2px 8px #52351b20,inset 0 0 0 1px #fff}
+.person .caption::after{content:"";position:absolute;width:9px;height:9px;bottom:-4px;left:calc(50% - 5px);transform:rotate(45deg);border-radius:2px;background:#fffdf5}
+.person .caption.working::after{border-radius:50%;height:7px;width:7px;bottom:-8px;box-shadow:2px 6px 0 -1px #fffdf5,0 1px 2px #52351b20}
+.person .caption.attention::before,.person .caption.done-summary::before{content:"!";display:grid;place-items:center;border-radius:50%;width:20px;height:20px;border:2px solid white;position:absolute;top:-10px;left:-7px;background:#ea9209;color:white;font-weight:900;font-size:15px;box-shadow:0 2px 6px #90550835}
+.person .caption.done-summary::before{content:"✓";background:#08ac7c;box-shadow:0 0 10px #12e69499}
+body:not(.reduced) .person .caption{animation:speak .23s ease-out}
+.person.compact .caption{max-width:62px;padding:2px 4px;font-size:10px;line-height:11px;border-radius:9px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.person.compact .caption::after{display:none}
+.person.compact .caption.attention{color:#9c5400;box-shadow:0 0 0 1.5px #ffbd52,0 2px 5px #59361c30}
+.person.compact .caption.attention::before{display:none}
 .person .sleep{background:none;box-shadow:none;letter-spacing:2px;font-size:16px;transform:rotate(-19deg);color:#687398}
 .person .task{padding:3px 7px;color:var(--color);letter-spacing:1px}
 .person.compact{height:54px}

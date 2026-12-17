@@ -28,6 +28,7 @@ import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { environmentCatalog } from "../../connection/catalog";
 import type { MessageResolver } from "../../i18n/messages";
 import { runtime } from "../../lib/runtime";
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
@@ -162,6 +163,8 @@ function LocalCoordinatorSection() {
   const savedCoordinatorId = preferencesReady
     ? (preferencesResult.value.coordinatorEnvironmentId ?? null)
     : null;
+  const summaryModel =
+    useEnvironmentServerConfig(savedCoordinatorId)?.settings.textGenerationModelSelection.model;
 
   const savedEnvironments: SavedDirectEnvironment[] = [...catalog.entries.values()]
     .filter((entry) => entry.target._tag !== "RelayConnectionTarget")
@@ -576,6 +579,7 @@ function LocalCoordinatorSection() {
     });
   };
 
+  const summaries = preferencesReady ? (preferencesResult.value.spaceSummaries ?? "all") : "off";
   const coordinatorSubtitle =
     selectedCoordinator === null
       ? gt`Pick one always-on server for notifications and widgets`
@@ -681,6 +685,52 @@ function LocalCoordinatorSection() {
           ) : null}
         </View>
       </SettingsSection>
+
+      {Platform.OS === "ios" && selectedCoordinator && preferencesReady ? (
+        <SettingsSection title={gt`Space thought bubbles`}>
+          <View>
+            <Text className="px-4 py-3 text-sm text-foreground-muted">
+              {gt`The coordinator uses its text generation model to summarize visible agents’ replies and questions.`}
+              {summaryModel ? " · " + summaryModel : null}
+            </Text>
+            {(["all", "requests", "off"] as const).map((mode) => (
+              <ListChoiceRow
+                key={mode}
+                label={
+                  mode === "all"
+                    ? gt`All updates`
+                    : mode === "requests"
+                      ? gt`Requests only`
+                      : gt`Off`
+                }
+                selected={summaries === mode}
+                separated
+                onPress={() =>
+                  void runtime.runPromiseExit(
+                    saveMobilePreferences.run(appAtomRegistry, { spaceSummaries: mode }),
+                  )
+                }
+              />
+            ))}
+            {summaries !== "off" ? (
+              <View className="flex-row items-center gap-3 border-t border-border px-4 py-3">
+                <Text className="flex-1 text-base text-foreground">{gt`Use model reasoning`}</Text>
+                <ThemedSwitch
+                  accessibilityLabel={gt`Use model reasoning`}
+                  value={preferencesResult.value.spaceSummaryModelReasoning === true}
+                  onValueChange={(enabled) =>
+                    void runtime.runPromiseExit(
+                      saveMobilePreferences.run(appAtomRegistry, {
+                        spaceSummaryModelReasoning: enabled,
+                      }),
+                    )
+                  }
+                />
+              </View>
+            ) : null}
+          </View>
+        </SettingsSection>
+      ) : null}
 
       {selectedCoordinator !== null && otherEnvironments.length > 0 ? (
         <View className="gap-3">

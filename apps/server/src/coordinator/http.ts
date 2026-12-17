@@ -1,6 +1,7 @@
 import {
   AuthAccessWriteScope,
   AuthOrchestrationReadScope,
+  AuthOrchestrationOperateScope,
   EnvironmentHttpApi,
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
@@ -16,6 +17,7 @@ import {
   requireEnvironmentScope,
 } from "../auth/http.ts";
 import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
+import * as SpaceSummaries from "./SpaceSummaries.ts";
 import * as CoordinatorService from "./CoordinatorService.ts";
 
 const mapMemberAuthAndInternalError = <A>(
@@ -44,6 +46,7 @@ export const layer = HttpApiBuilder.group(
   "coordinator",
   Effect.fnUntraced(function* (handlers) {
     const coordinator = yield* CoordinatorService.CoordinatorService;
+    const space = yield* SpaceSummaries.SpaceSummaries;
 
     return handlers
       .handle(
@@ -164,6 +167,24 @@ export const layer = HttpApiBuilder.group(
               traceLocalHandlerWork,
               Effect.catch((cause) => failEnvironmentInternal("coordinator_widget_failed", cause)),
             );
+        }),
+      )
+      .handle(
+        "spaceExcerpt",
+        Effect.fn("environment.coordinator.spaceExcerpt")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
+          return yield* space.excerpt(args.payload);
+        }),
+      )
+      .handle(
+        "spaceSummary",
+        Effect.fn("environment.coordinator.spaceSummary")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
+          return yield* space.summarize(args.payload);
         }),
       )
       .handle(

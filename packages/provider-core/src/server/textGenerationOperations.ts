@@ -20,6 +20,8 @@ import {
   sanitizeThreadTitle,
 } from "./textGenerationUtils.ts";
 
+export const SpaceSummaryOutput = Schema.Struct({ summary: Schema.String });
+
 export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: Schema.String });
 
 // Only for runners that decode JSON from plain text: with an enforced schema, also asking for
@@ -219,6 +221,19 @@ export function fromRunner(
     };
   });
 
+  const generateSpaceSummary: ProviderTextGeneration["generateSpaceSummary"] = Effect.fn(
+    `${name}.generateSpaceSummary`,
+  )(function* (input) {
+    return yield* run({
+      ...input,
+      operation: "generateSpaceSummary",
+      outputSchema: SpaceSummaryOutput,
+      prompt: options?.enforcesOutputSchema
+        ? input.prompt
+        : input.prompt + '\nReturn only a JSON object with a single "summary" string.',
+    });
+  });
+
   const generateTranscriptionPostProcessing: ProviderTextGeneration["generateTranscriptionPostProcessing"] =
     Effect.fn(`${name}.generateTranscriptionPostProcessing`)(function* (input) {
       return yield* run({
@@ -250,6 +265,7 @@ export function fromRunner(
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
+    generateSpaceSummary,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 }

@@ -1,9 +1,16 @@
 import { useMessages } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { use, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import Animated, { FadeIn, FadeInRight, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeInRight,
+  FadeOut,
+  Keyframe,
+  ReduceMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import {
@@ -22,7 +29,12 @@ const enter = FadeInRight.withInitialValues({ transform: [{ translateX: 46 }] })
   .duration(310)
   .reduceMotion(ReduceMotion.System);
 const fade = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
-const leave = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+const leave = new Keyframe({
+  0: { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] },
+  100: { opacity: 0, transform: [{ translateX: 46 }, { scale: 0.97 }] },
+})
+  .duration(200)
+  .reduceMotion(ReduceMotion.System);
 const cream = "#fff0ce";
 const cocoa = "#58351e";
 
@@ -63,6 +75,9 @@ export function SpaceConversation({
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const { width, height } = size ?? window;
   const m = useMessages();
+  const activity = use(NativeWorkspaceTabActivityContext);
+  const rail = activity?.railCompose != null;
+  const label = m(WORKSPACE_TAB_LABELS.space);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardState((state) => state.height);
   const wide = width >= 620 || (width >= 520 && height < 500);
@@ -75,16 +90,24 @@ export function SpaceConversation({
   const panelTop = wide ? top : top + strip;
   const radius = wide ? 40 : 26;
   const available = Math.max(112, height - keyboard);
+  const laneTop = top + (rail ? 0 : 56);
   const layout = wide
-    ? { x: insets.left, y: top + 56, width: lane, height: Math.max(56, available - top - 56) }
+    ? { x: insets.left, y: laneTop, width: lane, height: Math.max(56, available - laneTop) }
     : {
-        x: Math.round(width / 2 - strip * 0.6),
+        x: Math.round(width * 0.32) + 12,
         y: top,
-        width: Math.round(strip * 1.2),
+        width: Math.round(Math.min(strip, width * 0.24)),
         height: strip,
       };
   const focus = agent
-    ? { key: agent, layout, visible, keyboardInset: Math.max(0, keyboard - inset) }
+    ? {
+        key: agent,
+        layout,
+        visible,
+        onBack,
+        sideWidth: wide ? 0 : width - layout.x - layout.width - 6,
+        keyboardInset: Math.max(0, keyboard - inset),
+      }
     : null;
   const dark = useAppearancePreferences().themeAppearance === "dark";
   const backgroundColor = dark ? "#39291f" : cream;
@@ -101,36 +124,41 @@ export function SpaceConversation({
       }}
     >
       <SpaceConversationContext value={focus}>
-        <View
-          style={styles.root}
-          accessibilityElementsHidden={!!focus}
-          pointerEvents={focus ? "none" : "auto"}
+        <NativeWorkspaceTabActivityContext
+          value={
+            activity && rail && focus?.visible
+              ? { ...activity, railBack: { label, onPress: onBack } }
+              : activity
+          }
         >
           {children}
-        </View>
+        </NativeWorkspaceTabActivityContext>
         {focus ? (
           <>
-            <Animated.View
-              entering={fade}
-              style={{
-                position: "absolute",
-                top: top + 10,
-                left: insets.left + 12,
-                maxWidth: wide ? lane - 16 : width * 0.32,
-              }}
-            >
-              <Pressable
-                onPress={onBack}
-                accessibilityRole="button"
-                hitSlop={6}
-                style={({ pressed }) => [styles.back, pressed && { opacity: 0.72 }]}
+            {!rail && (
+              <Animated.View
+                exiting={FadeOut.duration(130).reduceMotion(ReduceMotion.System)}
+                entering={fade}
+                style={{
+                  position: "absolute",
+                  top: top + 10,
+                  left: insets.left + 12,
+                  maxWidth: wide ? lane - 16 : width * 0.32,
+                }}
               >
-                <SymbolView name="chevron.left" weight="bold" tintColor={cocoa} size={15} />
-                <AppText numberOfLines={1} style={styles.label}>
-                  {m(WORKSPACE_TAB_LABELS.space)}
-                </AppText>
-              </Pressable>
-            </Animated.View>
+                <Pressable
+                  onPress={onBack}
+                  accessibilityRole="button"
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.back, pressed && { opacity: 0.72 }]}
+                >
+                  <SymbolView name="chevron.left" weight="bold" tintColor={cocoa} size={15} />
+                  <AppText numberOfLines={1} style={styles.label}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              </Animated.View>
+            )}
             <Animated.View
               entering={enter}
               exiting={leave}

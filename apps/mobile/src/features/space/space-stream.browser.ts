@@ -317,6 +317,10 @@ function makeScene() {
   let pooledLabCount = 0;
   const scratchPos: Position = { x: 0, y: 0 };
   const visibleBays: Bay[] = [];
+  let summaries = new Map<string, string>();
+  const exposed: string[] = [];
+  const smallTasks: string[] = [];
+  let announced: string[] = [];
   const visitingBays = new Set<Bay>();
 
   let snapshot: SpaceSnapshot;
@@ -911,9 +915,19 @@ function makeScene() {
       dom.inert = nextInert;
       target.inert = nextInert;
     }
+    if (!nextInert && agent.state !== "idle" && style !== "reply") {
+      const list = compact && agent.state === "working" ? smallTasks : exposed;
+      if (list.length < 16) list.push(agent.key);
+      const caption = summaries.get(agent.key);
+      if (caption) {
+        message = caption;
+        style = "caption " + (agent.state === "done" ? "done-summary" : agent.state);
+      }
+    }
     const shownMessage = outside ? "" : message;
 
-    const name = agent.activity ? agent.title + ", " + agent.activity : agent.title;
+    const activity = style.startsWith("caption ") ? message : agent.activity;
+    const name = activity ? agent.title + ", " + activity : agent.title;
     if (dom.label !== name) {
       dom.label = name;
       target.ariaLabel = name;
@@ -935,7 +949,7 @@ function makeScene() {
       bubble.textContent = shownMessage;
     }
     if (shownMessage) {
-      const bound = Math.min((total === 2 ? 53 : 75) * scale, width / 2);
+      const bound = Math.min((compact ? 35 : total === 2 ? 53 : 75) * scale, width / 2);
       const localX = px - left - insetLeft;
       const clamped = Math.max(bound, Math.min(usableWidth - bound, localX));
       const dx = (clamped - localX) / scale;
@@ -1405,6 +1419,8 @@ function makeScene() {
     const maxVisX = width / 2 + padX + 190 * scale;
 
     renderStamp++;
+    exposed.length = 0;
+    smallTasks.length = 0;
     visibleBays.length = 0;
 
     if (settling) {
@@ -1601,6 +1617,15 @@ function makeScene() {
       scroll.scrollTop = offset;
     }
     renderTop = offset;
+    // Reserve slots for leads and requests before filling in crowded workstations.
+    for (let i = 0; i < smallTasks.length && exposed.length < 16; i++) exposed.push(smallTasks[i]!);
+    if (
+      exposed.length !== announced.length ||
+      exposed.some((key, index) => announced[index] !== key)
+    ) {
+      announced = exposed.slice();
+      post({ type: "visible", keys: announced });
+    }
 
     stage.draw();
     rendered = true;
@@ -1959,6 +1984,10 @@ function makeScene() {
     focus(key: string | null, layout?: SpaceFocusLayout) {
       focusAgent(key, layout);
     },
+    setSummaries(entries: readonly [string, string][]) {
+      summaries = new Map(entries);
+      if (snapshot?.active && !dialogue) requestTick();
+    },
     setIcons(entries: readonly [string, string][]) {
       icons = new Map(entries);
       for (const model of models.values()) updateIcon(model.ringDom, model.bay.room);
@@ -2119,6 +2148,10 @@ export function start() {
   scene ??= makeScene();
   post({ type: "ready" });
 }
+export function setSummaries(entries: readonly [string, string][]) {
+  scene.setSummaries(entries);
+}
+
 export function setIcons(entries: readonly [string, string][]) {
   scene.setIcons(entries);
 }

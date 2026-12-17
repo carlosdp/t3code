@@ -244,7 +244,8 @@ export function V5StackHeader(props: {
     trailing.push(...bottom);
     bottom.length = 0;
   }
-  const railCompose = use(NativeWorkspaceTabActivityContext)?.railCompose;
+  const activity = use(NativeWorkspaceTabActivityContext);
+  const railCompose = activity?.railCompose;
   if (railCompose && props.column !== "primary") {
     // The detail owns the rail even with its sidebar closed. Space hides the navigation
     // bar, so its action must come from the independent toolbar.
@@ -257,6 +258,17 @@ export function V5StackHeader(props: {
       axisBehavior: "verticalPreferred",
       visibilityPriority: "high",
       onPress: railCompose.onPress,
+    });
+  }
+  if (activity?.railBack && props.column !== "primary") {
+    bottom.unshift({
+      type: "item",
+      id: "workspace-space-back",
+      title: activity.railBack.label,
+      icon: { type: "sfSymbol", name: "chevron.backward" },
+      axisBehavior: "verticalPreferred",
+      visibilityPriority: "high",
+      onPress: activity.railBack.onPress,
     });
   }
   // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width

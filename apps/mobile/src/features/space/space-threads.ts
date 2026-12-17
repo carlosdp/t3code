@@ -67,6 +67,12 @@ function sameSpaceMember(left: SpaceMember, right: SpaceMember): boolean {
     left.key === right.key &&
     left.state === right.state &&
     left.activity === right.activity &&
+    left.thread.latestRun?.runId === right.thread.latestRun?.runId &&
+    left.thread.latestRun?.status === right.thread.latestRun?.status &&
+    left.thread.latestRun?.assistantMessageId === right.thread.latestRun?.assistantMessageId &&
+    left.thread.source.pendingRuntimeRequest?.id ===
+      right.thread.source.pendingRuntimeRequest?.id &&
+    left.thread.pendingUserInputAt === right.thread.pendingUserInputAt &&
     left.thread.title === right.thread.title &&
     left.thread.projectId === right.thread.projectId &&
     (a === b ||

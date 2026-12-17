@@ -27,6 +27,7 @@ import {
   generatedThreadTitle,
   investigationUnsupported,
   timeoutResponse,
+  SpaceSummaryOutput,
   TranscriptionPostProcessingOutput,
 } from "@t3tools/provider-core/server/textGenerationOperations";
 import {
@@ -403,6 +404,13 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
+    generateSpaceSummary: (input) =>
+      runMuseJson({
+        operation: "generateSpaceSummary",
+        prompt: input.prompt,
+        outputSchema: SpaceSummaryOutput,
+        modelSelection: input.modelSelection,
+      }),
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 });

@@ -65,6 +65,7 @@ import {
   AuthSessionId,
   EnvironmentId,
   ForwardCompatibleOptional,
+  RunId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -1455,6 +1456,32 @@ export const CoordinatorWidgetSnapshot = Schema.Struct({
 });
 export type CoordinatorWidgetSnapshot = typeof CoordinatorWidgetSnapshot.Type;
 
+const CoordinatorSpaceAgent = Schema.Struct({
+  threadId: ThreadId,
+  runId: RunId,
+  state: Schema.Literals(["working", "attention", "done"]),
+});
+const SpaceExcerpt = TrimmedNonEmptyString.check(Schema.isMaxLength(1200));
+
+export const CoordinatorSpaceExcerptRequest = Schema.Struct({
+  agent: CoordinatorSpaceAgent,
+  coordinatorEnvironmentId: EnvironmentId,
+});
+export type CoordinatorSpaceExcerptRequest = typeof CoordinatorSpaceExcerptRequest.Type;
+export const CoordinatorSpaceExcerptResponse = Schema.Struct({ text: Schema.NullOr(SpaceExcerpt) });
+
+export const CoordinatorSpaceSummaryRequest = Schema.Struct({
+  agent: CoordinatorSpaceAgent,
+  environmentId: EnvironmentId,
+  excerpt: Schema.optionalKey(SpaceExcerpt),
+  compact: Schema.optionalKey(Schema.Boolean),
+  useModelReasoning: Schema.Boolean,
+});
+export type CoordinatorSpaceSummaryRequest = typeof CoordinatorSpaceSummaryRequest.Type;
+export const CoordinatorSpaceSummaryResponse = Schema.Struct({
+  text: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+});
+
 export const CoordinatorOkResponse = Schema.Struct({
   ok: Schema.Boolean,
 });
@@ -1548,6 +1575,22 @@ class EnvironmentCoordinatorHttpApi extends HttpApiGroup.make("coordinator")
       headers: OptionalBearerHeaders,
       query: EnvironmentWidgetSnapshotQuery,
       success: CoordinatorWidgetSnapshot,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("spaceExcerpt", "/api/coordinator/space/excerpt", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorSpaceExcerptRequest,
+      success: CoordinatorSpaceExcerptResponse,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("spaceSummary", "/api/coordinator/space/summary", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorSpaceSummaryRequest,
+      success: CoordinatorSpaceSummaryResponse,
       error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   )

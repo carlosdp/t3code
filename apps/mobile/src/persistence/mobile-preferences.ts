@@ -123,6 +123,8 @@ export interface Preferences {
   readonly liveActivitiesEnabled?: boolean;
   /** Push only approvals, questions and failures; finished turns stay quiet. */
   readonly notificationsOnlyWhenNeeded?: boolean;
+  readonly spaceSummaries?: "off" | "requests" | "all";
+  readonly spaceSummaryModelReasoning?: boolean;
   readonly coordinatorEnvironmentId?: EnvironmentId | null;
   readonly coordinatorPushEnabled?: boolean;
   readonly coordinatorLiveActivitiesEnabled?: boolean;
@@ -256,6 +258,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
     notificationsOnlyWhenNeeded?: boolean;
+    spaceSummaries?: "off" | "requests" | "all";
+    spaceSummaryModelReasoning?: boolean;
     coordinatorEnvironmentId?: EnvironmentId | null;
     coordinatorPushEnabled?: boolean;
     coordinatorLiveActivitiesEnabled?: boolean;
@@ -361,6 +365,16 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     isEnvironmentId(parsed.coordinatorEnvironmentId)
   ) {
     preferences.coordinatorEnvironmentId = parsed.coordinatorEnvironmentId;
+  }
+  if (
+    parsed.spaceSummaries === "off" ||
+    parsed.spaceSummaries === "requests" ||
+    parsed.spaceSummaries === "all"
+  ) {
+    preferences.spaceSummaries = parsed.spaceSummaries;
+  }
+  if (typeof parsed.spaceSummaryModelReasoning === "boolean") {
+    preferences.spaceSummaryModelReasoning = parsed.spaceSummaryModelReasoning;
   }
   if (typeof parsed.coordinatorPushEnabled === "boolean") {
     preferences.coordinatorPushEnabled = parsed.coordinatorPushEnabled;

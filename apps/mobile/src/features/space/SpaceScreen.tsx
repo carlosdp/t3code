@@ -5,7 +5,7 @@ import spaceScript from "@t3tools/mobile-space-stream";
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import { useGT } from "gt-react-native";
 import { use, useEffect, useEffectEvent, useRef, useState } from "react";
-import { StatusBar, StyleSheet, View } from "react-native";
+import { Pressable, StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
@@ -29,6 +29,7 @@ import {
   type SpaceSnapshot,
 } from "./space-document";
 import { SpaceMenu } from "./SpaceMenu";
+import { useSpaceSummaries } from "./useSpaceSummaries";
 import { useSpaceThreads, type SpaceGroup, type SpaceMember } from "./useSpaceThreads";
 
 const backgroundColor = "#f9f9ff";
@@ -81,10 +82,14 @@ const appear = FadeInDown.delay(270).duration(210).reduceMotion(ReduceMotion.Sys
 
 function ActivityCallout({
   speaker,
+  summary,
   layout,
+  sideWidth,
 }: {
   readonly speaker: SpaceMember;
+  readonly summary: string | undefined;
   readonly layout: SpaceFocusLayout;
+  readonly sideWidth: number;
 }) {
   const pending = useAtomValue(
     environmentThreadDetails.pendingRequestsAtom(
@@ -93,38 +98,42 @@ function ActivityCallout({
   );
   const attention = speaker.state === "attention";
   const question = attention ? pending?.userInputs[0]?.questions[0]?.question.trim() : undefined;
-  const caption = question && question.length <= 96 ? question : speaker.activity;
+  const beside = sideWidth > 0;
+  const caption = summary ?? (question && question.length <= 96 ? question : speaker.activity);
   return (
     <Animated.View
       pointerEvents="none"
       entering={appear}
       style={{
         position: "absolute",
-        left: layout.x + 12,
+        left: layout.x + (beside ? layout.width : 8),
         top: layout.y,
-        height: layout.height * 0.76 - layout.width * 0.82,
-        width: layout.width - 24,
+        height: beside ? layout.height : layout.height * 0.76 - layout.width * 0.82,
+        width: beside ? sideWidth : layout.width - 16,
         alignItems: "center",
-        justifyContent: "flex-end",
+        justifyContent: beside ? "center" : "flex-end",
       }}
     >
       <View style={styles.callout}>
-        <SymbolView
-          name={
-            attention
-              ? "exclamationmark.circle.fill"
-              : speaker.state === "done"
-                ? "checkmark.circle.fill"
-                : "ellipsis.circle"
-          }
-          size={22}
-          tintColor={attention ? "#c97100" : "#098571"}
-        />
-        <AppText style={styles.caption} numberOfLines={4}>
+        <View style={styles.badge}>
+          <SymbolView
+            name={
+              attention
+                ? "exclamationmark.circle.fill"
+                : speaker.state === "done" || speaker.state === "idle"
+                  ? "checkmark.circle.fill"
+                  : "ellipsis.circle"
+            }
+            size={22}
+            tintColor={attention ? "#c97100" : "#098571"}
+          />
+        </View>
+        <AppText style={styles.caption} numberOfLines={beside ? 5 : 8}>
           {caption}
         </AppText>
+        {beside ? <View style={styles.sideTip} /> : null}
       </View>
-      <View style={styles.tip} />
+      {!beside ? <View style={styles.tip} /> : null}
     </Animated.View>
   );
 }
@@ -149,6 +158,16 @@ export function SpaceScreen() {
   const [clearance, setClearance] = useState(0);
   const untitled = gt`Untitled thread`;
   const presenting = active && !menu && status === "ready";
+  const [visible, setVisible] = useState<readonly string[]>([]);
+  const summaries = useSpaceSummaries(groups, visible, conversation?.key ?? null, presenting);
+  const summary = speaker ? summaries.get(speaker.key) : undefined;
+  const summaryPayload = conversation ? null : JSON.stringify([...summaries]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish only the small set of visible captions without republishing the room geometry.
+  useEffect(() => {
+    if (presenting && summaryPayload !== null) {
+      web.current?.injectJavaScript("T3SpaceStream.setSummaries(" + summaryPayload + ");true;");
+    }
+  }, [presenting, summaryPayload]);
   const viewport = {
     active: true,
     reduced: useReduceMotionEnabled(),
@@ -251,6 +270,8 @@ export function SpaceScreen() {
         </View>
       ) : starting || status === "ready" ? (
         <WebView<object>
+          accessibilityElementsHidden={!!conversation}
+          pointerEvents={conversation ? "none" : "auto"}
           key={attempt}
           ref={web}
           source={source}
@@ -273,6 +294,10 @@ export function SpaceScreen() {
             if (!message) return;
             if (message.type === "ready" || message.type === "error") {
               rendererEvent(message.type);
+              return;
+            }
+            if (message.type === "visible") {
+              setVisible(message.keys);
               return;
             }
             if (menu || !active || conversation) return;
@@ -299,10 +324,25 @@ export function SpaceScreen() {
           }}
         />
       ) : null}
+      {conversation?.visible ? (
+        <Pressable
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+          onPress={conversation.onBack}
+        />
+      ) : null}
       {conversation?.visible &&
-      speaker?.activity &&
-      conversation.layout.height * 0.76 - conversation.layout.width * 0.82 > 110 ? (
-        <ActivityCallout speaker={speaker} layout={conversation.layout} />
+      speaker &&
+      (summary || speaker.activity) &&
+      (conversation.sideWidth > 0 ||
+        conversation.layout.height * 0.76 - conversation.layout.width * 0.82 > 130) ? (
+        <ActivityCallout
+          key={summary ?? speaker.key}
+          summary={summary}
+          sideWidth={conversation.sideWidth}
+          speaker={speaker}
+          layout={conversation.layout}
+        />
       ) : null}
       {status === "loading" ? (
         <View pointerEvents="none" style={styles.center}>
@@ -336,14 +376,30 @@ export function SpaceScreen() {
 }
 const styles = StyleSheet.create({
   callout: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 23,
     backgroundColor: "#fffdf5",
     boxShadow: "0 5px 14px #8c541624",
+  },
+  badge: {
+    position: "absolute",
+    top: -9,
+    left: -6,
+    backgroundColor: "#fffdf5",
+    borderRadius: 14,
+    padding: 2,
+  },
+  sideTip: {
+    position: "absolute",
+    top: "50%",
+    marginTop: -6,
+    left: -5,
+    width: 12,
+    height: 12,
+    backgroundColor: "#fffdf5",
+    transform: [{ rotate: "45deg" }],
+    borderRadius: 2,
   },
   tip: {
     backgroundColor: "#fffdf5",
@@ -353,7 +409,14 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "45deg" }],
     borderRadius: 3,
   },
-  caption: { color: "#58351e", fontWeight: "600", flexShrink: 1 },
+  caption: {
+    textAlign: "center",
+    fontSize: 14,
+    lineHeight: 17,
+    color: "#58351e",
+    fontWeight: "600",
+    flexShrink: 1,
+  },
   center: {
     ...StyleSheet.absoluteFill,
     justifyContent: "center",

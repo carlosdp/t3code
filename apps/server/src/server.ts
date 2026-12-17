@@ -203,6 +203,7 @@ import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
 import * as WidgetHttp from "./widget/http.ts";
 import * as WidgetSnapshotService from "./widget/WidgetSnapshotService.ts";
 import * as CoordinatorApnsClient from "./coordinator/CoordinatorApnsClient.ts";
+import * as SpaceSummaries from "./coordinator/SpaceSummaries.ts";
 import * as CoordinatorHttp from "./coordinator/http.ts";
 import * as CoordinatorService from "./coordinator/CoordinatorService.ts";
 import * as CoordinatorStore from "./coordinator/CoordinatorStore.ts";
@@ -999,7 +1000,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(speechHttpApiLayer),
       Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
       Layer.provide(WidgetHttp.layer.pipe(Layer.provide(WidgetSnapshotService.layer))),
-      Layer.provide(CoordinatorHttp.layer),
+      Layer.provide(CoordinatorHttp.layer.pipe(Layer.provide(SpaceSummaries.layer))),
       Layer.provide(WebhookRoute.layer.pipe(Layer.provide(RelayDeliveryProof.layer))),
       Layer.provide(AuthHttp.layerAuthenticatedAuth),
       Layer.provide(ServerHttp.layerApiBodyLimit),

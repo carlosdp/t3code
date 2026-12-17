@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   AuthAccessWriteScope,
+  AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSessionId,
   CoordinatorInviteMemberResponse,
@@ -16,6 +17,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   RuntimeRequestId,
+  RunId,
   ThreadId,
   UsageLimitSourceId,
   type AuthEnvironmentScope,
@@ -60,6 +62,9 @@ import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
 import * as CoordinatorApnsClient from "./CoordinatorApnsClient.ts";
 import * as CoordinatorService from "./CoordinatorService.ts";
 import * as CoordinatorStore from "./CoordinatorStore.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import * as SpaceSummaries from "./SpaceSummaries.ts";
 import * as CoordinatorHttp from "./http.ts";
 
 class CoordinatorTestApi extends HttpApi.make("environment").add(
@@ -348,6 +353,14 @@ const makeTestHarness = (options?: {
     );
 
     const threadLayer = Layer.succeed(ThreadManagementService.ThreadManagementService, {
+      getThreadRecords: (threadId: ThreadId) =>
+        Effect.succeed({
+          thread: { id: threadId },
+          messages: [{ text: "Reviewing " + threadId }],
+          runs: [{ id: "run-1" }],
+          runtimeRequests: threadId === "request" ? [{ id: "q" }] : [],
+          turnItems: [{ type: "user_input_request", questions: [{ question: "Which branch?" }] }],
+        }),
       streamDomainEvents: Stream.fromPubSub(domainEvents),
       getShellSnapshot: () =>
         Effect.sync(() => ({
@@ -415,7 +428,29 @@ const makeTestHarness = (options?: {
       Layer.provideMerge(NodeServices.layer),
     );
 
+    const prompts: string[] = [];
+    const summariesLayer = SpaceSummaries.layer.pipe(
+      Layer.provide(serviceLayer),
+      Layer.provide(threadLayer),
+      Layer.provide(envLayer),
+      Layer.provide(providerLayer),
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(
+        Layer.succeed(TextGeneration.TextGeneration, {
+          generateSpaceSummary: ({ prompt }: { prompt: string }) =>
+            Effect.sync(() => {
+              prompts.push(prompt);
+              return { summary: "Caption " + prompts.length };
+            }),
+        } as unknown as TextGeneration.TextGeneration["Service"]),
+      ),
+      Layer.provide(NodeServices.layer),
+      Layer.orDie,
+    );
+
     return {
+      prompts,
+      summariesLayer,
       baseDir,
       threads,
       providersRef,
@@ -1000,17 +1035,33 @@ it.effect(
         expect(state.upstream?.coordinatorUrl).toBe("https://hub.tailnet.ts.net");
         expect(harness.outboundRequests.at(-1)?.authorization).toBe("Bearer good-tok");
 
+        const summaries = yield* SpaceSummaries.SpaceSummaries;
+        const agent = {
+          threadId: ThreadId.make("a"),
+          runId: RunId.make("run-1"),
+          state: "working",
+        } as const;
+        expect(yield* summaries.excerpt({ agent, coordinatorEnvironmentId: localEnvId })).toEqual({
+          text: null,
+        });
+        expect(yield* summaries.excerpt({ agent, coordinatorEnvironmentId: memberEnvId })).toEqual({
+          text: "Reviewing a",
+        });
+
         // Clear upstream -> standalone.
         yield* coordinator.clearUpstream;
         const standalone = yield* coordinator.getState;
         expect(standalone.role).toBe("standalone");
         expect(standalone.upstream).toBeNull();
-      }).pipe(Effect.provide(harness.serviceLayer));
+        expect(yield* summaries.excerpt({ agent, coordinatorEnvironmentId: memberEnvId })).toEqual({
+          text: null,
+        });
+      }).pipe(Effect.provide(Layer.merge(harness.serviceLayer, harness.summariesLayer)));
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect(
-  "exposes all 13 coordinator HTTP endpoints with scope and member bearer auth checks",
+  "exposes coordinator HTTP endpoints with scope, member bearer and summary isolation checks",
   () =>
     Effect.gen(function* () {
       const harness = yield* makeTestHarness();
@@ -1039,6 +1090,7 @@ it.effect(
 
       const routerLayer = HttpApiBuilder.layer(CoordinatorTestApi).pipe(
         Layer.provide(CoordinatorHttp.layer),
+        Layer.provide(harness.summariesLayer),
         Layer.provide(authLayer),
         Layer.provide(harness.serviceLayer),
         Layer.provide(Etag.layerWeak),
@@ -1070,6 +1122,26 @@ it.effect(
         );
         expect(forbiddenRole.status).toBe(403);
 
+        const caption = (threadId: string, environmentId = localEnvId, runId = "run-1") =>
+          Effect.promise(() =>
+            handler(
+              new Request("http://localhost/api/coordinator/space/summary", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  environmentId,
+                  agent: {
+                    threadId,
+                    runId,
+                    state: threadId === "request" ? "attention" : "working",
+                  },
+                  excerpt: "Remote reply",
+                  useModelReasoning: false,
+                }),
+              }),
+            ),
+          );
+        expect((yield* caption("a")).status).toBe(403);
         // Grant write scope -> promote & invite member.
         grantedScopes = [AuthOrchestrationReadScope, AuthAccessWriteScope];
         const promoteRes = yield* Effect.promise(() =>
@@ -1086,6 +1158,27 @@ it.effect(
           "coordinator",
         );
 
+        grantedScopes = [
+          AuthOrchestrationReadScope,
+          AuthAccessWriteScope,
+          AuthOrchestrationOperateScope,
+        ];
+        const readCaption = (threadId: string, environmentId = localEnvId, runId = "run-1") =>
+          caption(threadId, environmentId, runId).pipe(
+            Effect.flatMap((response) => Effect.promise(() => response.json())),
+          );
+        expect(yield* readCaption("a", memberEnvId)).toEqual({ text: null });
+        expect(yield* readCaption("a", localEnvId, "stale")).toEqual({ text: null });
+        expect(yield* readCaption("a")).toEqual({ text: "Caption 1" });
+        expect(yield* readCaption("a")).toEqual({ text: "Caption 1" });
+        expect(yield* readCaption("b")).toEqual({ text: "Caption 2" });
+        expect(yield* readCaption("request")).toEqual({ text: "Caption 3" });
+        expect(harness.prompts[0]).toContain("Reviewing a");
+        expect(harness.prompts[0]).not.toContain("Remote reply");
+        expect(harness.prompts[1]).toContain("Reviewing b");
+        expect(harness.prompts[2]).toContain("Which branch?");
+        expect(harness.prompts[2]).not.toContain("Reviewing request");
+
         const inviteRes = yield* Effect.promise(() =>
           handler(
             new Request("http://localhost/api/coordinator/members/invite", {
@@ -1101,6 +1194,8 @@ it.effect(
         expect(inviteRes.status).toBe(200);
         const { memberToken } = decodeInviteResponse(yield* Effect.promise(() => inviteRes.json()));
 
+        expect(yield* readCaption("a", memberEnvId)).toEqual({ text: "Caption 4" });
+        expect(harness.prompts[3]).toContain("Remote reply");
         // Member ingestion routes reject missing/invalid bearer tokens with 401.
         const unauthActivity = yield* Effect.promise(() =>
           handler(

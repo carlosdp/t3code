@@ -8,6 +8,10 @@ import {
   CoordinatorSetRoleRequest,
   CoordinatorSetUpstreamRequest,
   CoordinatorSetUpstreamResponse,
+  type CoordinatorSpaceExcerptRequest,
+  type CoordinatorSpaceSummaryRequest,
+  CoordinatorSpaceExcerptResponse,
+  CoordinatorSpaceSummaryResponse,
   CoordinatorStateResponse,
   CoordinatorWidgetSnapshot,
   type EnvironmentId,
@@ -45,6 +49,8 @@ export class CoordinatorHttpError extends Schema.TaggedError<CoordinatorHttpErro
       "registerDevice",
       "unregisterDevice",
       "registerLiveActivity",
+      "spaceExcerpt",
+      "spaceSummary",
       "widgetSnapshot",
     ]),
     status: Schema.NullOr(Schema.Number),
@@ -489,3 +495,41 @@ export const fetchCoordinatorWidgetSnapshot = Effect.fn("coordinatorHttp.widgetS
     return { kind: "ok", snapshot } as const;
   },
 );
+
+const decodeExcerpt = Schema.decodeUnknownEffect(CoordinatorSpaceExcerptResponse);
+const decodeSummary = Schema.decodeUnknownEffect(CoordinatorSpaceSummaryResponse);
+
+export const fetchCoordinatorSpaceText = Effect.fn("coordinatorHttp.spaceText")(function* (
+  input:
+    | { readonly operation: "spaceExcerpt"; readonly payload: CoordinatorSpaceExcerptRequest }
+    | { readonly operation: "spaceSummary"; readonly payload: CoordinatorSpaceSummaryRequest },
+) {
+  const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  if (Option.isNone(yield* SubscriptionRef.get(supervisor.prepared))) return null;
+  const { operation } = input;
+  const response = yield* executeConnectedEnvironmentHttpRequest<
+    "coordinator",
+    HttpClientResponse.HttpClientResponse,
+    unknown,
+    never
+  >({
+    group: "coordinator",
+    method: "POST",
+    url: (urls) => urls[operation](),
+    timeoutMs: operation === "spaceSummary" ? 25_000 : COORDINATOR_REQUEST_TIMEOUT_MS,
+    requestInit: { redirect: "error" },
+    isUnauthorizedResponse: (res) => res.status === 401,
+    request: ({ client, headers }) =>
+      input.operation === "spaceExcerpt"
+        ? client.spaceExcerpt({ headers, payload: input.payload, responseMode: "response-only" })
+        : client.spaceSummary({ headers, payload: input.payload, responseMode: "response-only" }),
+  }).pipe(Effect.mapError((cause) => new CoordinatorHttpError({ operation, status: null, cause })));
+  if (response.status === 404) return null;
+  if (response.status !== 200)
+    return yield* new CoordinatorHttpError({ operation, status: response.status });
+  return yield* decodeResponseJson(
+    operation,
+    response,
+    operation === "spaceExcerpt" ? decodeExcerpt : decodeSummary,
+  );
+});

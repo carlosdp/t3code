@@ -1,5 +1,6 @@
 import {
   clearCoordinatorUpstream,
+  fetchCoordinatorSpaceText,
   fetchCoordinatorState,
   fetchCoordinatorWidgetSnapshot,
   inviteCoordinatorMember,
@@ -79,3 +80,9 @@ export const fetchCoordinatorWidgetSnapshotCommand = createEnvironmentCommand(
       fetchCoordinatorWidgetSnapshot(options),
   },
 );
+
+export const fetchCoordinatorSpaceTextCommand = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "coordinator:spaceText",
+  execute: (input: Parameters<typeof fetchCoordinatorSpaceText>[0]) =>
+    fetchCoordinatorSpaceText(input),
+});
