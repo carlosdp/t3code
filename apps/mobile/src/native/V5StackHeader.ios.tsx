@@ -245,12 +245,12 @@ export function V5StackHeader(props: {
     bottom.length = 0;
   }
   const activity = use(NativeWorkspaceTabActivityContext);
+  const embedded = activity?.conversationRole === "panel";
   const railCompose = activity?.railCompose;
+  // Honey hides the navigation bar, so its rail actions use the independent toolbar.
+  const railActions = options.headerShown === false ? bottom : trailing;
   if (railCompose && props.column !== "primary") {
-    // The detail owns the rail even with its sidebar closed. Honey hides the navigation
-    // bar, so its action must come from the independent toolbar.
-    const actions = options.headerShown === false ? bottom : trailing;
-    actions.unshift({
+    railActions.unshift({
       type: "item",
       id: "workspace-compose",
       title: railCompose.label,
@@ -276,16 +276,20 @@ export function V5StackHeader(props: {
   // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
   if (
     keyboardVisible &&
+    !embedded &&
     nativeMetrics &&
     nativeMetrics.verticalBarEdge !== "none" &&
     (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact")
   ) {
-    trailing.unshift(
+    const backdrop = activity?.conversationRole === "backdrop";
+    const keyboardActions = backdrop ? bottom : trailing;
+    keyboardActions.unshift(
       {
         type: "item",
         id: "dismiss-keyboard",
         title: gt`Dismiss keyboard`,
         icon: { type: "sfSymbol", name: "keyboard.chevron.compact.down" },
+        ...(backdrop ? { axisBehavior: "verticalPreferred" as const } : {}),
         onPress: () => void KeyboardController.dismiss(),
         // The folded bar is short; keep this out of the overflow menu.
         visibilityPriority: "high",
@@ -299,6 +303,12 @@ export function V5StackHeader(props: {
     leading.push({ type: "item", id: "custom-left", render: () => left });
   if (!options.unstable_headerRightItems && isValidElement(right))
     trailing.push({ type: "item", id: "custom-right", render: () => right });
+  // The panel inherits the window's vertical bar trait, but the rail is outside its bounds.
+  if (embedded) {
+    for (const item of [...leading, ...trailing]) {
+      if (item.type === "item") item.axisBehavior = "horizontalOnly";
+    }
+  }
   const title = typeof options.headerTitle === "string" ? options.headerTitle : options.title;
   const titleElement =
     typeof options.headerTitle === "function"
@@ -326,19 +336,22 @@ export function V5StackHeader(props: {
           ? item.sizing === "fixed"
             ? item.width
             : 0
-          : // The keyboard dismiss rides the vertical bar, not beside the title.
-            item.id === "dismiss-keyboard" || (railCompose && item.id === "workspace-compose")
+          : item.id === "dismiss-keyboard" ||
+              (!embedded && railCompose && item.id === "workspace-compose")
             ? 0
             : BAR_BUTTON_WIDTH),
       0,
     );
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
+  const transparent = embedded ? false : options.headerTransparent;
   const appearance = {
     // Clear colors remove UIKit material; let translucent bars supply their own blur background.
-    backgroundColor: options.headerTransparent
-      ? undefined
-      : (headerStyle?.backgroundColor ?? theme.colors.card),
+    backgroundColor: embedded
+      ? theme.colors.background
+      : transparent
+        ? undefined
+        : (headerStyle?.backgroundColor ?? theme.colors.card),
     shadowColor: options.headerShadowVisible === false ? "transparent" : undefined,
     titleFontSize: titleStyle?.fontSize,
     titleFontFamily: titleStyle?.fontFamily,
@@ -351,7 +364,7 @@ export function V5StackHeader(props: {
     <HeaderItemsWidthContext value={itemsWidth}>
       <Stack.HeaderConfig
         hidden={options.headerShown === false}
-        transparent={options.headerTransparent}
+        transparent={transparent}
         title={title}
         subtitle={options.unstable_headerSubtitle ?? options.headerSubtitle}
         backButtonHidden={options.headerBackVisible === false}
@@ -362,9 +375,10 @@ export function V5StackHeader(props: {
           // resolves `automatic` to minimize on scroll, so the tall unfolded display opts out.
           minimizationBehavior: !isDuoDevice(deviceType)
             ? undefined
-            : deviceType === "duo-unfolded" &&
-                nativeMetrics &&
-                nativeMetrics.height > nativeMetrics.width
+            : embedded ||
+                (deviceType === "duo-unfolded" &&
+                  nativeMetrics &&
+                  nativeMetrics.height > nativeMetrics.width)
               ? "never"
               : options.unstable_headerMinimizationBehavior,
           tintColor: options.headerTintColor,

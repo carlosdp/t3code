@@ -7,7 +7,6 @@ import { useGT } from "gt-react-native";
 import { use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Pressable, StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -136,7 +135,10 @@ function ActivityCallout({
             tintColor={attention ? "#c97100" : "#098571"}
           />
         </View>
-        <AppText style={styles.caption} numberOfLines={beside ? 5 : 8}>
+        <AppText
+          style={styles.caption}
+          numberOfLines={beside ? Math.max(1, Math.floor((layout.height - 26) / 17)) : 8}
+        >
           {caption}
         </AppText>
         {beside ? <View style={styles.sideTip} /> : null}
@@ -165,7 +167,6 @@ export function SpaceScreen({
   const [laidOut, setLaidOut] = useState(false);
   const [menu, setMenu] = useState<Selection | null>(null);
   const { groups, icons } = useSpaceThreads();
-  const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const foreground = useAppActive();
   const conversation = use(SpaceConversationContext);
@@ -198,8 +199,6 @@ export function SpaceScreen({
     menuLabel: gt`Thread actions`,
     emptyLabel: gt`No active threads`,
     top: top + headerHeight,
-    left: insets.left,
-    right: insets.right,
     bottom: Math.max(notice ? clearance : 0, useWorkspaceTabControls()?.bottomClearance ?? 0),
   } satisfies Omit<SpaceSnapshot, "rooms" | "conversations">;
   // In close-up only the speaker's pose is visible. Back publishes the latest floor in one update.
@@ -345,7 +344,7 @@ export function SpaceScreen({
         <Animated.View
           entering={arrived ? restoreFilters : undefined}
           exiting={hideFilters}
-          style={{ position: "absolute", top, left: insets.left, right: insets.right }}
+          style={{ position: "absolute", top, left: 0, right: 0, overflow: "hidden" }}
           onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
         >
           {header}
@@ -406,6 +405,8 @@ const styles = StyleSheet.create({
   list: { flex: 1, backgroundColor },
   hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
   callout: {
+    maxWidth: "100%",
+    maxHeight: "100%",
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 23,

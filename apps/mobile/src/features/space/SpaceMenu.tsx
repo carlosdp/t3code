@@ -7,7 +7,6 @@ import {
   threadTitleSnoozes,
 } from "@t3tools/client-runtime/state/thread-list";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -162,9 +161,7 @@ export function SpaceMenu(props: {
   const available = bounds.height - top - bottom;
   const { fontScale } = useWindowDimensions();
   const scale = Math.max(1, fontScale);
-  const insets = useSafeAreaInsets();
-  const safeWidth = bounds.width - insets.left - insets.right;
-  const width = Math.min(244 * scale, safeWidth - 24);
+  const width = Math.min(244 * scale, bounds.width - 24);
   const stackTime = width < 230 * scale;
   const rowHeight = Math.max(49, Math.ceil(40 * scale));
   const headerHeight = rowHeight + 5;
@@ -198,7 +195,7 @@ export function SpaceMenu(props: {
             {
               width,
               height,
-              left: insets.left + centeredAt(props.anchor.x - insets.left, width, safeWidth),
+              left: centeredAt(props.anchor.x, width, bounds.width),
               top: top + centeredAt(props.anchor.y - top, height, available),
             },
           ]}

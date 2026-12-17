@@ -35,6 +35,8 @@ export const NativeWorkspaceTabActivityContext = createContext<{
    */
   readonly headerOnly?: boolean;
   readonly usesColumns?: boolean;
+  /** The backdrop owns the workspace rail. The panel fits inside it. */
+  readonly conversationRole?: "backdrop" | "panel";
   readonly railBack?: { readonly label: string; readonly onPress: () => void };
   readonly railCompose?: { readonly label: string; readonly onPress: () => void } | null;
 } | null>(null);

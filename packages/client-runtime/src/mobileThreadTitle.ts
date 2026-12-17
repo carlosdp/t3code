@@ -25,9 +25,10 @@ export function iosThreadMenuTitle(
   subtitle: string,
   paneWidth: number,
   buttonCount: number,
+  hasBackButton = true,
 ) {
   // Bar margins, back button, gaps and the shared glass button group.
-  const width = Math.max(64, paneWidth - 32 - 44 - 24 - 56 * buttonCount);
+  const width = Math.max(64, paneWidth - 32 - (hasBackButton ? 44 : 0) - 24 - 56 * buttonCount);
   return {
     title: menuLine(title, width - 26, 18),
     subtitle: menuLine(subtitle, width, 12),

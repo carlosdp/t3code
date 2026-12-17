@@ -19,6 +19,7 @@ import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspace
 import { useDeviceType } from "../../native/native-layout-metrics";
 import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
+import { WorkspaceSettledContentWidthContext } from "../../features/layout/workspace-content-width";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
 import {
@@ -179,13 +180,16 @@ export function AppBar(props: AppBarProps) {
     NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
     isDuoDevice(deviceType);
   if (props.embedded || props.sheet) return null;
+  const inPanel = tab?.conversationRole === "panel";
+  const panelWidth = inPanel ? use(WorkspaceSettledContentWidthContext) : null;
   const { title, subtitle } =
-    props.titleMenu?.items.length && !groupTrailing
+    props.titleMenu?.items.length && (!groupTrailing || panelWidth !== null)
       ? iosThreadMenuTitle(
           props.title,
           props.subtitle ?? "",
-          props.titleMenu.paneWidth,
-          actions.length + visibleMenus.length,
+          panelWidth ?? props.titleMenu.paneWidth,
+          actions.length + visibleMenus.length + (inPanel && tab.railCompose ? 1 : 0),
+          !inPanel || threadBelow,
         )
       : props;
   return (

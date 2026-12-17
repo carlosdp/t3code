@@ -182,10 +182,10 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
     capState: "",
     capLeft: NaN,
     capTip: NaN,
-    capBottom: NaN,
+    capBottom: "",
+    capEnd: 0,
     capWidth: NaN,
     openMinH: NaN,
-    openPadTop: false,
     openPadBottom: NaN,
     openPadRight: NaN,
     extraLine: false,
@@ -201,7 +201,6 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
     geomGen: 0,
     syncMark: 0,
     visMark: 0,
-    dirtyMark: 0,
   };
 }
 
@@ -269,10 +268,26 @@ function computeSpeaker(row: Row) {
   row.speakerIndex = fallbackIndex;
 }
 
-function syncCaptionText(row: Row, summary: string, state: string) {
-  if (row.capText !== summary) row.summary.textContent = row.capText = summary;
-  if (summary && row.capState !== state) row.caption.dataset.state = row.capState = state;
+function syncCaption(row: Row, summaries: ReadonlyMap<string, string>) {
+  const { speaker } = row;
+  const summary = speaker ? summaries.get(speaker.key) : undefined;
+  const previous = row.overhead;
+  row.overhead = summary ? row.speakerIndex : -1;
+  if (row.capHidden !== !summary) row.caption.hidden = row.capHidden = !summary;
+  if (summary && speaker) {
+    if (row.capText !== summary) row.summary.textContent = row.capText = summary;
+    if (row.capState !== speaker.state) row.caption.dataset.state = row.capState = speaker.state;
+    const tailX = row.start + row.rigWidth + ((row.overhead % row.cols) + 0.56) * row.pitch;
+    const left = Math.max(row.start, Math.min(row.capEnd - row.capWidth, tailX - row.capWidth / 2));
+    const tip = Math.max(14, Math.min(row.capWidth - 14, tailX - left));
+    const cs = row.caption.style;
+    if (row.capLeft !== left) cs.left = (row.capLeft = left) + "px";
+    if (row.capTip !== tip) cs.setProperty("--tip", (row.capTip = tip) + "px");
+  }
+  return previous !== row.overhead;
 }
+
+const benchSpacing = 78;
 
 // Group the scientists horizontally. A second bench keeps large teams individually tappable.
 function arrange(
@@ -284,56 +299,29 @@ function arrange(
   summaries: ReadonlyMap<string, string>,
 ) {
   const count = row.room.agents.length;
-  const end = right - 50;
-  const extraLine = !wide && (count > 3 || (available < 355 && count > 2));
+  const inset = count === 1 ? 35 : 18;
+  const minLab = 44 * count + 36 + inset;
+  const extraLine = !wide && (count > 3 || minLab + 142 > available);
   const space = extraLine
-    ? available - 50
+    ? available
     : wide
-      ? Math.min(available * 0.56, available - 337)
-      : Math.min(225, available * 0.48 - 37 + (count > 1 ? 6 : 0));
-  const maxColumns = Math.max(!wide && !extraLine ? count : 1, Math.floor((space - 50) / 44));
+      ? Math.min(available * 0.56, available - 282)
+      : Math.max(minLab, Math.min(210, available * 0.45 + (count > 1 ? 16 : 0)));
+  const maxColumns = Math.max(1, Math.floor((space - 36 - inset) / 44));
   const lines = Math.ceil(count / maxColumns);
   const cols = Math.ceil(count / lines);
-  const pitch = Math.min(wide ? 75 : 57, Math.max(44, (space - 10) / (cols + 1.4)));
-  const rigWidth = Math.max(34, Math.min(wide ? 106 : 66, space - pitch * cols - 5));
+  const pitch = Math.min(wide ? 75 : 61, Math.max(44, (space - inset) / (cols + 1.25)));
+  const rigWidth = Math.max(36, Math.min(wide ? 106 : 78, space - pitch * cols - inset));
   const rigScale = Math.min(0.47, rigWidth / 203);
   const size = Math.min(wide ? 0.76 : 0.69, pitch / 74);
-  const labWidth = pitch * cols + rigWidth + 5;
-  const start = end - labWidth;
-  const speaker = row.speaker;
-  const summary = speaker && summaries.size > 0 ? (summaries.get(speaker.key) ?? "") : "";
-  const hasSummary = summary.length > 0;
-  row.overhead = hasSummary && speaker ? row.speakerIndex : -1;
-  if (row.capHidden !== !hasSummary) row.caption.hidden = row.capHidden = !hasSummary;
-  syncCaptionText(row, summary, speaker?.state ?? "");
-  const labHeight = (wide ? 103 : 97) + (lines - 1) * 68;
-  const offset = hasSummary ? 46 : 6;
-  if (hasSummary) {
-    const tailX = start + rigWidth + ((row.overhead % cols) + 0.56) * pitch;
-    const bubbleWidth = wide ? 214 : Math.min(180, available - 50, Math.max(148, labWidth));
-    const left = Math.max(
-      right - available + 8,
-      Math.min(end - bubbleWidth + 8, tailX - bubbleWidth * 0.5),
-    );
-    const tip = Math.max(14, Math.min(bubbleWidth - 14, tailX - left));
-    const bottom = labHeight - 9;
-    const cs = row.caption.style;
-    if (row.capLeft !== left) cs.left = (row.capLeft = left) + "px";
-    if (row.capTip !== tip) cs.setProperty("--tip", (row.capTip = tip) + "px");
-    if (row.capBottom !== bottom) cs.bottom = (row.capBottom = bottom) + "px";
-    if (row.capWidth !== bubbleWidth) cs.width = (row.capWidth = bubbleWidth) + "px";
-  }
+  const labWidth = pitch * cols + rigWidth + inset;
+  const start = right - labWidth;
+  const labHeight = (wide ? 124 : 116) + (count > 1 ? 16 : 0) + (lines - 1) * benchSpacing;
   const os = row.open.style;
-  const minH = labHeight + offset;
-  if (row.openMinH !== minH) os.minHeight = (row.openMinH = minH) + "px";
-  const padTop = hasSummary && !extraLine;
-  if (row.openPadTop !== padTop) {
-    row.openPadTop = padTop;
-    os.paddingTop = padTop ? "45px" : "";
-  }
-  const padBottom = extraLine ? labHeight + offset : 11;
+  if (row.openMinH !== labHeight) os.minHeight = (row.openMinH = labHeight) + "px";
+  const padBottom = extraLine ? labHeight + 12 : 14;
   if (row.openPadBottom !== padBottom) os.paddingBottom = (row.openPadBottom = padBottom) + "px";
-  const padRight = width - (extraLine ? end : start - 5);
+  const padRight = width - (extraLine ? right - 36 : start - 8);
   if (row.openPadRight !== padRight) os.paddingRight = (row.openPadRight = padRight) + "px";
   row.extraLine = extraLine;
   row.labHeight = labHeight;
@@ -345,15 +333,23 @@ function arrange(
   row.size = size;
   row.rigScale = rigScale;
   row.layoutDirty = false;
+
+  // Captions share the bench bounds, so changing the speaker never moves a tap target.
+  row.capEnd = right - (extraLine ? 0 : 36);
+  const capWidth = Math.min(wide ? 214 : 180, row.capEnd - start);
+  const capBottom = extraLine
+    ? labHeight - 29 + "px"
+    : "calc(50% + " + (labHeight / 2 - (wide ? 32 : 29)) + "px)";
+  if (row.capWidth !== capWidth) row.caption.style.width = (row.capWidth = capWidth) + "px";
+  if (row.capBottom !== capBottom) row.caption.style.bottom = row.capBottom = capBottom;
+  syncCaption(row, summaries);
 }
 
 function updateRowGeometry(row: Row) {
-  const { extraLine, capHidden, labHeight, start, rigWidth, rigScale, pitch, lines, cols, size } =
-    row;
-  const floorY =
-    row.height - (extraLine ? 24 : !capHidden ? 19 : (row.height - labHeight) / 2 + 19);
+  const { extraLine, labHeight, start, rigWidth, rigScale, pitch, lines, cols, size } = row;
+  const floorY = row.height - 25 - (extraLine ? 0 : (row.height - labHeight) / 2);
   row.rig.x = start + rigWidth * 0.5 + 96 * rigScale;
-  row.rig.y = floorY - 10 - (lines - 1) * 34;
+  row.rig.y = floorY - 10 - ((lines - 1) * benchSpacing) / 2;
   row.rig.size = rigScale;
   const count = row.room.agents.length;
   const slots = row.slots;
@@ -362,7 +358,7 @@ function updateRowGeometry(row: Row) {
     const line = Math.floor(i / cols);
     const col = i % cols;
     const x = start + rigWidth + (col + 0.56) * pitch;
-    const y = floorY - (lines - 1 - line) * 68 - (lines > 1 && i > 0 ? 4 : 0);
+    const y = floorY - (lines - 1 - line) * benchSpacing - (lines > 1 && i > 0 ? 4 : 0);
     const s = i === 0 ? size : Math.min(size, lines > 1 ? 0.64 : 0.77);
     const slot = slots[i];
     if (slot) {
@@ -409,7 +405,6 @@ function makeScene() {
   let ordered: Row[] = [];
   let scratchOrdered: Row[] = [];
   const dirtyLayoutRows: Row[] = [];
-  const dirtyCapRows: Row[] = [];
   const dirtyAriaRows: Row[] = [];
   let serial = 0,
     markSeq = 0,
@@ -519,6 +514,7 @@ function makeScene() {
       const pair = cached ?? createActor(root, tint, face, i === 0);
       if (cached) root.add(pair.actor.site, pair.desk);
       const { button, bubble } = clonePerson();
+      if (i === 0) button.classList.add("lead");
       personKey.set(button, agent.key);
       button.style.setProperty("--ink", teams[tint]!.ink);
       target.append(button);
@@ -668,10 +664,10 @@ function makeScene() {
     renderTop = NaN;
     const nextLeft = snapshot.left ?? 0;
     const nextRight = snapshot.right ?? 0;
-    const left = nextLeft + 16;
-    const right = width - nextRight - 4;
+    const left = nextLeft + 22;
+    const right = width - nextRight - 22;
     const available = right - left;
-    const wide = available >= 575;
+    const wide = available >= 550;
     layoutRight = right;
     layoutAvailable = available;
     layoutWide = wide;
@@ -682,11 +678,11 @@ function makeScene() {
     }
     if (appliedLeft !== nextLeft) {
       appliedLeft = nextLeft;
-      floor.style.setProperty("--start", left + "px");
+      floor.style.setProperty("--start", nextLeft + "px");
     }
     if (appliedRight !== nextRight) {
       appliedRight = nextRight;
-      floor.style.setProperty("--end", nextRight + 4 + "px");
+      floor.style.setProperty("--end", nextRight + "px");
     }
     if (appliedFloorMinH !== height) {
       appliedFloorMinH = height;
@@ -755,7 +751,6 @@ function makeScene() {
     ordered.length = 0;
     scratchOrdered = previous;
     dirtyLayoutRows.length = 0;
-    dirtyCapRows.length = 0;
     dirtyAriaRows.length = 0;
     const syncMark = ++markSeq;
     let visitedCount = 0;
@@ -842,19 +837,10 @@ function makeScene() {
       } else if (menuChanged) {
         row.more.setAttribute("aria-label", menuLabel + ", " + room.title);
       }
-      if (hasSummaries || !row.capHidden) {
-        const speaker = row.speaker;
-        const sum = speaker && hasSummaries ? (summaries.get(speaker.key) ?? "") : "";
-        const hasSum = sum.length > 0;
-        const nextOverhead = hasSum && speaker ? row.speakerIndex : -1;
-        if (hasSum === row.capHidden || nextOverhead !== row.overhead) {
-          row.layoutDirty = true;
-          if (isMounted) dirtyVisual = true;
-        } else if (hasSum && (sum !== row.capText || speaker!.state !== row.capState)) {
-          dirtyCapRows.push(row);
-        }
-      }
       if (row.layoutDirty) dirtyLayoutRows.push(row);
+      else if ((hasSummaries || !row.capHidden) && syncCaption(row, summaries) && isMounted) {
+        dirtyVisual = true;
+      }
       if (slot !== row) orderChanged = true;
       ordered.push(row);
     }
@@ -952,13 +938,6 @@ function makeScene() {
       layout();
     } else {
       applyNonSizingViewport();
-      for (let i = 0; i < dirtyCapRows.length; i++) {
-        const row = dirtyCapRows[i]!;
-        if (row.layoutDirty) continue;
-        const speaker = row.speaker;
-        const sum = speaker ? (summaries.get(speaker.key) ?? "") : "";
-        syncCaptionText(row, sum, speaker?.state ?? "");
-      }
       if (dirtyLayoutRows.length > 0 || orderChanged) {
         layoutPartial(dirtyLayoutRows, orderChanged, unmountedAny);
       } else if (unmountedAny) {
@@ -1032,7 +1011,6 @@ function makeScene() {
     // A shared distance preserves the spacing between runners as the team clears the row.
     const travel = width - row.slots[0]!.x + 46;
     const hasVisits = visits.size > 0;
-    const hasSummaries = summaries.size > 0;
     const list = row.room.agents;
     const slots = row.slots;
     for (let i = 0; i < team.length; i++) {
@@ -1051,9 +1029,7 @@ function makeScene() {
           : pose === "done"
             ? "✓"
             : pose === "working"
-              ? i ||
-                (team.length > 1 && slot.size < 0.68) ||
-                (hasSummaries && summaries.has(agent.key))
+              ? i || (team.length > 1 && slot.size < 0.68)
                 ? "•••"
                 : (agent.activity ?? "•••")
               : "";
@@ -1484,14 +1460,12 @@ function makeScene() {
         "";
     if (snapshot !== view.snapshot) {
       sync();
-      if (summaries !== view.summaries) layout();
-    } else if (
-      summaries !== view.summaries ||
-      scroll.clientWidth !== width ||
-      scroll.clientHeight !== height
-    ) {
+    } else if (scroll.clientWidth !== width || scroll.clientHeight !== height) {
       layout();
     } else {
+      if (summaries !== view.summaries) {
+        for (const current of ordered) syncCaption(current, summaries);
+      }
       dirty = true;
     }
     dialogue = null;
@@ -1662,32 +1636,13 @@ function makeScene() {
       if (!diff) return;
       summaries = diff.next;
       if (!snapshot || dialogue || diff.changed.length === 0) return;
-      dirtyLayoutRows.length = 0;
-      const dirtyMark = ++markSeq;
-      let anyMounted = false;
+      let redraw = false;
       for (let i = 0; i < diff.changed.length; i++) {
         const ref = agents.get(diff.changed[i]!);
-        if (!ref) continue;
-        const row = ref.row;
-        if (mounted.has(row)) anyMounted = true;
-        if (row.dirtyMark === dirtyMark) continue;
-        row.dirtyMark = dirtyMark;
-        const speaker = row.speaker;
-        const sum = speaker && summaries.size > 0 ? (summaries.get(speaker.key) ?? "") : "";
-        const hasSum = sum.length > 0;
-        const nextOverhead = hasSum && speaker ? row.speakerIndex : -1;
-        if (hasSum === row.capHidden || nextOverhead !== row.overhead) {
-          row.layoutDirty = true;
-          dirtyLayoutRows.push(row);
-        } else if (hasSum && (sum !== row.capText || speaker!.state !== row.capState)) {
-          syncCaptionText(row, sum, speaker!.state);
-        }
+        if (!ref || ref.index !== ref.row.speakerIndex) continue;
+        if (syncCaption(ref.row, summaries) && mounted.has(ref.row)) redraw = true;
       }
-      if (dirtyLayoutRows.length > 0) {
-        layoutPartial(dirtyLayoutRows, false, false);
-        requestTick();
-      }
-      if (anyMounted) refresh();
+      if (redraw) refresh();
     },
     focus(key: string | null, box?: SpaceFocusLayout) {
       if (!key || !box) {

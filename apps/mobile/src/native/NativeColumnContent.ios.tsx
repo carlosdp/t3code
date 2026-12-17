@@ -19,6 +19,7 @@ export function NativeColumnContent(props: {
   readonly column?: string;
 }) {
   const tabActivity = use(NativeWorkspaceTabActivityContext);
+  const embedded = tabActivity?.conversationRole === "panel";
   const shared = use(WorkspaceColumnMetricsContext);
   const [measured, setMeasured] = useState<NativeLayoutMetrics | null>(null);
   const onMetrics = (next: NativeLayoutMetrics) => {
@@ -27,8 +28,13 @@ export function NativeColumnContent(props: {
     setMeasured(next);
     if (props.column !== undefined) shared?.publish(props.column, next);
   };
-  const metrics =
+  const columnMetrics =
     measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
+  // Honey already places the embedded stack inside the rail. Keep its local header and fold geometry.
+  const metrics =
+    embedded && columnMetrics
+      ? { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, left: 0, right: 0 } }
+      : columnMetrics;
   return (
     <View
       className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
@@ -38,7 +44,7 @@ export function NativeColumnContent(props: {
     >
       <SafeAreaProvider style={{ flex: 1 }}>
         <SafeAreaView
-          edges={props.insetHorizontally === false ? [] : ["left", "right"]}
+          edges={embedded || props.insetHorizontally === false ? [] : ["left", "right"]}
           style={{ flex: 1 }}
         >
           {/* Observe the inset body. UIKit can reserve other columns in its safe area. */}

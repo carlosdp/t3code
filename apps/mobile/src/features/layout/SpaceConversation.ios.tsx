@@ -71,12 +71,13 @@ export function SpaceConversation({
   const label = m(WORKSPACE_TAB_LABELS.threads);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardState((state) => state.height);
-  const wide = width >= 620 || (width >= 520 && height < 500);
+  const usable = Math.max(1, width - insets.left - insets.right);
+  const wide = usable >= 620 || (usable >= 520 && height < 500);
   const inset = wide ? 14 : 5;
   const top = Math.max(8, insets.top);
-  const lane = Math.round(Math.min(width * 0.21, 270));
-  const strip = Math.round(Math.min(120, height * 0.14));
-  const left = wide ? lane + insets.left : inset;
+  const lane = Math.round(Math.min(usable * 0.21, 270));
+  const strip = Math.round(Math.min(120, Math.max(84, height * 0.14)));
+  const left = insets.left + (wide ? lane : inset);
   const right = inset + insets.right;
   // Let the team start running before the bubble follows, clearing its tail and shadow.
   const offscreen = { opacity: 0.88, translateX: width - left + 32 };
@@ -93,12 +94,14 @@ export function SpaceConversation({
   const radius = wide ? 40 : 26;
   const available = Math.max(112, height - keyboard);
   const laneTop = top + (rail ? 0 : 56);
+  const actorWidth = Math.round(Math.min(strip, usable * 0.24));
+  const actorLeft = Math.round(usable * (rail ? 0.16 : 0.32)) + 12;
   const layout = wide
     ? { x: insets.left, y: laneTop, width: lane, height: Math.max(56, available - laneTop) }
     : {
-        x: Math.round(width * 0.32) + 12,
+        x: insets.left + actorLeft,
         y: top,
-        width: Math.round(Math.min(strip, width * 0.24)),
+        width: actorWidth,
         height: strip,
       };
   const focus = agent
@@ -107,7 +110,7 @@ export function SpaceConversation({
         layout,
         visible,
         onBack,
-        sideWidth: wide ? 0 : width - layout.x - layout.width - 6,
+        sideWidth: wide ? 0 : Math.max(0, usable - actorLeft - actorWidth - 10),
         keyboardInset: Math.max(0, keyboard - inset),
       }
     : null;
@@ -128,8 +131,13 @@ export function SpaceConversation({
       <SpaceConversationContext value={focus}>
         <NativeWorkspaceTabActivityContext
           value={
-            activity && rail && focus?.visible
-              ? { ...activity, railBack: { label, onPress: onBack } }
+            activity && rail && focus
+              ? {
+                  ...activity,
+                  railCompose: null,
+                  conversationRole: "backdrop",
+                  ...(focus.visible ? { railBack: { label, onPress: onBack } } : {}),
+                }
               : activity
           }
         >
@@ -145,7 +153,7 @@ export function SpaceConversation({
                   position: "absolute",
                   top: top + 10,
                   left: insets.left + 12,
-                  maxWidth: wide ? lane - 16 : width * 0.32,
+                  maxWidth: wide ? lane - 16 : actorLeft - 12,
                 }}
               >
                 <Pressable
@@ -183,7 +191,7 @@ export function SpaceConversation({
                   { backgroundColor },
                   wide
                     ? { left: -12, top: Math.max(10, layout.y + layout.height * 0.59 - panelTop) }
-                    : { top: -10, left: "47%" },
+                    : { top: -10, left: actorLeft + actorWidth / 2 - inset - 16 },
                 ]}
               />
               <View
@@ -198,7 +206,11 @@ export function SpaceConversation({
                   <WorkspaceSettledContentWidthContext
                     value={Math.max(1, width - left - right - 4)}
                   >
-                    <ConversationSurface>{thread}</ConversationSurface>
+                    <NativeWorkspaceTabActivityContext
+                      value={activity && { ...activity, conversationRole: "panel" }}
+                    >
+                      <ConversationSurface>{thread}</ConversationSurface>
+                    </NativeWorkspaceTabActivityContext>
                   </WorkspaceSettledContentWidthContext>
                 </WorkspaceContentWidthContext>
               </View>
