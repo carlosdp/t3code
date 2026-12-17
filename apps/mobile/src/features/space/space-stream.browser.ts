@@ -4,7 +4,7 @@ import { makeScientist } from "./scientist";
 import { makeWorkstation } from "./workstation";
 import { makeStage } from "./space-stage";
 import portraits from "./lead-portraits.webp?inline";
-import type { SpaceAgent, SpaceRoom, SpaceSnapshot } from "./space-document";
+import type { SpaceAgent, SpaceFocusLayout, SpaceRoom, SpaceSnapshot } from "./space-document";
 
 import { teams } from "./teams";
 const labVariants = 4;
@@ -297,6 +297,7 @@ function makeScene() {
     "position:absolute;inset:0;display:grid;place-items:center;font-size:16px;font-weight:550;color:#5c687d;text-align:center;padding:36px;pointer-events:none";
   floor.append(empty);
   const stage = makeStage(canvas);
+  const labs = node(stage.world);
   const visits = new Map<string, Visit>();
   const bays = new Map<string, Bay>();
   const departing = new Set<string>();
@@ -639,7 +640,7 @@ function makeScene() {
     const agents = bay.room.agents;
     const total = agents.length;
     const dense = total > 2;
-    const root = node(stage.world);
+    const root = node(labs);
     const labPool = acquireLab(root, bay.tint, variant, side, dense);
     const extra = overflow(total);
     const ringDom = acquireRingDom(frag, bay.tint, extra);
@@ -699,7 +700,7 @@ function makeScene() {
     const model = models.get(key);
     if (!model) return;
     models.delete(key);
-    stage.world.remove(model.root);
+    labs.remove(model.root);
     if (!model.packed && pooledLabCount < maxLabPool) {
       model.root.remove(model.labPool.equipment);
       labPools[model.labPool.poolKey]!.push(model.labPool);
@@ -712,7 +713,7 @@ function makeScene() {
     const people = model.people;
     for (let i = 0; i < people.length; i++) {
       const person = people[i]!;
-      if (pooledActorCount < maxActorPool) {
+      if (person !== dialogue?.person && pooledActorCount < maxActorPool) {
         model.root.remove(person.actorPool.actor.site, person.actorPool.desk);
         actorPools[person.actorPool.poolKey]!.push(person.actorPool);
         pooledActorCount++;
@@ -1599,11 +1600,208 @@ function makeScene() {
       scroll.scrollLeft = left;
       scroll.scrollTop = offset;
     }
+    renderTop = offset;
 
     stage.draw();
     rendered = true;
   }
 
+  const focusDuration = 0.4;
+  let renderTop = 0;
+  let resizePending = false;
+  let pendingUpdate = false;
+  let pendingMotion = false;
+  let suppressTick = false;
+  let dialogue: ReturnType<typeof enterDialogue> | undefined;
+  let pendingFocus: { key: string; layout: SpaceFocusLayout } | undefined;
+
+  function sameLayout(a: SpaceFocusLayout, b: SpaceFocusLayout) {
+    return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  }
+  function enterDialogue(
+    model: MountedModel,
+    index: number,
+    layout: SpaceFocusLayout,
+    scrollX = scroll.scrollLeft,
+    scrollY = scroll.scrollTop,
+  ) {
+    const person = model.people[index]!;
+    const { actor, desk } = person.actorPool;
+    const agent = model.bay.room.agents[index]!;
+    const origin = {
+      x: center + (bayX(model.bay) + person.x) * scale - scrollX,
+      y: (bayY(model.bay) + person.y) * scale - scrollY,
+      scale: scale * person.size,
+    };
+    const position = desk.position.clone();
+    model.root.remove(actor.site, desk);
+
+    // Keep a single low-resolution frame behind the moving actor. The live canvas
+    // can now render just the scientist, without a second WebGL context.
+    let still: HTMLCanvasElement | undefined;
+    if (!snapshot.reduced && Number.isFinite(drawLeft)) {
+      still = document.createElement("canvas");
+      still.width = width;
+      still.height = height;
+      still.style.transform = "translate(" + scrollX + "px," + scrollY + "px)";
+      stage.draw();
+      still
+        .getContext("2d")
+        ?.drawImage(
+          canvas,
+          drawLeft - padX - scrollX,
+          drawTop - padY - scrollY,
+          width + 2 * padX,
+          height + 2 * padY,
+        );
+      canvas.before(still);
+    }
+    labs.visible = false;
+    stage.world.add(actor.site, desk);
+    document.body.append(canvas);
+    document.body.inert = true;
+    person.visible3d = actor.site.visible = true;
+    actor.site.scale.setScalar(1);
+    desk.scale.setScalar(actor.size);
+    return {
+      model,
+      person,
+      agent,
+      state: agent.state,
+      origin,
+      position,
+      still,
+      layout,
+      start: seconds(),
+      returning: false,
+      framed: false,
+      settled: false,
+      dirty: true,
+      tx: NaN,
+      ty: NaN,
+      px: NaN,
+      pz: NaN,
+    };
+  }
+  function focusAgent(
+    key: string | null,
+    layout?: SpaceFocusLayout,
+    scrollX?: number,
+    scrollY?: number,
+  ) {
+    pendingFocus = undefined;
+    if (dialogue) {
+      const returning = key === null;
+      const layoutChanged = layout !== undefined && !sameLayout(dialogue.layout, layout);
+      const returningChanged = dialogue.returning !== returning;
+      if (!layoutChanged && !returningChanged) return;
+      if (layoutChanged) {
+        dialogue.layout = layout;
+        dialogue.framed = false;
+      }
+      if (returningChanged) {
+        const now = seconds();
+        dialogue.start = now - Math.max(0, focusDuration - (now - dialogue.start));
+        dialogue.returning = returning;
+        if (returning && resizePending) resize();
+        document.body.classList.toggle("honey", !returning);
+      }
+    } else if (key && layout) {
+      if (!rendered) {
+        pendingFocus = { key, layout };
+        return;
+      }
+      for (const model of models.values()) {
+        const index = model.bay.room.agents.findIndex((a) => a.key === key);
+        if (index < 0) continue;
+        dialogue = enterDialogue(model, index, layout, scrollX, scrollY);
+        // Replace the old floor pixels in the same frame we move the canvas.
+        if (snapshot.active) drawDialogue(dialogue.start, dialogue, true);
+        document.body.classList.toggle("honey", true);
+        break;
+      }
+    }
+    if (!dialogue) return;
+    if (!snapshot.reduced || !dialogue.framed || dialogue.returning) requestTick();
+  }
+  function drawDialogue(t: number, view: NonNullable<typeof dialogue>, forceDraw = false) {
+    const { person, agent, origin, layout, returning } = view;
+    const { actor, desk } = person.actorPool;
+    const progress = snapshot.reduced ? 1 : go(t - view.start, 0, focusDuration);
+    const k = returning ? 1 - progress : progress;
+    if (returning && progress === 1) {
+      view.model.root.add(actor.site, desk);
+      desk.position.copy(view.position);
+      desk.scale.setScalar(actor.size * person.size);
+      person.posed = false;
+      labs.visible = true;
+      if (view.still) {
+        view.still.width = view.still.height = 0;
+        view.still.remove();
+      }
+      floor.insertBefore(canvas, peopleLayer);
+      document.body.inert = false;
+      dialogue = undefined;
+      drawLeft = drawTop = NaN;
+      suppressTick = true;
+      if (pendingUpdate) api.update(snapshot);
+      if (resizePending) resize();
+      suppressTick = false;
+      sizeCanvas(width + 2 * padX, height + 2 * padY);
+      return false;
+    }
+    let needsDraw = forceDraw || view.dirty;
+    if (!view.framed || returning) {
+      const compact = k === 1;
+      const size = Math.max(0.01, Math.min(layout.width / 131, layout.height / 125));
+      const zoom = mix(origin.scale, size * (0.915 / actor.size), k);
+      const targetX = layout.x + layout.width / 2;
+      const targetY = layout.y + layout.height * 0.76;
+      const w = compact ? Math.ceil(size * 131) : width + 2 * padX;
+      const h = compact ? Math.ceil(size * 125) : height + 2 * padY;
+      const x = compact ? Math.round(targetX - w / 2) : -padX;
+      const y = compact ? Math.round(targetY - h * 0.76) : -padY;
+      if (sizeCanvas(w, h)) needsDraw = true;
+      if (x !== view.tx || y !== view.ty) {
+        view.tx = x;
+        view.ty = y;
+        canvas.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+      }
+      const nextZoom = zoom / bufferScale;
+      if (stage.camera.zoom !== nextZoom) {
+        stage.camera.zoom = nextZoom;
+        stage.camera.updateProjectionMatrix();
+        needsDraw = true;
+      }
+      const posX = (mix(origin.x, targetX, k) - x - w / 2) / zoom;
+      const posZ = (mix(origin.y, targetY, k) - y - h / 2) / (depth * zoom);
+      if (!(Math.abs(posX - view.px) <= 1e-6 && Math.abs(posZ - view.pz) <= 1e-6)) {
+        view.px = posX;
+        view.pz = posZ;
+        actor.site.position.set(posX, 0, posZ);
+        desk.position.set(posX, 0, posZ);
+        needsDraw = true;
+      }
+      view.framed = compact;
+      view.settled = compact && !returning;
+    }
+    if (
+      !needsDraw &&
+      view.framed &&
+      !returning &&
+      (snapshot.reduced || t - last < 1 / 30 - 0.002)
+    ) {
+      return true;
+    }
+    view.dirty = false;
+    desk.visible = agent.state !== "idle";
+    const facing = agent.state === "attention" || agent.state === "done" ? 0 : desk.rotation.y;
+    animTime = snapshot.reduced ? 0 : animTime + Math.min(0.1, t - last);
+    lastAnim = last = t;
+    actor.pose(animTime, agent.state, facing, person.identity, snapshot.reduced);
+    stage.draw();
+    return true;
+  }
   function inBuffer(x: number, y: number) {
     return Math.abs(x - drawLeft) < padX * 0.37 && Math.abs(y - drawTop) < padY * 0.37;
   }
@@ -1611,6 +1809,22 @@ function makeScene() {
     frame = 0;
     if (!snapshot?.active || document.hidden || !width || !height) return;
     const t = seconds();
+    if (dialogue) {
+      if (
+        dialogue.framed &&
+        !dialogue.returning &&
+        !dialogue.dirty &&
+        !snapshot.reduced &&
+        t - last < 1 / 30 - 0.002
+      ) {
+        requestTick();
+        return;
+      }
+      if (drawDialogue(t, dialogue)) {
+        if (!snapshot.reduced) requestTick();
+        return;
+      }
+    }
     // Native pan is independent of ambient animation. Redraw on a fresh scroll
     // sample as soon as it crosses the buffer threshold, even between poses.
     const scrollY = scrolling ? scroll.scrollTop : lastScrollY;
@@ -1622,6 +1836,7 @@ function makeScene() {
       !visits.size &&
       !settling;
     if (
+      Number.isFinite(drawLeft) &&
       !pinchChanged &&
       !pinch?.released &&
       !glide &&
@@ -1636,14 +1851,37 @@ function makeScene() {
     scrolling = false;
     pinchChanged = false;
     render(t);
+    if (pendingFocus) focusAgent(pendingFocus.key, pendingFocus.layout, left, renderTop);
     if (snapshot.reduced || !bays.size) return;
     // Visible labs animate even when the thread snapshot and camera are stationary.
     if (visibleBays.length || glide || settling || departing.size || visits.size) requestTick();
   }
   function requestTick() {
-    if (!frame) frame = requestAnimationFrame(tick);
+    if (!frame && !suppressTick) frame = requestAnimationFrame(tick);
+  }
+  let bufferW = 0,
+    bufferH = 0,
+    bufferScale = 0;
+  function sizeCanvas(w: number, h: number) {
+    if (w === bufferW && h === bufferH && (dialogue || closeScale === bufferScale)) return false;
+    if (w !== bufferW) {
+      bufferW = w;
+      canvas.style.width = w + "px";
+    }
+    if (h !== bufferH) {
+      bufferH = h;
+      canvas.style.height = h + "px";
+    }
+    bufferScale = closeScale;
+    stage.resize(w, h, closeScale);
+    return true;
   }
   function resize() {
+    if (dialogue && !dialogue.returning && (dialogue.framed || dialogue.settled)) {
+      resizePending = true;
+      return;
+    }
+    resizePending = false;
     const nextWidth = scroll.clientWidth;
     const nextHeight = scroll.clientHeight;
     const nextLeft = snapshot?.left ?? 0;
@@ -1690,21 +1928,26 @@ function makeScene() {
     drawLeft = drawTop = NaN;
     const bufferWidth = width + 2 * padX;
     const bufferHeight = height + 2 * padY;
-    canvas.style.width = bufferWidth + "px";
-    canvas.style.height = bufferHeight + "px";
     if (selected) focus(scale, selected);
     // The tilted floor spans a much deeper frustum on tall, zoomed-out maps.
     const distance = bufferHeight / (2 * gridScale * depth) + 300;
     stage.camera.position.setLength(distance);
     stage.camera.far = 2 * distance;
-    stage.resize(bufferWidth, bufferHeight, closeScale);
+    if (dialogue) {
+      stage.camera.updateProjectionMatrix();
+      dialogue.framed = false;
+    } else sizeCanvas(bufferWidth, bufferHeight);
     requestTick();
   }
   window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", requestTick);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && dialogue) dialogue.dirty = true;
+    requestTick();
+  });
   scroll.addEventListener(
     "scroll",
     () => {
+      if (dialogue) return;
       scrolling = true;
       requestTick();
     },
@@ -1712,7 +1955,10 @@ function makeScene() {
   );
   canvas.addEventListener("webglcontextlost", () => post({ type: "error" }));
   resize();
-  return {
+  const api = {
+    focus(key: string | null, layout?: SpaceFocusLayout) {
+      focusAgent(key, layout);
+    },
     setIcons(entries: readonly [string, string][]) {
       icons = new Map(entries);
       for (const model of models.values()) updateIcon(model.ringDom, model.bay.room);
@@ -1722,11 +1968,38 @@ function makeScene() {
     },
     update(next: SpaceSnapshot) {
       guidesDirty = true;
-      const motionChanged = snapshot?.reduced !== next.reduced;
-      if (motionChanged) floor.classList.toggle("reduced", next.reduced);
+      const wasActive = snapshot?.active ?? false;
+      const reducedChanged = snapshot?.reduced !== next.reduced;
+      if (reducedChanged) document.body.classList.toggle("reduced", next.reduced);
       if (next.reduced) visits.clear();
       snapshot = next;
       if (insetLeft !== (next.left ?? 0) || insetRight !== (next.right ?? 0)) resize();
+      if (dialogue) {
+        pendingUpdate = true;
+        if (reducedChanged) pendingMotion = true;
+        const { model, agent } = dialogue;
+        const roomKey = model.bay.room.key;
+        const nextAgent =
+          next.rooms.find((r) => r.key === roomKey)?.agents.find((a) => a.key === agent.key) ??
+          agent;
+        const stateChanged = nextAgent.state !== dialogue.state;
+        dialogue.agent = nextAgent;
+        dialogue.state = nextAgent.state;
+        if (stateChanged || reducedChanged || !wasActive) dialogue.dirty = true;
+        if (
+          !snapshot.reduced ||
+          !wasActive ||
+          reducedChanged ||
+          stateChanged ||
+          !dialogue.framed ||
+          dialogue.returning
+        )
+          requestTick();
+        return;
+      }
+      const motionChanged = reducedChanged || pendingMotion;
+      pendingUpdate = false;
+      pendingMotion = false;
       roomMap.clear();
       for (const room of next.rooms) roomMap.set(room.key, room);
       let layoutChanged = false;
@@ -1839,6 +2112,7 @@ function makeScene() {
       requestTick();
     },
   };
+  return api;
 }
 let scene: ReturnType<typeof makeScene>;
 export function start() {
@@ -1856,4 +2130,7 @@ export function depart(key: string) {
 }
 export function pause() {
   scene.pause();
+}
+export function focus(key: string | null, layout?: SpaceFocusLayout) {
+  scene.focus(key, layout);
 }

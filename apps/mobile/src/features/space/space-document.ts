@@ -4,6 +4,12 @@ export interface SpaceAgent {
   readonly state: "working" | "idle" | "attention" | "done";
   readonly activity?: string;
 }
+export interface SpaceFocusLayout {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 export interface SpaceRoom {
   readonly avatar: number;
   readonly projectKey: string;
@@ -64,6 +70,13 @@ export function spaceDocument(script: string) {
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;color:#192437;overflow:hidden;background:#f9f9ff}
+body::before{content:"";position:fixed;inset:0;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse at 16% 58%,#fff5ca66,#fff0c2ae 33%,#f5cf95d9 83%),linear-gradient(126deg,#ffeeb5c9,#cca27abb);transition:opacity .24s ease-out,visibility 0s .24s}
+#scroll,#zoom,.guides{transition:opacity .24s ease-out}
+body.honey::before{opacity:1;visibility:visible;transition-delay:0s}
+body.honey>:is(#scroll,#zoom,.guides){opacity:0;visibility:hidden;transition:opacity .24s ease-in,visibility 0s .24s}
+body.honey .done,body.honey .done::after{animation-play-state:paused}
+body.reduced::before,body.reduced>:is(#scroll,#zoom,.guides){transition:none}
+body>canvas{z-index:4}
 #scroll{position:absolute;inset:0;overflow:auto;scrollbar-width:none;overscroll-behavior:none;overflow-anchor:none;touch-action:pan-x pan-y}
 #floor{position:relative;overflow:clip}
 #grid{position:absolute;left:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1px),#dfe6f0 50%,transparent calc(50% + 1px)) center top/186px 76px,linear-gradient(to top left,transparent calc(50% - 1px),#dfe6f0 50%,transparent calc(50% + 1px)) center top/122px 74px}

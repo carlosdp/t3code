@@ -57,6 +57,7 @@ import {
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
 import { DisplaceWorkspaceDrawer } from "./DisplaceWorkspaceDrawer.ios";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
+import { SpaceConversation } from "./SpaceConversation.ios";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
 import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnContent.ios";
 import {
@@ -429,13 +430,26 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
+  const first = projection.detail[0];
+  const params = first?.name === "Thread" ? first.params : undefined;
+  const spaceAgent =
+    workspace.state.selectedTab === "space" &&
+    !workspace.settingsOpen &&
+    params &&
+    "spaceAgent" in params &&
+    typeof params.spaceAgent === "string"
+      ? params.spaceAgent
+      : null;
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
     // Identify the real visible route under the stable envelope key, or useIsFocused closes media viewers.
     route: visibleRoute,
     // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
-    options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
+    options: {
+      headerShown: false,
+      statusBarStyle: spaceAgent ? "dark" : primaryDescriptor.options.statusBarStyle,
+    },
     render: () => (
       <WorkspaceNativeTabs
         tabsInSidebarColumn={
@@ -443,7 +457,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
         }
         hidden={
           projection.detail.length > 0 &&
-          !primaryVisible &&
+          (!primaryVisible || spaceAgent !== null) &&
           (!layout.usesSplitView || workspacePage) &&
           (metrics?.verticalBarEdge ?? "none") === "none"
         }
@@ -463,16 +477,24 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
             page && !descriptors[page.key]
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
-          return props.nativeColumns &&
+          if (
+            props.nativeColumns &&
             layout.usesSplitView &&
-            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
-            <WorkspaceColumns
-              {...props}
-              descriptors={slotDescriptors}
-              primary={primaryRoute}
-              detail={detail}
-            />
-          ) : (
+            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen)
+          ) {
+            return (
+              <WorkspaceColumns
+                {...props}
+                descriptors={slotDescriptors}
+                primary={primaryRoute}
+                detail={detail}
+              />
+            );
+          }
+          const isSpace = tab === "space" && !headerOnly;
+          const agent = isSpace ? spaceAgent : null;
+          const cards = agent ? [primaryRoute] : [primaryRoute, ...detail];
+          const stack = (
             <V5CardStackView
               {...props}
               onRootVisibilityChange={setPrimaryVisible}
@@ -480,11 +502,35 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               descriptors={slotDescriptors}
               state={{
                 ...props.state,
-                routes: [primaryRoute, ...detail],
-                index: detail.length,
+                routes: cards,
+                index: cards.length - 1,
                 preloadedRoutes: [],
               }}
             />
+          );
+          if (!isSpace) return stack;
+          return (
+            <SpaceConversation
+              agent={agent}
+              visible={detail.length === 1 && projection.overlays.length === 0}
+              onBack={() => props.navigation.goBack()}
+              thread={
+                agent ? (
+                  <V5CardStackView
+                    {...props}
+                    onNativePopChange={setNativelyPoppingWorkspaceRoute}
+                    state={{
+                      ...props.state,
+                      routes: detail,
+                      index: detail.length - 1,
+                      preloadedRoutes: [],
+                    }}
+                  />
+                ) : null
+              }
+            >
+              {stack}
+            </SpaceConversation>
           );
         }}
       </WorkspaceNativeTabs>

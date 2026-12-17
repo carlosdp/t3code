@@ -408,3 +408,20 @@ export function useAndroidFloatingTabs() {
   const { androidNavigationStyle } = useAppearancePreferences();
   return Platform.OS === "android" && androidNavigationStyle === "one-ui";
 }
+
+/** Keep native colors and utility classes in sync inside a tinted surface. */
+export function AppearanceSurface({
+  colors,
+  children,
+}: {
+  readonly colors: Partial<MobileThemeVariables>;
+  readonly children: ReactNode;
+}) {
+  const appearance = useAppearancePreferences();
+  const themeVariables = { ...appearance.themeVariables, ...colors };
+  return (
+    <AppearancePreferencesContext value={{ ...appearance, themeVariables }}>
+      <ScopedVariables variables={themeVariables}>{children}</ScopedVariables>
+    </AppearancePreferencesContext>
+  );
+}

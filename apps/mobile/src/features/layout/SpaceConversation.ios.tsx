@@ -1,0 +1,210 @@
+import { useMessages } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
+import Animated, { FadeIn, FadeInRight, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { AppText } from "../../components/ui/AppText";
+import {
+  AppearanceSurface,
+  useAppearancePreferences,
+} from "../settings/appearance/AppearancePreferencesProvider";
+import { WORKSPACE_TAB_LABELS } from "./workspace/navigation-tabs";
+import {
+  WorkspaceContentWidthContext,
+  WorkspaceSettledContentWidthContext,
+} from "./workspace-content-width";
+import { SpaceConversationContext } from "./space-conversation";
+
+const enter = FadeInRight.withInitialValues({ transform: [{ translateX: 46 }] })
+  .delay(100)
+  .duration(310)
+  .reduceMotion(ReduceMotion.System);
+const fade = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
+const leave = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+const cream = "#fff0ce";
+const cocoa = "#58351e";
+
+function ConversationSurface({ children }: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  const dark = themeAppearance === "dark";
+  return (
+    <AppearanceSurface
+      colors={{
+        "--color-screen": dark ? "#39291f" : cream,
+        "--color-thread-canvas": dark ? "#39291f" : cream,
+        "--color-header": dark ? "#39291f" : cream,
+        "--color-md-body": dark ? "#fff2de" : cocoa,
+        "--color-md-strong": dark ? "#fff2de" : cocoa,
+        "--color-user-bubble": dark ? "#62432d" : "#f5d190",
+        "--color-user-bubble-foreground": dark ? "#fff2de" : cocoa,
+      }}
+    >
+      {children}
+    </AppearanceSurface>
+  );
+}
+
+export function SpaceConversation({
+  children,
+  agent,
+  thread,
+  visible,
+  onBack,
+}: {
+  readonly children: ReactNode;
+  readonly agent: string | null;
+  readonly visible: boolean;
+  readonly thread: ReactNode;
+  readonly onBack: () => void;
+}) {
+  const window = useWindowDimensions();
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const { width, height } = size ?? window;
+  const m = useMessages();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardState((state) => state.height);
+  const wide = width >= 620 || (width >= 520 && height < 500);
+  const inset = wide ? 14 : 5;
+  const top = Math.max(8, insets.top);
+  const lane = Math.round(Math.min(width * 0.21, 270));
+  const strip = Math.round(Math.min(120, height * 0.14));
+  const left = wide ? lane + insets.left : inset;
+  const right = inset + insets.right;
+  const panelTop = wide ? top : top + strip;
+  const radius = wide ? 40 : 26;
+  const available = Math.max(112, height - keyboard);
+  const layout = wide
+    ? { x: insets.left, y: top + 56, width: lane, height: Math.max(56, available - top - 56) }
+    : {
+        x: Math.round(width / 2 - strip * 0.6),
+        y: top,
+        width: Math.round(strip * 1.2),
+        height: strip,
+      };
+  const focus = agent
+    ? { key: agent, layout, visible, keyboardInset: Math.max(0, keyboard - inset) }
+    : null;
+  const dark = useAppearancePreferences().themeAppearance === "dark";
+  const backgroundColor = dark ? "#39291f" : cream;
+  return (
+    <View
+      style={styles.root}
+      onLayout={({ nativeEvent: { layout: next } }) => {
+        if (
+          next.width > 0 &&
+          next.height > 0 &&
+          (next.width !== size?.width || next.height !== size.height)
+        )
+          setSize({ width: next.width, height: next.height });
+      }}
+    >
+      <SpaceConversationContext value={focus}>
+        <View
+          style={styles.root}
+          accessibilityElementsHidden={!!focus}
+          pointerEvents={focus ? "none" : "auto"}
+        >
+          {children}
+        </View>
+        {focus ? (
+          <>
+            <Animated.View
+              entering={fade}
+              style={{
+                position: "absolute",
+                top: top + 10,
+                left: insets.left + 12,
+                maxWidth: wide ? lane - 16 : width * 0.32,
+              }}
+            >
+              <Pressable
+                onPress={onBack}
+                accessibilityRole="button"
+                hitSlop={6}
+                style={({ pressed }) => [styles.back, pressed && { opacity: 0.72 }]}
+              >
+                <SymbolView name="chevron.left" weight="bold" tintColor={cocoa} size={15} />
+                <AppText numberOfLines={1} style={styles.label}>
+                  {m(WORKSPACE_TAB_LABELS.space)}
+                </AppText>
+              </Pressable>
+            </Animated.View>
+            <Animated.View
+              entering={enter}
+              exiting={leave}
+              style={[
+                styles.panel,
+                {
+                  left,
+                  right,
+                  top: panelTop,
+                  bottom: inset,
+                  borderRadius: radius,
+                  backgroundColor,
+                },
+              ]}
+            >
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.tail,
+                  { backgroundColor },
+                  wide
+                    ? { left: -12, top: Math.max(10, layout.y + layout.height * 0.59 - panelTop) }
+                    : { top: -10, left: "47%" },
+                ]}
+              />
+              <View
+                style={{
+                  flex: 1,
+                  borderRadius: radius - 2,
+                  borderCurve: "continuous",
+                  overflow: "hidden",
+                }}
+              >
+                <WorkspaceContentWidthContext value={null}>
+                  <WorkspaceSettledContentWidthContext
+                    value={Math.max(1, width - left - right - 4)}
+                  >
+                    <ConversationSurface>{thread}</ConversationSurface>
+                  </WorkspaceSettledContentWidthContext>
+                </WorkspaceContentWidthContext>
+              </View>
+            </Animated.View>
+          </>
+        ) : null}
+      </SpaceConversationContext>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  panel: {
+    position: "absolute",
+    borderWidth: 2,
+    borderColor: "#fff9e8",
+    borderCurve: "continuous",
+    boxShadow: "0 4px 0 #d79b53, 0 12px 28px #90551938",
+  },
+  tail: {
+    position: "absolute",
+    height: 28,
+    width: 28,
+    borderRadius: 6,
+    transform: [{ rotate: "45deg" }],
+  },
+  back: {
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 44,
+    alignItems: "center",
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    backgroundColor: "#fffdf5",
+    boxShadow: "0 4px 12px #92591524",
+  },
+  label: { flexShrink: 1, color: cocoa, fontWeight: "600" },
+});

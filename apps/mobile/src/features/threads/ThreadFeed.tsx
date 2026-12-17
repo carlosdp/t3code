@@ -21,6 +21,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { SpaceConversationContext } from "../layout/space-conversation";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import {
@@ -154,6 +155,7 @@ import { useDeviceType } from "../../native/native-layout-metrics";
 import { isDuoDevice } from "../../lib/device-type";
 import {
   memo,
+  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -3323,6 +3325,7 @@ function ThreadFeedPlaceholder(props: {
   readonly title: string;
   readonly topInset: number;
 }) {
+  const keyboardInset = use(SpaceConversationContext)?.keyboardInset ?? 0;
   return (
     <View
       style={{
@@ -3331,7 +3334,7 @@ function ThreadFeedPlaceholder(props: {
         alignItems: "center",
         justifyContent: "center",
         paddingTop: props.topInset,
-        paddingBottom: props.bottomInset,
+        paddingBottom: props.bottomInset + keyboardInset,
         paddingHorizontal: props.horizontalPadding + 24,
       }}
     >
