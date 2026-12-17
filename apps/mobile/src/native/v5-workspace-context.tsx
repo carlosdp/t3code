@@ -25,6 +25,9 @@ export function slotScreenOptions<Options extends object>(
   return own ? { ...options, ...own } : options;
 }
 
+export type WorkspaceBarAction = { readonly label: string; readonly onPress: () => void };
+export const PanelThreadComposeContext = createContext<WorkspaceBarAction | null>(null);
+
 /** Retained tabs must not update another tab's navigation options. */
 export const NativeWorkspaceTabActivityContext = createContext<{
   readonly active: boolean;
@@ -37,8 +40,8 @@ export const NativeWorkspaceTabActivityContext = createContext<{
   readonly usesColumns?: boolean;
   /** The backdrop owns the workspace rail. The panel fits inside it. */
   readonly conversationRole?: "backdrop" | "panel";
-  readonly railBack?: { readonly label: string; readonly onPress: () => void };
-  readonly railCompose?: { readonly label: string; readonly onPress: () => void } | null;
+  readonly railBack?: WorkspaceBarAction;
+  readonly railCompose?: WorkspaceBarAction | null;
 } | null>(null);
 /**
  * What the shown workspace tab measured per column. UIKit lays out bars and safe areas only for

@@ -337,7 +337,7 @@ import {
   type ThreadFeedRow,
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
-import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
+import { resolveThreadFeedFixedItemSize, TURN_FOLD_MIN_HEIGHT } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
@@ -431,7 +431,6 @@ const WIDE_MARKDOWN_BLOCK_OPTIONS = {
   includeOrderedLists: Platform.OS === "android",
 } as const;
 
-const TURN_FOLD_HEIGHT = 42;
 // Rows re-measure within a few frames of a width change.
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
@@ -1818,7 +1817,7 @@ function AgentMessageFoldHeader(props: {
       }
       accessibilityState={{ expanded: props.expanded }}
       hitSlop={4}
-      className="min-h-10 flex-row items-center gap-1.5 px-3.5 py-2"
+      className="min-h-[44px] flex-row items-center gap-1.5 px-3.5 py-2 android:min-h-10"
       onPress={() => {
         void Haptics.selectionAsync();
         props.onToggle();
@@ -1938,7 +1937,7 @@ function ThreadAutomationMessageRow(props: {
           }
           accessibilityState={{ expanded: props.expanded }}
           hitSlop={4}
-          className="min-h-10 flex-row items-center gap-1.5 px-3.5 py-2"
+          className="min-h-[44px] flex-row items-center gap-1.5 px-3.5 py-2 android:min-h-10"
           onPress={() => {
             void Haptics.selectionAsync();
             props.onToggle();
@@ -2111,7 +2110,7 @@ function RunFoldButton({
         className="min-w-0 flex-1 flex-row items-center gap-2"
         style={{
           minHeight: Math.max(
-            entry.agents ? 44 : TURN_FOLD_HEIGHT - 3.5,
+            entry.agents ? 44 : TURN_FOLD_MIN_HEIGHT,
             rowSizing.estimatedRowHeight,
           ),
         }}
@@ -2246,7 +2245,7 @@ function renderFeedEntry(
         <View
           className="min-h-11 min-w-0 flex-1 flex-row items-center"
           style={{
-            minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, props.workRowSizing.estimatedRowHeight),
+            minHeight: Math.max(TURN_FOLD_MIN_HEIGHT, props.workRowSizing.estimatedRowHeight),
           }}
         >
           <Text
@@ -2278,7 +2277,10 @@ function renderFeedEntry(
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
-          <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
+          <View
+            className="min-w-0 flex-1 flex-row items-center"
+            style={{ minHeight: TURN_FOLD_MIN_HEIGHT }}
+          >
             <RunFoldWorking
               environmentId={props.environmentId}
               startedAt={entry.workingSince}

@@ -16,8 +16,8 @@ const SPLIT_SIDEBAR_DEFAULT_MAX_WIDTH = 380;
 export const CHAT_CONTENT_MAX_WIDTH = 960;
 // Limit Android reading width for wide foldables and keyboard-open split views.
 export const ANDROID_READING_MAX_WIDTH = 640;
-// min-h-8 uses the 14px rem configured in metro.config.js.
-export const THREAD_WORK_ROW_MIN_HEIGHT = 28;
+// LegendList and the work-log buttons must agree on the whole target, including at small text sizes.
+export const THREAD_WORK_ROW_MIN_HEIGHT = process.env.EXPO_OS === "ios" ? 44 : 28;
 
 export function deriveThreadArrangementSizing(input: {
   readonly baseFontSize: number;

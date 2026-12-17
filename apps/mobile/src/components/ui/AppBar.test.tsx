@@ -24,6 +24,7 @@ vi.mock("../../native/StackHeader", () => ({
   },
   useScreenOptionsWriter: () => null,
 }));
+vi.mock("./PanelThreadBar.ios", () => ({ PanelThreadBar: () => null }));
 vi.mock("./Toolbar", () => {
   const Toolbar = () => null;
   return { Toolbar: Object.assign(Toolbar, { Button: () => null, Custom: () => null }) };

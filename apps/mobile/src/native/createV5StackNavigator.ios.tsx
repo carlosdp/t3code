@@ -23,6 +23,7 @@ import {
 import { use, useCallback, useRef, useState, type ComponentProps } from "react";
 import {
   NativeWorkspaceTabActivityContext,
+  PanelThreadComposeContext,
   WorkspaceSlotOptionsContext,
   slotScreenOptions,
 } from "./v5-workspace-context";
@@ -167,6 +168,12 @@ export function V5CardStackView(
           const descriptor = props.descriptors[route.key] ?? screens.descriptors[route.key];
           if (!descriptor) return null;
           const options = slotScreenOptions(slot, route.key, descriptor.options);
+          // UIKit positions the Duo's bar items against the window rail even inside a smaller
+          // conversation. Lay out the root thread's header in the panel. Pushed screens keep Back.
+          const panelCompose =
+            index === 0 && route.name === "Thread" && tabActivity?.conversationRole === "panel"
+              ? (tabActivity.railCompose ?? null)
+              : null;
           const attached = props.state.routes.some((current) => current.key === route.key);
           return (
             <Stack.Screen
@@ -254,24 +261,30 @@ export function V5CardStackView(
             >
               <NavigationContext value={descriptor.navigation}>
                 <NavigationRouteContext value={descriptor.route}>
-                  <V5StackHeader
-                    options={options}
-                    canGoBack={
-                      attached
-                        ? props.state.routes.findIndex((current) => current.key === route.key) > 0
-                        : index > 0
-                    }
-                  />
-                  <NativeColumnContent
-                    backgroundColor={StyleSheet.flatten(options.contentStyle)?.backgroundColor}
-                    insetHorizontally={
-                      (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
-                    }
-                  >
-                    <NativeScrollEdgeEffectsContext value={options.scrollEdgeEffects}>
-                      {descriptor.render()}
-                    </NativeScrollEdgeEffectsContext>
-                  </NativeColumnContent>
+                  {panelCompose ? (
+                    <Stack.HeaderConfig hidden />
+                  ) : (
+                    <V5StackHeader
+                      options={options}
+                      canGoBack={
+                        attached
+                          ? props.state.routes.findIndex((current) => current.key === route.key) > 0
+                          : index > 0
+                      }
+                    />
+                  )}
+                  <PanelThreadComposeContext value={panelCompose}>
+                    <NativeColumnContent
+                      backgroundColor={StyleSheet.flatten(options.contentStyle)?.backgroundColor}
+                      insetHorizontally={
+                        (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
+                      }
+                    >
+                      <NativeScrollEdgeEffectsContext value={options.scrollEdgeEffects}>
+                        {descriptor.render()}
+                      </NativeScrollEdgeEffectsContext>
+                    </NativeColumnContent>
+                  </PanelThreadComposeContext>
                 </NavigationRouteContext>
               </NavigationContext>
             </Stack.Screen>

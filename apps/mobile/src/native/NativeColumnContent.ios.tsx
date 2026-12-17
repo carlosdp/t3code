@@ -7,6 +7,7 @@ import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
 import {
   NativeWorkspaceTabActivityContext,
+  PanelThreadComposeContext,
   WorkspaceColumnMetricsContext,
 } from "./v5-workspace-context";
 
@@ -20,6 +21,7 @@ export function NativeColumnContent(props: {
 }) {
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const embedded = tabActivity?.conversationRole === "panel";
+  const inlineHeader = use(PanelThreadComposeContext) !== null;
   const shared = use(WorkspaceColumnMetricsContext);
   const [measured, setMeasured] = useState<NativeLayoutMetrics | null>(null);
   const onMetrics = (next: NativeLayoutMetrics) => {
@@ -51,7 +53,7 @@ export function NativeColumnContent(props: {
           <View style={{ flex: 1 }}>
             <NativeLayoutObserver onChange={onMetrics} />
             <NativeColumnLayoutMetricsContext value={metrics}>
-              <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
+              <HeaderHeightContext value={inlineHeader ? 0 : (metrics?.safeArea.top ?? undefined)}>
                 {props.children}
               </HeaderHeightContext>
             </NativeColumnLayoutMetricsContext>

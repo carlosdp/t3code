@@ -1,6 +1,7 @@
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
 
+import { PanelThreadBar } from "./PanelThreadBar.ios";
 import { Toolbar } from "./Toolbar";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import type {
@@ -14,7 +15,10 @@ import { View } from "react-native";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
 import { ScreenHeaderButton } from "./ScreenHeaderButton";
 import { NativeStackScreenOptions, useScreenOptionsWriter } from "../../native/StackHeader";
-import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import {
+  NativeWorkspaceTabActivityContext,
+  PanelThreadComposeContext,
+} from "../../native/v5-workspace-context";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType } from "../../native/native-layout-metrics";
 import { isDuoDevice } from "../../lib/device-type";
@@ -140,11 +144,14 @@ export function AppBar(props: AppBarProps) {
   const trailingMenus = compactSearch ? (menus?.slice(1) ?? []) : (menus ?? []);
   // The Duo's vertical bar never overflows: items that don't fit slide under the workspace tabs,
   // and a Live Activity pushes them down further. More than one tool shares one menu there.
-  const groupTrailing =
-    usesNativeWorkspaceColumns &&
-    isDuoDevice(deviceType) &&
-    props.onClose === undefined &&
-    (props.actions?.length ?? 0) + trailingMenus.length > 1;
+  const panelCompose = props.onBackToList ? use(PanelThreadComposeContext) : null;
+  const toolCount = (props.actions?.length ?? 0) + trailingMenus.length;
+  const groupTrailing = panelCompose
+    ? toolCount > 0
+    : usesNativeWorkspaceColumns &&
+      isDuoDevice(deviceType) &&
+      props.onClose === undefined &&
+      toolCount > 1;
   const actions = groupTrailing ? [] : (props.actions ?? []);
   const visibleMenus: ReadonlyArray<AppBarMenu> = groupTrailing
     ? [
@@ -180,6 +187,18 @@ export function AppBar(props: AppBarProps) {
     NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
     isDuoDevice(deviceType);
   if (props.embedded || props.sheet) return null;
+  if (panelCompose) {
+    return (
+      <PanelThreadBar
+        title={props.title}
+        subtitle={props.subtitle}
+        subtitleAccent={props.subtitleAccent}
+        titleMenu={props.titleMenu}
+        more={visibleMenus[0]}
+        compose={panelCompose}
+      />
+    );
+  }
   const inPanel = tab?.conversationRole === "panel";
   const panelWidth = inPanel ? use(WorkspaceSettledContentWidthContext) : null;
   const { title, subtitle } =
