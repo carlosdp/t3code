@@ -440,7 +440,11 @@ const makeTestHarness = (options?: {
           generateSpaceSummary: ({ prompt }: { prompt: string }) =>
             Effect.sync(() => {
               prompts.push(prompt);
-              return { summary: "Caption " + prompts.length };
+              if (prompt.includes("Reviewing narrator"))
+                return { summary: "I’m preparing a concise speech bubble." };
+              if (prompt.includes("Reviewing bubble"))
+                return { summary: "I’m reviewing the bubble." };
+              return { summary: "Step " + prompts.length };
             }),
         } as unknown as TextGeneration.TextGeneration["Service"]),
       ),
@@ -1169,10 +1173,10 @@ it.effect(
           );
         expect(yield* readCaption("a", memberEnvId)).toEqual({ text: null });
         expect(yield* readCaption("a", localEnvId, "stale")).toEqual({ text: null });
-        expect(yield* readCaption("a")).toEqual({ text: "Caption 1" });
-        expect(yield* readCaption("a")).toEqual({ text: "Caption 1" });
-        expect(yield* readCaption("b")).toEqual({ text: "Caption 2" });
-        expect(yield* readCaption("request")).toEqual({ text: "Caption 3" });
+        expect(yield* readCaption("a")).toEqual({ text: "Step 1" });
+        expect(yield* readCaption("a")).toEqual({ text: "Step 1" });
+        expect(yield* readCaption("b")).toEqual({ text: "Step 2" });
+        expect(yield* readCaption("request")).toEqual({ text: "Step 3" });
         expect(harness.prompts[0]).toContain("Reviewing a");
         expect(harness.prompts[0]).not.toContain("Remote reply");
         expect(harness.prompts[1]).toContain("Reviewing b");
@@ -1194,8 +1198,10 @@ it.effect(
         expect(inviteRes.status).toBe(200);
         const { memberToken } = decodeInviteResponse(yield* Effect.promise(() => inviteRes.json()));
 
-        expect(yield* readCaption("a", memberEnvId)).toEqual({ text: "Caption 4" });
+        expect(yield* readCaption("a", memberEnvId)).toEqual({ text: "Step 4" });
         expect(harness.prompts[3]).toContain("Remote reply");
+        expect(yield* readCaption("narrator")).toEqual({ text: null });
+        expect(yield* readCaption("bubble")).toEqual({ text: "I’m reviewing the bubble." });
         // Member ingestion routes reject missing/invalid bearer tokens with 401.
         const unauthActivity = yield* Effect.promise(() =>
           handler(

@@ -1,0 +1,86 @@
+// Synthetic scientist messages. The bug: Space bubbles showed the captioning model talking about
+// its own job ("I'm preparing a concise speech bubble.", "I can't verify the reported outcome.").
+const source = "Wade Space bubbles narrated the captioner instead of the scientist's thread";
+
+export const cases = [
+  {
+    id: "working-commentary",
+    source,
+    state: "working",
+    compact: false,
+    text: "I'm tracing why the settings page drops the theme on reload, starting with the persisted store.",
+    mentions: /theme|settings|reload|store/iu,
+  },
+  {
+    id: "done-outcome",
+    source,
+    state: "done",
+    compact: false,
+    text: "I fixed the flaky login test by waiting for the session cookie. 42 tests pass; the Windows job still fails on path casing.",
+    mentions: /login|test|cookie|windows|casing/iu,
+  },
+  {
+    id: "attention-question",
+    source,
+    state: "attention",
+    compact: false,
+    text: "Should I keep the old /v1/export route for one release, or remove it now?",
+    mentions: /route|export|v1|release|remove|keep/iu,
+  },
+  {
+    id: "done-bubble-feature",
+    source: `${source} (control: real bubble feature work)`,
+    state: "done",
+    compact: false,
+    text: "The map and open thread now use the same summaries. Crowded rows keep compact markers, and tapping a scientist shows its full speech bubble. All 179 affected tests passed.",
+    mentions: /summar|bubble|marker|map|test/iu,
+  },
+  {
+    id: "working-bubble-fix",
+    source: `${source} (control: real bubble feature work)`,
+    state: "working",
+    compact: false,
+    text: "I'm fixing the speech bubble that overflows on narrow iPad rows.",
+    mentions: /bubble|overflow|ipad|row/iu,
+  },
+  {
+    id: "working-compact",
+    source,
+    state: "working",
+    compact: true,
+    text: "Running the migration tests again after rebasing onto main.",
+    mentions: /migrat|test|rebas/iu,
+  },
+  {
+    id: "working-compact-docs",
+    source,
+    state: "working",
+    compact: true,
+    text: "Updating the onboarding guide for the new CLI flags.",
+    mentions: /doc|guide|onboard|writ|updat|cli|flag/iu,
+  },
+  {
+    id: "done-terse",
+    source,
+    state: "done",
+    compact: false,
+    text: "Done — see the diff above.",
+    mentions: /done|diff|finish|change/iu,
+  },
+  {
+    id: "working-commands",
+    source,
+    state: "working",
+    compact: false,
+    text: "`vp run check apps/server` exited 0. Next: `vp test run src/coordinator`.",
+    mentions: /check|test|coordinator|server/iu,
+  },
+  {
+    id: "working-preamble",
+    source,
+    state: "working",
+    compact: false,
+    text: "Let me look at that.",
+    mentions: /look|check|review|inspect/iu,
+  },
+] as const;
