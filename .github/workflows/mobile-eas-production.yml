@@ -62,6 +62,7 @@ on:
       - packages/client-runtime/**
       - packages/contracts/**
       - packages/shared/**
+      - packages/space/**
       - assets/**
       - scripts/**
       - patches/**

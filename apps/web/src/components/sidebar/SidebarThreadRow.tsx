@@ -1,3 +1,5 @@
+import { leadAvatar } from "@t3tools/shared/leadAvatar";
+import { teams } from "@t3tools/space/teams";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -97,6 +99,7 @@ import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
+import { desktopLabsEnabled, LabAnchor } from "~/components/labs/DesktopLab";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
   AlarmClockFilledIcon,
@@ -710,6 +713,28 @@ const TOP_STATUS_ICONS = {
   woke: AlarmClockFilledIcon,
 } as const;
 
+const TRAILING_BADGES = new Set<SidebarRowItemId>([
+  "terminals",
+  "subagents",
+  "pullRequest",
+  "issues",
+  "agents",
+  "time",
+]);
+
+const LAB_STATES = {
+  connection: "idle",
+  working: "working",
+  waiting: "working",
+  input: "attention",
+  action: "attention",
+  request: "attention",
+  approval: "attention",
+  failed: "attention",
+  done: "done",
+  woke: "idle",
+} as const;
+
 export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
@@ -1119,6 +1144,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
+  const hasLab = desktopLabsEnabled && !props.preview && variantAction === "settle";
+  const lab = hasLab ? (
+    <LabAnchor
+      role="row"
+      threadRef={threadRef}
+      state={topStatus ? LAB_STATES[topStatus.icon] : "idle"}
+      className={
+        variant === "card"
+          ? "-my-1.75 w-[clamp(3rem,29cqw,7rem)] min-w-8 self-stretch"
+          : "h-8 w-13 shrink-0"
+      }
+    />
+  ) : null;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1287,6 +1325,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    hasLab && variant === "card" && "@container rounded-xl",
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
@@ -1299,6 +1338,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
+    hasLab && props.isActive && "bg-linear-to-r from-warning/5 to-warning/20",
     shouldRecede &&
       (status === "preparing" || status === "working") &&
       "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
@@ -1381,7 +1421,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        shouldRecede ? "font-normal" : "font-medium",
+        hasLab
+          ? shouldRecede
+            ? "font-medium text-sidebar-foreground"
+            : "font-semibold"
+          : shouldRecede
+            ? "font-normal"
+            : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1653,6 +1699,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             className={cn(
               "flex items-center gap-1.5 text-secondary-label text-xs",
               sidebarRowItemFlexClassName(token, titleStretches),
+              hasLab && "min-w-3.5",
             )}
           >
             {environmentIcon}
@@ -1793,6 +1840,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const middleFolds = resolvedLines.middle === null;
   const bottomFolds = resolvedLines.bottom === null;
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
+  // Keep the trailing badges against the edge, with the lab between them and the text.
+  const labLine = bottomFolds ? "middle" : "bottom";
+  const labTokens = hasLab && variant === "card" ? tokensFor(labLine) : [];
+  const badgeStart = labTokens.findLastIndex(({ id }) => !TRAILING_BADGES.has(id)) + 1;
+  const leadingTokens = (line: "middle" | "bottom") =>
+    line === labLine && labTokens.length ? labTokens.slice(0, badgeStart) : tokensFor(line);
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
   const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
@@ -1814,20 +1867,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
-      {renderLine("bottom", tokensFor("bottom"))}
+      {renderLine("bottom", leadingTokens("bottom"))}
     </div>
   );
-  const titleLineItems = renderLine("middle", tokensFor("middle"));
+  const titleLineItems = renderLine("middle", leadingTokens("middle"));
   // Matches the rendered height so content-visibility reserves the right space before a row paints.
   // A growing title is hinted at one line: a card that has not painted yet can be one line short.
   // Summed in px at the 16px default, then set in rem so the card grows with the interface font
   // size like its contents do.
-  const cardHeight = `${sidebarCardHeightRem({
+  const lineHeightRem = sidebarCardHeightRem({
     middleFolds,
     bottomFolds,
     titleLine,
     reservesWrappedTitle: titleWraps && !titleGrows,
-  })}rem`;
+  });
+  const cardHeight = `${hasLab ? Math.max(78 / 16, lineHeightRem) : lineHeightRem}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
   if (variant !== "card") {
@@ -1983,10 +2037,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 className={cn(
                   "relative ml-auto flex h-6 shrink-0 items-center justify-end",
                   !outline && "min-w-8",
+                  hasLab && "gap-1",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
+                {lab}
                 <span
                   className={cn(
                     "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
@@ -2152,6 +2208,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={accessibility.label}
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
+            data-lab-card={hasLab ? "" : undefined}
+            style={
+              hasLab
+                ? ({
+                    "--lab-tint": teams[Math.floor(leadAvatar(threadRef.threadId) / 6)]?.mid,
+                  } as CSSProperties)
+                : undefined
+            }
             aria-busy={isRegeneratingTitle || undefined}
             className={rowSurfaceClassName}
             onClick={handleClick}
@@ -2170,12 +2234,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           className={cn(
             "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
+            hasLab && "grid grid-cols-[minmax(0,1fr)_fit-content(68%)] grid-rows-[auto_1fr_auto]",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
           <div
             className={cn(
               "flex min-w-0 gap-1.5",
+              hasLab && "col-span-full",
               titleWraps && titleLine === "top" ? "h-10 items-start" : "h-5 items-center",
             )}
           >
@@ -2308,6 +2374,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             </div>
           )}
           {metaLine}
+          {hasLab && (
+            <div className="col-start-2 row-start-2 row-end-4 flex min-w-0 items-end gap-1 text-xs text-secondary-label">
+              {lab}
+              {renderLine(labLine, labTokens.slice(badgeStart))}
+            </div>
+          )}
         </div>
       </ThreadHoverCardTrigger>
     </li>

@@ -36,7 +36,7 @@ import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "../threads/CustomSnoozeSheet";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 
-import { teams } from "./teams";
+import { teams } from "@t3tools/space/teams";
 import { SpaceMoreMenu } from "./SpaceMoreMenu";
 
 const pop = ZoomIn.withInitialValues({ transform: [{ scale: 0.68 }] })

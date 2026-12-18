@@ -1,11 +1,11 @@
-import { depth, go, mix, node } from "./geometry";
-import { makeLab } from "./lab";
-import { makeScientist } from "./scientist";
-import { makeWorkstation } from "./workstation";
-import { makeStage } from "./space-stage";
+import { depth, go, mix, node } from "@t3tools/space/geometry";
+import { makeLab } from "@t3tools/space/lab";
+import { makeScientist } from "@t3tools/space/scientist";
+import { makeWorkstation } from "@t3tools/space/workstation";
+import { makeStage } from "@t3tools/space/space-stage";
 import type { SpaceAgent, SpaceFocusLayout, SpaceRoom, SpaceSnapshot } from "./space-document";
 
-import { teams } from "./teams";
+import { teams } from "@t3tools/space/teams";
 function post(event: object) {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- The native WebView bridge takes one string.
   window.ReactNativeWebView.postMessage(JSON.stringify(event));

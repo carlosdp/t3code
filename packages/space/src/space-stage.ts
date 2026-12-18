@@ -902,8 +902,11 @@ export function makeStage(canvas: HTMLCanvasElement) {
   return {
     world,
     camera,
+    dispose() {
+      renderer.dispose();
+    },
     resize(w: number, h: number, scale: number) {
-      renderer.setSize(w, h, false);
+      renderer.setDrawingBufferSize(w, h, Math.min(devicePixelRatio, 2));
       camera.left = -w / scale / 2;
       camera.right = -camera.left;
       camera.top = h / scale / 2;

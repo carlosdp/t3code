@@ -95,10 +95,10 @@ async function prepareStreamScripts() {
         ["preview-stream.browser.ts"],
         generatePreviewStreamScript,
       ],
+      ["apps/mobile/src/features/space", ["space-stream.browser.ts"], generateSpaceStreamScript],
       [
-        "apps/mobile/src/features/space",
+        "packages/space/src",
         [
-          "space-stream.browser.ts",
           "geometry.ts",
           "lab.ts",
           "teams.ts",

@@ -42,6 +42,8 @@ import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useCh
 import { useComposerSend } from "./chat/useComposerSend";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
+import { desktopLabsEnabled } from "./labs/DesktopLab";
+import { HoneyConversation } from "./labs/HoneyConversation";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
@@ -4022,6 +4024,15 @@ export default function ChatView(props: ChatViewProps) {
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
+  const labThread =
+    desktopLabsEnabled &&
+    !embedded &&
+    !poppedOut &&
+    routeKind === "server" &&
+    isServerThread &&
+    !activeThread.lineage.sideChat
+      ? activeThreadRef
+      : null;
 
   const content = (
     <div
@@ -4096,7 +4107,7 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
-        <div className="relative flex min-h-0 min-w-0 flex-1">
+        <HoneyConversation threadRef={labThread}>
           <ThreadFindCanvas
             findOptions={{
               skills: timelineSkills,
@@ -4724,7 +4735,7 @@ export default function ChatView(props: ChatViewProps) {
               </>
             )}
           </ThreadFindCanvas>
-        </div>
+        </HoneyConversation>
 
         {embedded ? null : (
           <ChatTerminalDrawers

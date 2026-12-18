@@ -1,0 +1,19 @@
+{
+  "name": "@t3tools/space",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./geometry": "./src/geometry.ts",
+    "./lab": "./src/lab.ts",
+    "./scientist": "./src/scientist.ts",
+    "./space-stage": "./src/space-stage.ts",
+    "./teams": "./src/teams.ts",
+    "./workstation": "./src/workstation.ts"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0"
+  }
+}

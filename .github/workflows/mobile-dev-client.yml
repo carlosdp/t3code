@@ -23,6 +23,7 @@ on:
       - packages/client-runtime/**
       - packages/contracts/**
       - packages/shared/**
+      - packages/space/**
       - assets/**
       - patches/**
       - scripts/mobile-native-client.ts

@@ -7,6 +7,7 @@ import {
 import {
   clearCoordinatorUpstream,
   fetchCoordinatorState,
+  fetchCoordinatorSpaceText,
   inviteCoordinatorMember,
   revokeCoordinatorMember,
   selectShareableCoordinatorUrl,
@@ -29,6 +30,12 @@ import { connectionAtomRuntime } from "../connection/runtime";
 export const fetchCoordinatorStateCommand = createEnvironmentCommand(connectionAtomRuntime, {
   label: "coordinator:fetch-state",
   execute: (_input: undefined) => fetchCoordinatorState(),
+});
+
+export const fetchCoordinatorSpaceTextCommand = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "coordinator:spaceText",
+  execute: (input: Parameters<typeof fetchCoordinatorSpaceText>[0]) =>
+    fetchCoordinatorSpaceText(input),
 });
 
 export const setCoordinatorRoleCommand = createEnvironmentCommand(connectionAtomRuntime, {
