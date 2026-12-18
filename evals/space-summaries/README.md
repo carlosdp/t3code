@@ -1,6 +1,6 @@
 # Space summaries
 
-Captions synthetic scientist messages with the server's Space summary prompt and Codex text generation, then grades what a client would show. The bug it guards: bubbles that narrated the captioning model's own job ("I'm preparing a concise status update.", "I can't verify the outcome.") instead of the scientist's work.
+Captions synthetic scientist messages with the server's Space summary prompt and Codex text generation, then grades what a client would show. It checks that bubbles describe the scientist's work in the app's language, including when the source message uses a different language.
 
 ## Run
 
@@ -21,4 +21,4 @@ Add an entry to `cases.ts` with an `id`, a `source`, the scientist's `state` and
 
 ## Cost
 
-Each sample is one short Codex call. The full run is 30 calls.
+Each sample is one short Codex call. The full run is 39 calls.

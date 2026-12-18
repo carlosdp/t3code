@@ -5,6 +5,7 @@ import {
   type CoordinatorSpaceSummaryRequest,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { useLocale } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import {
@@ -20,6 +21,7 @@ type Phase = CoordinatorSpaceSummaryRequest["agent"]["state"];
 
 export function useLabCaption(thread: ScopedThreadRef, phase: Phase | null) {
   const { environmentId, threadId } = thread;
+  const locale = useLocale();
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const shell = environmentThreadShells.quietThreadShellAtom(thread);
@@ -27,11 +29,11 @@ export function useLabCaption(thread: ScopedThreadRef, phase: Phase | null) {
   const requestId = useAtomValue(shell, (value) => value?.source.pendingRuntimeRequest?.id);
   const fetchState = useAtomCommand(fetchCoordinatorStateCommand, quiet);
   const fetchText = useAtomCommand(fetchCoordinatorSpaceTextCommand, quiet);
-  const [caption, setCaption] = useState<{ key: string; text: string } | null>(null);
+  const [caption, setCaption] = useState<{ key: string; text: string | null } | null>(null);
 
   const key =
     canRead && canOperate && runId && phase
-      ? JSON.stringify([environmentId, threadId, runId, phase, requestId])
+      ? JSON.stringify([environmentId, threadId, runId, phase, requestId, locale])
       : null;
 
   const summarize = useEffectEvent(async (signal: AbortSignal) => {
@@ -40,6 +42,10 @@ export function useLabCaption(thread: ScopedThreadRef, phase: Phase | null) {
     const probe = await fetchState({ environmentId, input: undefined }, { signal });
     if (signal.aborted || probe._tag !== "Success" || probe.value.kind !== "ok") return;
     const { role, upstream } = probe.value.state;
+    if (role === "standalone") {
+      setCaption({ key, text: null });
+      return;
+    }
     let coordinatorEnvironmentId = environmentId;
     let excerpt: string | undefined;
     if (role !== "coordinator") {
@@ -68,6 +74,7 @@ export function useLabCaption(thread: ScopedThreadRef, phase: Phase | null) {
           payload: {
             environmentId,
             agent,
+            locale,
             useModelReasoning: false,
             ...(excerpt ? { excerpt } : {}),
           },
@@ -108,5 +115,10 @@ export function useLabCaption(thread: ScopedThreadRef, phase: Phase | null) {
     };
   }, [key, phase]);
 
-  return caption?.key === key ? caption.text : null;
+  // Keep the localized status visible while waiting. Only standalone environments
+  // need the raw, potentially untranslated message in place of a coordinator caption.
+  return {
+    summary: caption?.key === key ? caption.text : null,
+    showExcerpt: !key || (caption?.key === key && caption.text === null),
+  };
 }

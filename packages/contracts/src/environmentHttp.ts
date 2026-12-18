@@ -1474,6 +1474,7 @@ export const CoordinatorSpaceSummaryRequest = Schema.Struct({
   agent: CoordinatorSpaceAgent,
   environmentId: EnvironmentId,
   excerpt: Schema.optionalKey(SpaceExcerpt),
+  locale: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-z]{2}(?:-[A-Z]{2})?$/u))),
   compact: Schema.optionalKey(Schema.Boolean),
   useModelReasoning: Schema.Boolean,
 });

@@ -91,7 +91,7 @@ export function LabThought({
   const gt = useGT();
   const done = status === "done";
   const attention = labPose(status) === "attention";
-  const summary = useLabCaption(
+  const { summary, showExcerpt } = useLabCaption(
     threadRef,
     status === "limited" || status === "failed"
       ? null
@@ -102,7 +102,7 @@ export function LabThought({
           : "working",
   );
   const text = useAtomValue(
-    !attention && !summary
+    !attention && showExcerpt
       ? environmentThreadDetails.quietThreadAtom(threadRef)
       : EMPTY_THREAD_ATOM,
     selectThoughtText,

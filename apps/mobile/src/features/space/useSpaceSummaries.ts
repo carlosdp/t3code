@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
 import { AsyncResult } from "effect/reactivity";
+import { useLocale } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 
 import { runtime } from "../../lib/runtime";
@@ -72,6 +73,7 @@ export function useSpaceSummaries(
   active: boolean,
 ) {
   const prefs = useAtomValue(mobilePreferencesAtom);
+  const locale = useLocale();
   const settings = AsyncResult.isSuccess(prefs) ? prefs.value : null;
   const coordinator = settings?.coordinatorEnvironmentId;
   const mode = settings?.spaceSummaries ?? "all";
@@ -89,6 +91,7 @@ export function useSpaceSummaries(
     const request = {
       environmentId: thread.environmentId,
       agent: { threadId: thread.id, runId: run.runId, state: phase },
+      locale,
       compact,
       useModelReasoning: settings?.spaceSummaryModelReasoning === true,
     };

@@ -444,6 +444,8 @@ const makeTestHarness = (options?: {
                 return { summary: "I’m preparing a concise speech bubble." };
               if (prompt.includes("Reviewing bubble"))
                 return { summary: "I’m reviewing the bubble." };
+              if (prompt.includes("Reviewing controller"))
+                return { summary: "J’ai déployé le contrôleur." };
               return { summary: "Step " + prompts.length };
             }),
         } as unknown as TextGeneration.TextGeneration["Service"]),
@@ -1126,7 +1128,12 @@ it.effect(
         );
         expect(forbiddenRole.status).toBe(403);
 
-        const caption = (threadId: string, environmentId = localEnvId, runId = "run-1") =>
+        const caption = (
+          threadId: string,
+          environmentId = localEnvId,
+          runId = "run-1",
+          locale?: string,
+        ) =>
           Effect.promise(() =>
             handler(
               new Request("http://localhost/api/coordinator/space/summary", {
@@ -1140,6 +1147,7 @@ it.effect(
                     state: threadId === "request" ? "attention" : "working",
                   },
                   excerpt: "Remote reply",
+                  locale,
                   useModelReasoning: false,
                 }),
               }),
@@ -1167,8 +1175,13 @@ it.effect(
           AuthAccessWriteScope,
           AuthOrchestrationOperateScope,
         ];
-        const readCaption = (threadId: string, environmentId = localEnvId, runId = "run-1") =>
-          caption(threadId, environmentId, runId).pipe(
+        const readCaption = (
+          threadId: string,
+          environmentId = localEnvId,
+          runId = "run-1",
+          locale?: string,
+        ) =>
+          caption(threadId, environmentId, runId, locale).pipe(
             Effect.flatMap((response) => Effect.promise(() => response.json())),
           );
         expect(yield* readCaption("a", memberEnvId)).toEqual({ text: null });
@@ -1202,6 +1215,13 @@ it.effect(
         expect(harness.prompts[3]).toContain("Remote reply");
         expect(yield* readCaption("narrator")).toEqual({ text: null });
         expect(yield* readCaption("bubble")).toEqual({ text: "I’m reviewing the bubble." });
+        expect(yield* readCaption("a", localEnvId, "run-1", "en")).toEqual({ text: "Step 1" });
+        expect(yield* readCaption("a", localEnvId, "run-1", "fr")).toEqual({ text: "Step 7" });
+        expect(harness.prompts.at(-1)).toContain("French");
+        expect(yield* readCaption("controller")).toEqual({ text: null });
+        expect(yield* readCaption("controller", localEnvId, "run-1", "fr")).toEqual({
+          text: "J’ai déployé le contrôleur.",
+        });
         // Member ingestion routes reject missing/invalid bearer tokens with 401.
         const unauthActivity = yield* Effect.promise(() =>
           handler(

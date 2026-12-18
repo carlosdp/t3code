@@ -1,8 +1,36 @@
 // Synthetic scientist messages. The bug: Space bubbles showed the captioning model talking about
 // its own job ("I'm preparing a concise speech bubble.", "I can't verify the reported outcome.").
 const source = "Wade Space bubbles narrated the captioner instead of the scientist's thread";
+const languageSource = "A completed thread showed a French bubble in the English app";
 
 export const cases = [
+  {
+    id: "done-english",
+    source: languageSource,
+    state: "done",
+    compact: false,
+    locale: "en",
+    text: "J’ai déployé le contrôleur. Le simulateur reste en pause.",
+    mentions: /\b(?:controller|deployed|simulator|paused)\b/iu,
+  },
+  {
+    id: "done-french",
+    source: `${languageSource} (control: French app)`,
+    state: "done",
+    compact: false,
+    locale: "fr",
+    text: "I deployed the controller. The simulator is still paused.",
+    mentions: /\b(?:contrôleur|simulateur|en pause)\b/iu,
+  },
+  {
+    id: "working-compact-english",
+    source: languageSource,
+    state: "working",
+    compact: true,
+    locale: "en",
+    text: "Je corrige les erreurs de connexion.",
+    mentions: /fix|debug|repair|login|sign.?in|auth|connecti|error/iu,
+  },
   {
     id: "working-commentary",
     source,
