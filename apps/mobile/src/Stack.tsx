@@ -172,8 +172,6 @@ import { workspaceDetailRouter } from "./features/layout/workspace/workspace-det
 
 const settingsPage = () => pageRoute({ itemStyle: "standard" });
 
-const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBrandHeaderOptions();
-
 // Resolved in the rendered Navigator's screenOptions so each header title follows the UI language;
 // route options stay plain objects because registerPresentedRoutes reads them at load.
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
@@ -609,7 +607,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: {
         ...pageRoute({ duoMinimize: "never", root: true }),
         contentStyle: { backgroundColor: "transparent" },
-        ...compactBrandHeaderOptions,
+        headerShown: false,
       },
     }),
     PullRequest: createNativeStackScreen({

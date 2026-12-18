@@ -21,6 +21,7 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useControlTheme } from "../../components/ui/useControlTheme";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
@@ -53,7 +54,6 @@ const push = FadeInRight.withInitialValues({ transform: [{ translateX: 76 }] })
 const back = FadeInLeft.duration(170).reduceMotion(ReduceMotion.System);
 const fadeIn = FadeIn.duration(140).reduceMotion(ReduceMotion.System);
 const fadeOut = FadeOut.duration(110).reduceMotion(ReduceMotion.System);
-const ink = "#192336";
 
 type MenuRow = {
   readonly id: string;
@@ -76,6 +76,12 @@ export function SpaceMenu(props: {
   readonly onDeparture: (action: "settle" | "snooze") => void;
 }) {
   const gt = useGT();
+  const { colors, colorScheme } = useControlTheme();
+  const dark = colorScheme === "dark";
+  const ink = colors["--color-foreground"];
+  const muted = colors["--color-foreground-muted"];
+  const ruleColor = { backgroundColor: colors["--color-border"] };
+  const pressedStyle = { backgroundColor: dark ? "#ffffff14" : "rgba(36,55,92,0.08)" };
   const m = useMessages();
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [page, setPage] = useState<"main" | "snooze" | "custom">("main");
@@ -195,6 +201,7 @@ export function SpaceMenu(props: {
           layout={resize}
           style={[
             styles.menu,
+            dark && { borderColor: "#ffffff22" },
             {
               width,
               height,
@@ -203,7 +210,7 @@ export function SpaceMenu(props: {
             },
           ]}
         >
-          <GlassBackdrop fallbackColor="rgba(255,255,255,0.92)" />
+          <GlassBackdrop />
           <LayoutAnimationConfig skipEntering>
             <Animated.View
               key={snoozing ? "snooze" : "main"}
@@ -219,13 +226,13 @@ export function SpaceMenu(props: {
                   style={({ pressed }) => [
                     styles.row,
                     { height: headerHeight },
-                    pressed && styles.pressed,
+                    pressed && pressedStyle,
                   ]}
                 >
                   <SymbolView name="chevron.left" size={16} weight="bold" tintColor={ink} />
                   <AppText
                     className="font-t3-bold"
-                    style={styles.heading}
+                    style={[styles.heading, { color: ink }]}
                     numberOfLines={1}
                   >{gt`Snooze until`}</AppText>
                 </Pressable>
@@ -239,19 +246,23 @@ export function SpaceMenu(props: {
                   <View style={[styles.badge, { backgroundColor: team.mid }]}>
                     <SymbolView name="robot" size={20} tintColor="white" />
                   </View>
-                  <AppText className="font-t3-bold" style={styles.heading} numberOfLines={2}>
+                  <AppText
+                    className="font-t3-bold"
+                    style={[styles.heading, { color: ink }]}
+                    numberOfLines={2}
+                  >
                     {title}
                   </AppText>
                 </View>
               )}
-              <View style={styles.rule} />
+              <View style={[styles.rule, ruleColor]} />
               <ScrollView
                 contentInsetAdjustmentBehavior="never"
                 alwaysBounceVertical={false}
                 contentContainerStyle={styles.list}
               >
                 {rows.map((row, index) => {
-                  const color = row.id === "settle" ? "#00866E" : ink;
+                  const color = row.id === "settle" ? (dark ? "#69dfbf" : "#00866E") : ink;
                   const busy = pending?.id === row.id;
                   return (
                     <Pressable
@@ -266,10 +277,10 @@ export function SpaceMenu(props: {
                       style={({ pressed }) => [
                         styles.row,
                         { minHeight: rowHeight },
-                        pressed && styles.pressed,
+                        pressed && pressedStyle,
                       ]}
                     >
-                      {index > 0 ? <View style={[styles.rule, styles.inset]} /> : null}
+                      {index > 0 ? <View style={[styles.rule, styles.inset, ruleColor]} /> : null}
                       {busy ? (
                         <AppActivityIndicator color={color} />
                       ) : (
@@ -280,7 +291,7 @@ export function SpaceMenu(props: {
                           {row.title}
                         </AppText>
                         {row.subtitle ? (
-                          <AppText style={styles.time}>{row.subtitle}</AppText>
+                          <AppText style={[styles.time, { color: muted }]}>{row.subtitle}</AppText>
                         ) : null}
                       </View>
                       {row.id === "snooze" ? (
@@ -288,7 +299,7 @@ export function SpaceMenu(props: {
                           name="chevron.right"
                           size={13}
                           weight="semibold"
-                          tintColor="#626F83"
+                          tintColor={muted}
                         />
                       ) : null}
                     </Pressable>
@@ -305,7 +316,7 @@ export function SpaceMenu(props: {
                       onClose={props.onClose}
                     >
                       <View style={[styles.row, { minHeight: rowHeight }]}>
-                        <View style={[styles.rule, styles.inset]} />
+                        <View style={[styles.rule, styles.inset, ruleColor]} />
                         <SymbolView
                           name="ellipsis.circle"
                           size={20}
@@ -322,7 +333,7 @@ export function SpaceMenu(props: {
                           name="chevron.right"
                           size={13}
                           weight="semibold"
-                          tintColor="#626F83"
+                          tintColor={muted}
                         />
                       </View>
                     </SpaceMoreMenu>
@@ -365,8 +376,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  heading: { flex: 1, fontSize: 15, letterSpacing: -0.3, color: ink },
-  rule: { marginHorizontal: 6, height: StyleSheet.hairlineWidth, backgroundColor: "#D3D9E3" },
+  heading: { flex: 1, fontSize: 15, letterSpacing: -0.3 },
+  rule: { marginHorizontal: 6, height: StyleSheet.hairlineWidth },
   inset: { position: "absolute", left: 42, right: 6, top: 0 },
   list: { paddingTop: 2, paddingBottom: 6 },
   row: {
@@ -376,7 +387,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 15,
   },
-  pressed: { backgroundColor: "rgba(36,55,92,0.08)" },
   inline: {
     flex: 1,
     flexDirection: "row",
@@ -386,6 +396,6 @@ const styles = StyleSheet.create({
   },
   stacked: { flex: 1, paddingVertical: 6 },
   label: { flexShrink: 1, fontSize: 16, letterSpacing: -0.35 },
-  time: { fontSize: 12, color: "#58647A" },
+  time: { fontSize: 12 },
   picker: { position: "absolute", bottom: 12, left: 0, right: 0, height: 1 },
 });

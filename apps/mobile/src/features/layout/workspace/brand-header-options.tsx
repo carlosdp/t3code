@@ -1,21 +1,13 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { mSource, msg } from "gt-react-native";
-import { Platform } from "react-native";
-
-import { brandTitleOffset, CompactBrandTitle } from "../../../components/CompactBrandTitle";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import type { MessageResolver } from "../../../i18n/messages";
-
-function renderCompactBrandTitle() {
-  return <CompactBrandTitle allowFontScaling={Platform.OS === "ios"} />;
-}
 
 export function getCompactBrandHeaderOptions(
   fallbackTitleStyle?: NativeStackNavigationOptions["headerTitleStyle"],
   resolve: MessageResolver = mSource,
 ): NativeStackNavigationOptions {
   return {
-    headerTitle: renderCompactBrandTitle,
     headerTitleStyle: fallbackTitleStyle,
     title: resolve(msg({ context: "screen title, list of chat threads" })`Threads`),
     unstable_headerLeftItems: undefined,
@@ -35,10 +27,9 @@ export function getConnectionAwareBrandHeaderOptions(opts: {
     ...getCompactBrandHeaderOptions(opts.fallbackTitleStyle, opts.resolve),
     headerTitle: () => (
       <WorkspaceConnectionTitle
-        brand={<CompactBrandTitle />}
+        brand={null}
         maxWidth={maxWidth}
         onPress={opts.onOpenEnvironments}
-        statusOffset={brandTitleOffset()}
       />
     ),
   };

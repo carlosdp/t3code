@@ -21,10 +21,10 @@ export function useThreadSearchHistory(onRecall: (query: string) => void, onClea
       }),
     });
   };
-  const menu: AppBarMenu | null =
+  const menu =
     queries.length === 0
       ? null
-      : {
+      : ({
           title: gt`Recent searches`,
           icon: "clock",
           items: [
@@ -42,6 +42,6 @@ export function useThreadSearchHistory(onRecall: (query: string) => void, onClea
               },
             },
           ],
-        };
+        } satisfies AppBarMenu);
   return { remember, menu };
 }

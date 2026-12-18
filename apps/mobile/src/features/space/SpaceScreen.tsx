@@ -16,12 +16,12 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { environmentThreadDetails } from "../../state/threads";
-import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadUndoNotice } from "../home/thread-undo-notice";
 import { SpaceConversationContext } from "../layout/space-conversation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { recentConversation } from "./conversation";
 import {
   parseSpaceEvent,
@@ -33,7 +33,6 @@ import { SpaceMenu } from "./SpaceMenu";
 import { useSpaceSummaries } from "./useSpaceSummaries";
 import { useSpaceThreads, type SpaceGroup, type SpaceMember } from "./useSpaceThreads";
 
-const backgroundColor = "#f2f5f9";
 type Renderer = { status: "loading" | "ready" | "error"; attempt: number };
 const initialRenderer: Renderer = { status: "loading", attempt: 0 };
 
@@ -100,6 +99,8 @@ function ActivityCallout({
   readonly layout: SpaceFocusLayout;
   readonly sideWidth: number;
 }) {
+  const dark = useAppearancePreferences().themeAppearance === "dark";
+  const paper = { backgroundColor: dark ? "#513c2e" : "#fffdf5" };
   const pending = useAtomValue(
     environmentThreadDetails.pendingRequestsAtom(
       scopeThreadRef(speaker.thread.environmentId, speaker.thread.id),
@@ -123,8 +124,8 @@ function ActivityCallout({
         justifyContent: beside ? "center" : "flex-end",
       }}
     >
-      <View style={styles.callout}>
-        <View style={styles.badge}>
+      <View style={[styles.callout, paper]}>
+        <View style={[styles.badge, paper]}>
           <SymbolView
             name={
               attention
@@ -134,18 +135,18 @@ function ActivityCallout({
                   : "ellipsis.circle"
             }
             size={22}
-            tintColor={attention ? "#c97100" : "#098571"}
+            tintColor={attention ? (dark ? "#ffc070" : "#c97100") : dark ? "#70e4c8" : "#098571"}
           />
         </View>
         <AppText
-          style={styles.caption}
+          style={[styles.caption, dark && { color: "#fff2de" }]}
           numberOfLines={beside ? Math.max(1, Math.floor((layout.height - 26) / 17)) : 8}
         >
           {caption}
         </AppText>
-        {beside ? <View style={styles.sideTip} /> : null}
+        {beside ? <View style={[styles.sideTip, paper]} /> : null}
       </View>
-      {!beside ? <View style={styles.tip} /> : null}
+      {!beside ? <View style={[styles.tip, paper]} /> : null}
     </Animated.View>
   );
 }
@@ -162,7 +163,7 @@ export function SpaceScreen({
   const [headerHeight, setHeaderHeight] = useState(0);
   const measuredTop = useContentTopInset();
   const { left, right } = useSafeAreaInsets();
-  const safeTop = useNativeLayoutMetrics()?.safeArea.top ?? 0;
+  const dark = useAppearancePreferences().themeAppearance === "dark";
   const navigation = useNavigation();
   const gt = useGT();
   const web = useRef<WebView<object>>(null);
@@ -174,18 +175,21 @@ export function SpaceScreen({
   const focused = useIsFocused();
   const foreground = useAppActive();
   const conversation = use(SpaceConversationContext);
-  // Hiding the native bar temporarily removes its inset. Keep the scrolled list at its
-  // original height until the bar is measured again, especially at the end of the list.
-  const [listTop, setListTop] = useState(measuredTop);
-  if (!conversation && measuredTop > safeTop && listTop !== measuredTop) setListTop(measuredTop);
-  const top = header ? listTop || measuredTop : 0;
+  const top = header ? measuredTop : 0;
   const shown = showList || conversation !== null;
   if (conversation && menu) setMenu(null);
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const active = shown && (focused || conversation?.visible === true) && foreground && tabActive;
   const speaker = conversation && findMember(groups, conversation.key);
   const starting = status === "loading" && active && laidOut;
-  const backdrop = conversation && status !== "ready" ? "#fae6b9" : backgroundColor;
+  const backdrop =
+    conversation && status !== "ready"
+      ? dark
+        ? "#302118"
+        : "#fae6b9"
+      : dark
+        ? "#10141d"
+        : "#f2f5f9";
   const notice = useThreadUndoNotice();
   const [clearance, setClearance] = useState(0);
   const untitled = gt`Untitled thread`;
@@ -223,7 +227,14 @@ export function SpaceScreen({
     viewport: typeof viewport;
     untitled: string;
   } | null>(null);
-  const [source] = useState(() => ({ html: spaceDocument(spaceScript) }));
+  const [source] = useState(() => ({ html: spaceDocument(spaceScript, dark) }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retheme the mounted WebView without restarting the scene or resetting scroll.
+  useEffect(() => {
+    if (status === "ready")
+      web.current?.injectJavaScript(
+        "document.documentElement.classList.toggle('dark'," + dark + ");true;",
+      );
+  }, [dark, status]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Replace a silent WebView once, counting only time spent starting in the foreground.
   useEffect(() => {
     if (!starting) return;
@@ -302,7 +313,7 @@ export function SpaceScreen({
         if (layout.width > 0 && layout.height > 0) setLaidOut(true);
       }}
     >
-      {shown && focused ? <StatusBar barStyle="dark-content" /> : null}
+      {shown && focused ? <StatusBar barStyle={dark ? "light-content" : "dark-content"} /> : null}
       {starting || status === "ready" ? (
         <WebView<object>
           accessibilityElementsHidden={!!conversation}
@@ -420,14 +431,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 23,
-    backgroundColor: "#fffdf5",
     boxShadow: "0 5px 14px #8c541624",
   },
   badge: {
     position: "absolute",
     top: -9,
     left: -6,
-    backgroundColor: "#fffdf5",
     borderRadius: 14,
     padding: 2,
   },
@@ -438,12 +447,10 @@ const styles = StyleSheet.create({
     left: -5,
     width: 12,
     height: 12,
-    backgroundColor: "#fffdf5",
     transform: [{ rotate: "45deg" }],
     borderRadius: 2,
   },
   tip: {
-    backgroundColor: "#fffdf5",
     height: 14,
     width: 14,
     marginTop: -8,

@@ -44,7 +44,6 @@ import { resolveSelectedNavigationTab } from "./workspace/navigation-tab-order";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useDeadlinePassed } from "../../lib/clock";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
-import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
@@ -429,10 +428,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
     options: {
       headerShown: false,
-      statusBarStyle:
-        conversation || (labList && projection.detail.length === 0 && NATIVE_LIQUID_GLASS_SUPPORTED)
-          ? "dark"
-          : primaryDescriptor.options.statusBarStyle,
+      statusBarStyle: primaryDescriptor.options.statusBarStyle,
     },
     render: () => (
       <WorkspaceNativeTabs

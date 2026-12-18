@@ -62,7 +62,7 @@ import {
   useNativeLayoutMetrics,
 } from "../../native/native-layout-metrics";
 import { SpaceConversationContext, SpaceListContext } from "../layout/space-conversation";
-import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
+import { useWorkspaceHeaderCompose } from "../layout/workspace/useWorkspaceCompose";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
@@ -299,7 +299,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const homeScrollGesture = useNativeGesture();
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
-  const emptyTopInset = useWorkspaceListEmptyTopInset();
+  const compose = useWorkspaceHeaderCompose();
   const fabTop = use(FabTopContext);
   const floatingTabsEnabled = useAndroidFloatingTabs();
   const screenMetrics = useNativeLayoutMetrics();
@@ -926,7 +926,7 @@ export function HomeScreen(props: HomeScreenProps) {
   // A hidden list gets no layout, so it never reports its rows as laid out.
   const showLabs = labList && activeSection === "active" && !selectionMode;
   const setLabsShown = use(SpaceListContext)?.setShown;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tell the native status bar and column which backdrop is actually mounted in the active tab
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the active native column full-width while the labs backdrop is mounted
   useLayoutEffect(() => {
     if (!setLabsShown || !tabActive || !showLabs || !hasAnyThreads) return;
     setLabsShown(true);
@@ -976,7 +976,7 @@ export function HomeScreen(props: HomeScreenProps) {
             style={{
               paddingBottom:
                 Platform.OS === "ios" ? iosBottomClearance : Math.max(insets.bottom, 24),
-              paddingTop: emptyTopInset,
+              paddingTop: contentTopInset,
               paddingLeft: 32 + (contentSideInsets?.left ?? 0),
               paddingRight: 32 + (contentSideInsets?.right ?? 0),
             }}
@@ -985,8 +985,8 @@ export function HomeScreen(props: HomeScreenProps) {
               <EmptyState
                 title={emptyState.title}
                 detail={emptyState.detail}
-                actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
-                onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
+                actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : compose?.label}
+                onAction={emptyState.showsAddEnvironment ? props.onAddConnection : compose?.onPress}
                 action={
                   Platform.OS === "android" && emptyState.showsAddEnvironment ? (
                     <FloatingActionButton
@@ -1036,6 +1036,8 @@ export function HomeScreen(props: HomeScreenProps) {
       {topSpacer}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
+          compose={compose}
+          searching={searchMode !== "resting"}
           sectionMenu={
             labList &&
             (activeSection !== "active" ||

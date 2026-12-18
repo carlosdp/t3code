@@ -18,9 +18,9 @@ import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardComma
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWorkspaceLayout";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
-import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
-import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import { useWorkspaceHeaderCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
 const SEARCH_LABELS = {
@@ -38,13 +38,12 @@ export function WorkspaceToolbar(props: {
   const workspace = useWorkspaceTabs()!;
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
-  const floatingTabs = useFloatingWorkspaceTabs();
   const duoSearch = NATIVE_LIQUID_GLASS_SUPPORTED && isDuoDevice(deviceType);
   const bottomSearch = duoSearch && sidebarTabs !== "picker";
-  const compose = useWorkspaceCompose();
+  const compose = useWorkspaceHeaderCompose();
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const focused = useIsFocused();
-  const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
+  const { togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const searchRef = useRef<SearchBarCommands>(null);
   const settingsMenu = useSettingsEnvironmentMenu();
@@ -62,9 +61,10 @@ export function WorkspaceToolbar(props: {
   const primaryColumn = use(NativePrimaryColumnContext);
   // UIKit hosts integrated search outside the sidebar's sliding content.
   // Mount it after native appearance so it cannot precede the pane's reveal.
-  const searchVisible = foldedSearch
-    ? tab.searchMode !== "resting"
-    : deviceType !== "duo-unfolded" || primaryColumn?.presented !== false;
+  const searchVisible =
+    foldedSearch || selectedTab === "threads"
+      ? tab.searchMode !== "resting"
+      : deviceType !== "duo-unfolded" || primaryColumn?.presented !== false;
   const enterSearch = useCallback(() => {
     workspace.dispatch({
       type: "scroll",
@@ -88,7 +88,7 @@ export function WorkspaceToolbar(props: {
   );
   const focusSearch = () => {
     if (!isTabActive(selectedTab)) return false;
-    if (duoSearch || !NATIVE_LIQUID_GLASS_SUPPORTED) enterSearch();
+    if (selectedTab === "threads" || duoSearch || !NATIVE_LIQUID_GLASS_SUPPORTED) enterSearch();
     searchRef.current?.focus();
     return true;
   };
@@ -139,11 +139,7 @@ export function WorkspaceToolbar(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Moving the search bar to the bottom toolbar restores its focus and query.
   }, [restoreSearch, tabActive, bottomSearch]);
   const headerComposeButton =
-    compose !== null &&
-    !isDuoDevice(deviceType) &&
-    !(deviceType === "pad" && layout.usesSplitView) &&
-    sidebarTabs !== "picker" &&
-    !floatingTabs ? (
+    compose !== null ? (
       <Toolbar.Button
         accessibilityLabel={compose.label}
         icon="square.and.pencil"

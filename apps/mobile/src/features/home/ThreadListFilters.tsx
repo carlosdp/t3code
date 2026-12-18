@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { useGT } from "gt-react-native";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { Menu } from "../../components/ui/Menu";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { openSettings } from "../settings/settings-navigation";
+import { WorkspaceConnectionTitle } from "./WorkspaceConnectionTitle";
+import { useThreadSearchHistory } from "./useThreadSearchHistory";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
@@ -13,6 +19,8 @@ import type {
 
 export function ThreadListFilters(props: {
   readonly sectionMenu?: ReactNode;
+  readonly searching: boolean;
+  readonly compose: { readonly label: string; readonly onPress: () => void } | null;
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
   readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
   readonly selectedEnvironmentId: EnvironmentId | null;
@@ -25,6 +33,18 @@ export function ThreadListFilters(props: {
   readonly gutter: number;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
+  const workspace = useWorkspaceTabControls()!;
+  const startSearch = (query: string) => {
+    workspace.dispatch({
+      type: "scroll",
+      tab: "threads",
+      offset: workspace.getScrollOffset("threads"),
+    });
+    workspace.dispatch({ type: "search", tab: "threads" });
+    if (query) workspace.dispatch({ type: "query", tab: "threads", query });
+  };
+  const { menu } = useThreadSearchHistory(startSearch);
   const { themeAppearance } = useAppearancePreferences();
   const selectedEnvironment = props.environments.find(
     (environment) => environment.environmentId === props.selectedEnvironmentId,
@@ -39,6 +59,50 @@ export function ThreadListFilters(props: {
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
       contentContainerStyle={{ paddingHorizontal: 20, minHeight: 44, alignItems: "center", gap: 8 }}
     >
+      <WorkspaceConnectionTitle
+        brand={null}
+        maxWidth={180}
+        onPress={() => openSettings(navigation, "SettingsEnvironments")}
+      />
+      {!props.searching ? (
+        <View className="flex-row -mx-2">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Search threads`}
+            className="size-[44px] items-center justify-center active:opacity-60"
+            onPress={() => startSearch("")}
+          >
+            <SymbolView name="magnifyingglass" size={20} tintColorClassName="accent-icon" />
+          </Pressable>
+          {menu ? (
+            <Menu
+              title={menu.title}
+              actions={menu.items.map(({ id, title }) => ({ id, title }))}
+              onPressAction={({ nativeEvent }) =>
+                menu.items.find((item) => item.id === nativeEvent.event)?.onPress()
+              }
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={menu.title}
+                className="size-[44px] items-center justify-center"
+              >
+                <SymbolView name="clock" size={19} tintColorClassName="accent-icon-muted" />
+              </Pressable>
+            </Menu>
+          ) : null}
+          {props.compose ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={props.compose.label}
+              className="size-[44px] items-center justify-center active:opacity-60"
+              onPress={props.compose.onPress}
+            >
+              <SymbolView name="square.and.pencil" size={20} tintColorClassName="accent-icon" />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {props.sectionMenu}
       <ListFilterMenu
         label={selectedEnvironment?.label ?? gt`All environments`}

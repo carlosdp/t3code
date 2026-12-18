@@ -11,9 +11,7 @@ import { use } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
-import { ScopedVariables } from "uniwind";
 
-import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
 import { HeaderItemsWidthContext } from "../../../native/header-items-width";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import {
@@ -30,7 +28,6 @@ import {
 import { SpaceConversationContext, SpaceListContext } from "../space-conversation";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
-import { useAppearancePreferences } from "../../settings/appearance/AppearancePreferencesProvider";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import {
@@ -59,33 +56,18 @@ const TAB_TITLES = WORKSPACE_TAB_LABELS;
 const releaseLaunchSplash = holdLaunchSplashForHomeRows();
 
 function WorkspaceRootTitle(props: {
+  readonly title: string;
   readonly columnWidth: number;
   readonly onOpenEnvironments: () => void;
 }) {
-  const gt = useGT();
-  const m = useMessages();
-  const { state, settingsOpen } = useWorkspaceTabs()!;
   const maxWidth = Math.max(0, props.columnWidth - (use(HeaderItemsWidthContext) ?? 160));
-  const enabled = useEnabledNavigationTabs();
-  const tabTitle = settingsOpen
-    ? gt`Settings`
-    : enabled.length
-      ? m(TAB_TITLES[state.selectedTab])
-      : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`;
   return (
     <View style={{ width: maxWidth, minHeight: 32, justifyContent: "center" }}>
       <WorkspaceConnectionTitle
         brand={
-          !settingsOpen && state.selectedTab === "issues" ? (
-            <AppText className="font-t3-bold text-xl text-foreground" numberOfLines={1}>
-              {tabTitle}
-            </AppText>
-          ) : (
-            <CompactBrandTitle
-              accessibilityLabel={gt`${{ product: "Wade" }}, ${{ title: tabTitle }}`}
-              fit
-            />
-          )
+          <AppText className="font-t3-bold text-xl text-foreground" numberOfLines={1}>
+            {props.title}
+          </AppText>
         }
         maxWidth={maxWidth}
         onPress={props.onOpenEnvironments}
@@ -127,22 +109,25 @@ function WorkspaceRootContent() {
   const safeArea = columnMetrics?.safeArea ?? insets;
   const width =
     (columnMetrics?.width ?? windowWidth) - (labList ? safeArea.left + safeArea.right : 0);
-  const { themeVariablesByAppearance } = useAppearancePreferences();
   const headerOnly = activity?.headerOnly === true;
-  const renderHeaderTitle = () => {
-    const title = (
-      <WorkspaceRootTitle
-        columnWidth={width}
-        onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
-      />
-    );
-    return labList && NATIVE_LIQUID_GLASS_SUPPORTED ? (
-      <ScopedVariables variables={themeVariablesByAppearance.light}>{title}</ScopedVariables>
-    ) : (
-      title
-    );
-  };
   const tab = state.tabs[settingsOpen ? "settings" : state.selectedTab];
+  const chats = !settingsOpen && enabled.length > 0 && state.selectedTab === "threads";
+  const headerShown = !conversation && (!chats || tab.searchMode !== "resting");
+  const title =
+    conversation || chats
+      ? ""
+      : settingsOpen
+        ? gt`Settings`
+        : enabled.length
+          ? m(TAB_TITLES[state.selectedTab])
+          : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`;
+  const renderHeaderTitle = () => (
+    <WorkspaceRootTitle
+      title={title}
+      columnWidth={width}
+      onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+    />
+  );
   const bottomClearance =
     layout.variant === "medium" && !workspaceUsesColumns(state.selectedTab)
       ? workspaceDockBottomClearance({ bottomInset: insets.bottom, keyboardHeight })
@@ -178,6 +163,7 @@ function WorkspaceRootContent() {
       >
         <NativeStackScreenOptions
           optionsVersion={[
+            title,
             settingsOpen,
             state.selectedTab,
             width,
@@ -185,16 +171,11 @@ function WorkspaceRootContent() {
             enabled.length,
             conversation,
             labList,
+            headerShown,
           ]}
           options={{
-            title: conversation
-              ? ""
-              : settingsOpen
-                ? gt`Settings`
-                : enabled.length
-                  ? m(TAB_TITLES[state.selectedTab])
-                  : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
-            headerShown: !conversation,
+            title,
+            headerShown,
             // The lab WebView insets its rows and keeps one full-width canvas through the walk.
             nativeContentInsetHorizontally: !conversation && !labList,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
@@ -207,13 +188,10 @@ function WorkspaceRootContent() {
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
             unstable_headerLeftItems: () => [],
-            // Beside a detail column the tab bar names the tab and the detail header the page,
-            // so the sidebar keeps the brand.
             headerTitle:
-              !conversation &&
-              (sidebarNavigation ||
-                (!settingsOpen &&
-                  (state.selectedTab === "threads" || workspaceUsesColumns(state.selectedTab))))
+              headerShown &&
+              !chats &&
+              (sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab)))
                 ? renderHeaderTitle
                 : undefined,
           }}

@@ -152,7 +152,12 @@ export function SpaceConversation({
         }
       : null;
   const dark = useAppearancePreferences().themeAppearance === "dark";
-  const backgroundColor = dark ? "#39291f" : cream;
+  const bubble = {
+    backgroundColor: dark ? "#39291f" : cream,
+    borderColor: dark ? "#bc8d62" : "#fff9e8",
+    borderWidth: 2,
+  };
+  const backColor = dark ? "#fff2de" : cocoa;
   return (
     <View
       style={styles.root}
@@ -213,10 +218,14 @@ export function SpaceConversation({
                   accessibilityRole="button"
                   accessibilityLabel={label}
                   hitSlop={6}
-                  style={({ pressed }) => [styles.back, pressed && { opacity: 0.72 }]}
+                  style={({ pressed }) => [
+                    styles.back,
+                    dark && { backgroundColor: "#513c2e" },
+                    pressed && { opacity: 0.72 },
+                  ]}
                 >
-                  <SymbolView name="chevron.left" weight="bold" tintColor={cocoa} size={15} />
-                  <AppText numberOfLines={1} style={styles.label}>
+                  <SymbolView name="chevron.left" weight="bold" tintColor={backColor} size={15} />
+                  <AppText numberOfLines={1} style={[styles.label, { color: backColor }]}>
                     {label}
                   </AppText>
                 </Pressable>
@@ -228,13 +237,16 @@ export function SpaceConversation({
               exiting={leave}
               style={[
                 styles.panel,
+                bubble,
+                dark && {
+                  boxShadow: "0 4px 0 #271a11, 0 12px 28px #130e0b55",
+                },
                 {
                   left,
                   right,
                   top: panelTop,
                   bottom: inset,
                   borderRadius: radius,
-                  backgroundColor,
                 },
               ]}
             >
@@ -243,7 +255,7 @@ export function SpaceConversation({
                 pointerEvents="none"
                 style={[
                   styles.tail,
-                  { backgroundColor },
+                  bubble,
                   wide
                     ? {
                         left: -12,
@@ -255,7 +267,8 @@ export function SpaceConversation({
               <View
                 style={{
                   flex: 1,
-                  borderRadius: radius - 2,
+                  backgroundColor: bubble.backgroundColor,
+                  borderRadius: radius - bubble.borderWidth,
                   borderCurve: "continuous",
                   overflow: "hidden",
                 }}
@@ -284,8 +297,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   panel: {
     position: "absolute",
-    borderWidth: 2,
-    borderColor: "#fff9e8",
     borderCurve: "continuous",
     boxShadow: "0 4px 0 #d79b53, 0 12px 28px #90551938",
   },
@@ -306,5 +317,5 @@ const styles = StyleSheet.create({
     backgroundColor: "#fffdf5",
     boxShadow: "0 4px 12px #92591524",
   },
-  label: { flexShrink: 1, color: cocoa, fontWeight: "600" },
+  label: { flexShrink: 1, fontWeight: "600" },
 });

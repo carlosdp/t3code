@@ -74,16 +74,16 @@ export function parseSpaceEvent(data: string) {
   }
   return null;
 }
-export function spaceDocument(script: string) {
+export function spaceDocument(script: string, dark = false) {
   const safe = script.replace(/<\/script/gi, "<\\/script");
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  return `<!doctype html><html class="${dark ? "dark" : ""}"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;color:#1b2334;overflow:hidden;background:#f2f5f9}
 #honey{position:fixed;inset:0;opacity:0;background:radial-gradient(ellipse at 16% 58%,#fff5ca66,#fff0c2ae 33%,#f5cf95d9 83%),linear-gradient(126deg,#ffeeb5c9,#cca27abb)}
 #scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:none;overflow-anchor:none;touch-action:pan-y}
-#floor{position:relative;padding-top:12px;overflow:clip;isolation:isolate}
+#floor{position:relative;padding-top:8px;overflow:clip;isolation:isolate}
 #empty{position:absolute;inset:0 var(--end) 0 var(--start);align-content:center;text-align:center;color:#647185;padding:32px}
 canvas{position:absolute;top:0;left:0;pointer-events:none;z-index:1;transform-origin:0 0}
 button{color:inherit;padding:0;border:none;background:transparent;font:inherit;text-align:left;cursor:pointer;touch-action:pan-y}
@@ -134,6 +134,18 @@ button{color:inherit;padding:0;border:none;background:transparent;font:inherit;t
 .caption:is([data-state=attention],[data-state=done])::before{content:"!";position:absolute;left:-5px;top:1px;width:18px;text-align:center;background:#ed9223;line-height:18px;color:white;font-weight:800;border-radius:50%}
 .caption[data-state=done]::before{content:"✓";background:#0ab581}
 #path{pointer-events:none;position:absolute;inset:0 auto auto 0;width:300%;height:54px;opacity:0;mask-image:linear-gradient(transparent,black 50%, transparent);background:repeating-linear-gradient(90deg,transparent 0 39px,#9f753b2a 39px 41px,transparent 41px 46px)}
+.dark{color-scheme:dark}
+.dark body{background:#10141d;color:#f1f4fa}
+.dark #honey{background:radial-gradient(ellipse at 16% 58%,#63412b,#39291f 58%,#241b17)}
+.dark #path{background:repeating-linear-gradient(90deg,transparent 0 39px,#ffd29933 39px 41px,transparent 41px 46px)}
+.dark .row::before{background:linear-gradient(100deg,#1c2230 45%,color-mix(in srgb,var(--ink) 18%,#1c2230));box-shadow:0 1px 4px #0003}
+.dark .meta,.dark .more,.dark #empty,.dark .bubble.sleep{color:#b6c2d5}
+.dark .time{color:#a5b2c7}
+.dark .more:active,.dark .open:active{background:#ffffff12}
+.dark .bubble:not(.sleep,.attention,.done){background:#354055;color:color-mix(in srgb,var(--ink) 28%,white)}
+.dark .bubble:is(.attention,.done){box-shadow:0 0 0 2px #1c2230,0 0 9px #0005}
+.dark .caption{background:#354055;color:#f5f8ff;box-shadow:0 2px 7px #0004,0 0 0 1px #ffffff1f}
+.dark .caption::after{background:#354055;box-shadow:0 2px 2px #0002,7px 6px 0 -1px #354055,7px 7px 2px -1px #0003}
 </style></head><body>
 <div id="honey"></div><div id="path"></div>
 <div id="scroll"><div id="floor"><div id="empty"></div><canvas aria-hidden="true"></canvas><div id="people"></div></div></div><script>
