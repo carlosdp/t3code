@@ -1088,9 +1088,32 @@ function makeScene() {
     }
   }
 
+  // A link can arrive before the list loads, or target a settled or filtered thread.
+  // Give it a scientist without inserting a row into the user's list.
+  function detachedRow(key: string, avatar: number) {
+    const row = createRow(
+      {
+        key,
+        avatar,
+        title: "",
+        projectKey: "",
+        projectTitle: "",
+        environmentLabel: "",
+        timeLabel: "",
+        agents: [{ key, title: "", state: "idle" }],
+      },
+      0,
+      Math.floor(avatar / 6),
+    );
+    row.slots.push({ x: width, y: 0, size: 1 });
+    return row;
+  }
+
   function enter(row: Row, index: number, key: string, box: SpaceFocusLayout) {
     const top = scroll.scrollTop;
-    const model = mounted.get(row) ?? mount(row);
+    const detached = !rows.has(row.room.key);
+    const model =
+      mounted.get(row) ?? mount(row, detached ? document.createDocumentFragment() : people);
     scroll.inert = true;
     const source = row.slots[index]!;
     scroll.style.transformOrigin = source.x + "px " + (row.top + source.y - top) + "px";
@@ -1107,7 +1130,9 @@ function makeScene() {
 
     // Freeze only the scenery. The same actors run from the row all the way into Honey.
     let still: HTMLCanvasElement | undefined;
-    if (!snapshot.reduced && Number.isFinite(renderTop)) {
+    const sourceY = snapshot.top + row.top + source.y - top;
+    const fromRow = !detached && Number.isFinite(renderTop) && sourceY >= 0 && sourceY <= height;
+    if (!snapshot.reduced && fromRow) {
       const hidden: Group3D[] = [];
       if (visits.size === 0) {
         const minY = top - 120;
@@ -1181,7 +1206,9 @@ function makeScene() {
       layout: box,
       originY: snapshot.top + row.top - top,
       state: row.room.agents[index]!.state,
-      progress: 0,
+      detached,
+      fromRow,
+      progress: fromRow ? 0 : duration,
       arrived: false,
       returning: false,
       last: seconds(),
@@ -1443,6 +1470,7 @@ function makeScene() {
       button.style.visibility = "";
     }
     row.container.classList.remove("following");
+    if (view.detached) unmount(row);
     if (still) {
       still.width = still.height = 0;
       still.remove();
@@ -1490,14 +1518,15 @@ function makeScene() {
     if (dialogue) {
       const delta = Math.max(0, t - dialogue.last);
       dialogue.last = t;
-      dialogue.progress = snapshot.reduced
-        ? dialogue.returning
-          ? 0
-          : duration
-        : Math.min(
-            duration,
-            Math.max(0, dialogue.progress + delta * (dialogue.returning ? -1 : 1)),
-          );
+      dialogue.progress =
+        snapshot.reduced || !dialogue.fromRow
+          ? dialogue.returning
+            ? 0
+            : duration
+          : Math.min(
+              duration,
+              Math.max(0, dialogue.progress + delta * (dialogue.returning ? -1 : 1)),
+            );
       if (dialogue.returning && dialogue.progress === 0) {
         hideHero();
         top = scroll.scrollTop;
@@ -1601,6 +1630,18 @@ function makeScene() {
       active = next.active;
       if (dialogue) {
         const focused = dialogue;
+        // A cold link can turn out to be a member of a different scientist's lab.
+        if (
+          focused.detached &&
+          !focused.returning &&
+          next.rooms.some((room) => room.agents.some((a) => a.key === focused.key))
+        ) {
+          hideHero();
+          const ref = agents.get(focused.key);
+          if (ref) dialogue = enter(ref.row, ref.index, focused.key, focused.layout);
+          refresh();
+          return;
+        }
         const agent = next.rooms
           .find((r) => r.key === focused.row.room.key)
           ?.agents.find((a) => a.key === focused.key);
@@ -1644,7 +1685,7 @@ function makeScene() {
       }
       if (redraw) refresh();
     },
-    focus(key: string | null, box?: SpaceFocusLayout) {
+    focus(key: string | null, box?: SpaceFocusLayout, avatar = 0) {
       if (!key || !box) {
         if (!dialogue || dialogue.returning) return;
         dialogue.returning = true;
@@ -1656,11 +1697,7 @@ function makeScene() {
       } else {
         hideHero();
         const ref = agents.get(key);
-        if (!ref) {
-          refresh();
-          return;
-        }
-        dialogue = enter(ref.row, ref.index, key, box);
+        dialogue = enter(ref?.row ?? detachedRow(key, avatar), ref?.index ?? 0, key, box);
       }
       refresh();
     },
@@ -1695,6 +1732,6 @@ export function depart(key: string) {
 export function pause() {
   scene.pause();
 }
-export function focus(key: string | null, layout?: SpaceFocusLayout) {
-  scene.focus(key, layout);
+export function focus(key: string | null, layout?: SpaceFocusLayout, avatar?: number) {
+  scene.focus(key, layout, avatar);
 }

@@ -5,6 +5,7 @@ import {
   createNavigatorFactory,
   NavigationContext,
   NavigationRouteContext,
+  StackActions,
   StackRouter,
   useNavigationBuilder,
   type NavigatorTypeBagBase,
@@ -30,9 +31,7 @@ import {
 import { workspaceTabColumns, workspaceTabPage } from "./workspace/workspace-tab-navigation";
 import { Platform, View, useWindowDimensions } from "react-native";
 import { Stack } from "react-native-screens";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { nativeSidebarColumnWidth } from "../../lib/layout";
-import { scopedThreadKey } from "../../lib/scopedEntities";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
@@ -60,11 +59,7 @@ import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { SpaceConversation } from "./SpaceConversation.ios";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
 import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnContent.ios";
-import {
-  modalEnvelopeOptions,
-  V5CardStackView,
-  V5StackView,
-} from "../../native/createV5StackNavigator.ios";
+import { modalEnvelopeOptions, V5CardStackView } from "../../native/createV5StackNavigator.ios";
 import {
   useNativeWorkspaceColumnsReady,
   useNativeWorkspaceColumnsSupported,
@@ -77,6 +72,7 @@ import type { AppNativeStackNavigationOptions } from "../../native/StackHeader";
 import {
   nativeWorkspacePopAction,
   projectWorkspaceStack,
+  projectThreadConversation,
   partitionStackPresentations,
   reconcileStackScreens,
   isPresentedRoute,
@@ -276,7 +272,6 @@ function WorkspaceColumns(
     if (inspector.visible) toggleAuxiliaryPane();
   };
   const activeDetailKey = props.detail.at(-1)?.key;
-  const threadParams = props.detail.findLast((route) => route.name === "Thread")?.params;
   const pullRequestParams = props.detail.findLast(isPullRequestRoute)?.params;
   const selectedPullRequestKey =
     pullRequestParams &&
@@ -291,17 +286,7 @@ function WorkspaceColumns(
       ? `${pullRequestParams.environmentId}:${pullRequestParams.host}:${pullRequestParams.repository}:${pullRequestParams.number}`
       : null;
   const selectedIssueKey = selectedIssueKeyOf(props.detail.findLast(isIssueRoute)?.params);
-  const selectedThreadKey =
-    threadParams &&
-    "environmentId" in threadParams &&
-    "threadId" in threadParams &&
-    typeof threadParams.environmentId === "string" &&
-    typeof threadParams.threadId === "string"
-      ? scopedThreadKey(
-          EnvironmentId.make(threadParams.environmentId),
-          ThreadId.make(threadParams.threadId),
-        )
-      : null;
+  const selectedThreadKey = projectThreadConversation(props.detail)?.key ?? null;
   const handleNativeDismiss = (key: string, native: boolean) => {
     setScreens((current) => ({
       ...current,
@@ -424,22 +409,13 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   }
   // Detail-only histories must stay single-stack: placeholder descriptors cannot own sidebar actions or setOptions.
   const primaryRoute = projection.primary;
-  if (!primaryRoute) return <V5StackView {...props} />;
+  if (!primaryRoute) return renderPresentations(props, props.state.routes);
   const primaryDescriptor = props.descriptors[primaryRoute.key]!;
   const descriptors = props.descriptors;
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
-  const first = projection.detail[0];
-  const params = first?.name === "Thread" ? first.params : undefined;
-  const spaceAgent =
-    workspace.state.selectedTab === "threads" &&
-    !workspace.settingsOpen &&
-    params &&
-    "spaceAgent" in params &&
-    typeof params.spaceAgent === "string"
-      ? params.spaceAgent
-      : null;
+  const conversation = projectThreadConversation(projection.detail);
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -448,7 +424,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
     options: {
       headerShown: false,
-      statusBarStyle: spaceAgent ? "dark" : primaryDescriptor.options.statusBarStyle,
+      statusBarStyle: conversation ? "dark" : primaryDescriptor.options.statusBarStyle,
     },
     render: () => (
       <WorkspaceNativeTabs
@@ -457,8 +433,8 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
         }
         hidden={
           projection.detail.length > 0 &&
-          (!primaryVisible || spaceAgent !== null) &&
-          (!layout.usesSplitView || workspacePage) &&
+          (conversation !== null ||
+            (!primaryVisible && (!layout.usesSplitView || workspacePage))) &&
           (metrics?.verticalBarEdge ?? "none") === "none"
         }
       >
@@ -477,69 +453,96 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
             page && !descriptors[page.key]
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
-          if (
-            props.nativeColumns &&
-            layout.usesSplitView &&
-            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen)
-          ) {
-            return (
-              <WorkspaceColumns
-                {...props}
-                descriptors={slotDescriptors}
-                primary={primaryRoute}
-                detail={detail}
-              />
-            );
-          }
-          const isChats = tab === "threads" && !headerOnly;
-          const agent = isChats ? spaceAgent : null;
-          const cards = agent ? [primaryRoute] : [primaryRoute, ...detail];
-          const stack = (
-            <V5CardStackView
-              {...props}
-              onRootVisibilityChange={setPrimaryVisible}
-              onNativePopChange={setNativelyPoppingWorkspaceRoute}
-              descriptors={slotDescriptors}
-              state={{
-                ...props.state,
-                routes: cards,
-                index: cards.length - 1,
-                preloadedRoutes: [],
-              }}
-            />
-          );
-          if (!isChats) return stack;
-          return (
-            <SpaceConversation
-              agent={agent}
-              visible={detail.length === 1 && projection.overlays.length === 0}
-              onBack={() => props.navigation.goBack()}
-              thread={
-                agent ? (
-                  <V5CardStackView
+          return renderCards(
+            props,
+            detail,
+            headerOnly ? null : conversation,
+            tab === "threads" && !headerOnly,
+            (detail) => {
+              if (
+                props.nativeColumns &&
+                layout.usesSplitView &&
+                workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen)
+              ) {
+                return (
+                  <WorkspaceColumns
                     {...props}
-                    onNativePopChange={setNativelyPoppingWorkspaceRoute}
-                    state={{
-                      ...props.state,
-                      routes: detail,
-                      index: detail.length - 1,
-                      preloadedRoutes: [],
-                    }}
+                    descriptors={slotDescriptors}
+                    primary={primaryRoute}
+                    detail={detail}
                   />
-                ) : null
+                );
               }
-            >
-              {stack}
-            </SpaceConversation>
+              return cardStack(
+                { ...props, descriptors: slotDescriptors },
+                [primaryRoute, ...detail],
+                setPrimaryVisible,
+              );
+            },
           );
         }}
       </WorkspaceNativeTabs>
     ),
   };
-  const overlays = partitionStackPresentations(projection.overlays, (route) => {
+  return renderPresentations(props, projection.overlays, {
+    route: baseRoute,
+    descriptor: baseDescriptor,
+  });
+}
+
+function cardStack(
+  props: ViewProps,
+  routes: Route[],
+  onRootVisibilityChange?: (visible: boolean) => void,
+) {
+  if (routes.length === 0) return null;
+  return (
+    <V5CardStackView
+      {...props}
+      {...(onRootVisibilityChange && { onRootVisibilityChange })}
+      onNativePopChange={setNativelyPoppingWorkspaceRoute}
+      state={{ ...props.state, routes, index: routes.length - 1, preloadedRoutes: [] }}
+    />
+  );
+}
+
+function renderCards(
+  props: ViewProps,
+  detail: Route[],
+  agent: ReturnType<typeof projectThreadConversation>,
+  chats: boolean,
+  renderBackground: (routes: Route[]) => ReactNode,
+) {
+  const background = renderBackground(agent ? detail.slice(0, agent.start) : detail);
+  if (!agent && !chats) return background;
+  const top = props.state.routes[props.state.index];
+  const panel = agent ? detail.slice(agent.start) : [];
+  return (
+    <SpaceConversation
+      agent={agent}
+      fromChats={chats && agent?.start === 0}
+      visible={top?.name === "Thread" && top.key === panel.at(-1)?.key}
+      onBack={() => {
+        if (props.navigation.canGoBack()) props.navigation.goBack();
+        else props.navigation.dispatch(StackActions.replace("Home"));
+      }}
+      thread={cardStack(props, panel)}
+    >
+      {background}
+    </SpaceConversation>
+  );
+}
+
+function renderPresentations(
+  props: ViewProps,
+  presented: Route[],
+  base?: { route: Route; descriptor: Descriptor },
+) {
+  const overlays = partitionStackPresentations(presented, (route) => {
     return isPresentedRoute(props.descriptors[route.key]?.options);
   });
-  const routes = [baseRoute, ...overlays.map((group) => group[0]!)];
+  const routes = overlays.map((group) => group[0]!);
+  if (base) routes.unshift(base.route);
   return (
     <NativeStackView
       presentationEnvelope
@@ -561,22 +564,16 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
                 // Before iOS 26 the JS columns wrap this whole navigator in the content pane.
                 render: () => (
                   <PaneContext value={null}>
-                    <V5CardStackView
-                      {...props}
-                      state={{
-                        ...props.state,
-                        routes: group,
-                        index: group.length - 1,
-                        preloadedRoutes: [],
-                      }}
-                    />
+                    {renderCards(props, group, projectThreadConversation(group), false, (routes) =>
+                      cardStack(props, routes),
+                    )}
                   </PaneContext>
                 ),
               },
             ];
           }),
         ),
-        [baseRoute.key]: baseDescriptor,
+        ...(base ? { [base.route.key]: base.descriptor } : {}),
       }}
     />
   );

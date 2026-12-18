@@ -9,6 +9,7 @@ import {
   nativeWorkspacePopCount,
   projectStackPresentation,
   projectWorkspaceStack,
+  projectThreadConversation,
   partitionStackPresentations,
   reconcileStackScreens,
   type CollapsedSplitColumn,
@@ -93,6 +94,30 @@ describe("workspace presentation envelope", () => {
 });
 
 describe("workspace router projection", () => {
+  it("identifies linked conversations by their destination even when navigation reuses a route key", () => {
+    const linked = { ...thread, params: { environmentId: "one", threadId: "mcp:abc" } };
+    const switched = { ...linked, params: { ...linked.params, environmentId: "two" } };
+    const project = (route: typeof linked) =>
+      projectThreadConversation(projectWorkspaceStack(history([home, route]), () => false).detail);
+    expect(project(linked)).toEqual({ key: "one:mcp:abc", threadId: "mcp:abc", start: 0 });
+    expect(project(switched)).toEqual({ key: "two:mcp:abc", threadId: "mcp:abc", start: 0 });
+  });
+
+  it("keeps prior pages outside the conversation and follows a child through drill-down and back", () => {
+    const workflow = { key: "run", name: "WorkflowRun" };
+    const parent = { ...thread, params: { environmentId: "env", threadId: "parent" } };
+    const child = { ...thread, key: "child", params: { environmentId: "env", threadId: "child" } };
+    expect(projectThreadConversation([workflow, parent, child, files])).toEqual({
+      key: "env:child",
+      threadId: "child",
+      start: 1,
+    });
+    expect(projectThreadConversation([workflow, parent])?.key).toBe("env:parent");
+    expect(
+      projectThreadConversation([workflow, thread, { ...parent, params: { draft: {} } }]),
+    ).toBeNull();
+  });
+
   it("keeps workspace flows beside Home and restores them after a modal closes", () => {
     const draft = { key: "draft", name: "Thread", params: { draft: {} } };
     const modal = { key: "connect", name: "ConnectOnboarding" };

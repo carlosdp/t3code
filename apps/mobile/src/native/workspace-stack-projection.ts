@@ -1,3 +1,5 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { scopedThreadKey } from "../lib/scopedEntities";
 import type {
   NavigationState,
   ParamListBase,
@@ -30,6 +32,33 @@ export function projectWorkspaceStack(
     (route) => route.name !== "Home" && route.name !== "Settings",
   );
   return { primary, detail, overlays };
+}
+
+/** Notification links, restored routes and row taps all identify the same conversation. */
+export function projectThreadConversation(detail: readonly Route[]) {
+  let start: number | undefined;
+  let conversation = null;
+  for (const [index, route] of detail.entries()) {
+    if (route.name !== "Thread") continue;
+    const params = route.params as ReactNavigation.RootParamList["Thread"];
+    if (!params || params.draft) continue;
+    const environmentId = firstId(params.environmentId);
+    const threadId = firstId(params.threadId);
+    if (!environmentId || !threadId) continue;
+    // Keep pushed files and child threads in the same panel, following the newest scientist.
+    start ??= index;
+    conversation = {
+      start,
+      key: scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+      threadId,
+    };
+  }
+  return conversation;
+}
+
+function firstId(value: string | readonly string[] | undefined) {
+  const id = Array.isArray(value) ? value[0] : value;
+  return typeof id === "string" && id.trim() ? id : undefined;
 }
 
 /** Native callbacks can arrive after a JS pop or replace; those must not pop the next screen. */

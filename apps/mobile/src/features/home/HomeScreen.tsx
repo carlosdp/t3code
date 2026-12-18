@@ -61,6 +61,7 @@ import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
 } from "../../native/native-layout-metrics";
+import { SpaceConversationContext } from "../layout/space-conversation";
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
@@ -506,8 +507,10 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListShelfPreferences();
   const [section, setSection] = useState<ChatSection>("active");
   const [rendererFailed, setRendererFailed] = useState(false);
-  const supportsLabs =
-    Platform.OS === "ios" && !sidebarSurface && !boringSidebarEnabled && !rendererFailed;
+  const conversation = use(SpaceConversationContext);
+  const canRenderLabs = Platform.OS === "ios" && !sidebarSurface && !rendererFailed;
+  const supportsLabs = canRenderLabs && !boringSidebarEnabled;
+  const showingConversation = canRenderLabs && conversation !== null;
   const labList = supportsLabs && !hasSearchQuery;
   const activeSection = labList ? section : "active";
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
@@ -954,7 +957,7 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
-  if (!hasAnyThreads) {
+  if (!hasAnyThreads && !showingConversation) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
@@ -1216,17 +1219,17 @@ export function HomeScreen(props: HomeScreenProps) {
       {bottomNotice}
     </View>
   );
-  if (!supportsLabs) return nativeList;
+  if (!supportsLabs && !showingConversation) return nativeList;
   // Keep the same WebView and scroll position while search, selection or a shelf takes over.
   const { SpaceScreen } = require("../space/SpaceScreen") as typeof import("../space/SpaceScreen");
   return (
     <>
+      {nativeList}
       <SpaceScreen
         shown={showLabs}
         header={showLabs ? listHeader : null}
         onFailure={() => setRendererFailed(true)}
       />
-      {nativeList}
     </>
   );
 }

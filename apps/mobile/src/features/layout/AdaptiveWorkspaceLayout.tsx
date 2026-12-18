@@ -425,13 +425,29 @@ function AdaptiveWorkspaceLayoutContent(
   } | null>(null);
   // Without a column the inspector is a sheet, opened only on request for the route on top, and
   // shown again when that route returns to the top.
-  const [inspectorSheetRoute, setInspectorSheetRoute] = useState<string | null>(null);
+  const [inspectorSheetRoute, setInspectorSheetRoute] = useState<{
+    key: string;
+    threadPath: string | undefined;
+  } | null>(null);
+  // A notification can replace the thread without replacing its navigation key.
+  const threadPath =
+    Platform.OS === "ios" && props.workspaceRouteName === "Thread"
+      ? pathname.split("?", 1)[0]
+      : undefined;
+  if (
+    inspectorSheetRoute &&
+    inspectorSheetRoute.key === props.workspaceRouteKey &&
+    inspectorSheetRoute.threadPath !== threadPath
+  ) {
+    setInspectorSheetRoute(null);
+    setFileInspectorPreferredVisible(false);
+  }
   const inspectorSheetOpen =
     !fileInspector.supported &&
     !androidPage &&
     inspectorSheetRoute !== null &&
     workspaceInspector?.active === true &&
-    workspaceInspector.routeKey === inspectorSheetRoute;
+    workspaceInspector.routeKey === inspectorSheetRoute.key;
   const inspectorActive = workspaceInspector?.active ?? false;
   const panes = useMemo(
     () =>
@@ -542,7 +558,7 @@ function AdaptiveWorkspaceLayoutContent(
     }
     const state = rootStackState(navigation);
     const top = workspaceRoutesOf(state?.routes.slice(0, state.index + 1) ?? []).workspace.at(-1);
-    setInspectorSheetRoute(top?.key ?? null);
+    setInspectorSheetRoute(top ? { key: top.key, threadPath } : null);
   };
   const handleOpenFilesCommand = () => {
     const activeThread = parseActiveThreadPath(pathname);

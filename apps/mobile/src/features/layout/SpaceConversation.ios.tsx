@@ -1,4 +1,4 @@
-import { useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { use, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -49,15 +49,26 @@ function ConversationSurface({ children }: { readonly children: ReactNode }) {
   );
 }
 
+function StandaloneScene() {
+  const { SpaceScreen } = require("../space/SpaceScreen") as typeof import("../space/SpaceScreen");
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden style={StyleSheet.absoluteFill}>
+      <SpaceScreen shown header={null} />
+    </View>
+  );
+}
+
 export function SpaceConversation({
   children,
   agent,
+  fromChats,
   thread,
   visible,
   onBack,
 }: {
   readonly children: ReactNode;
-  readonly agent: string | null;
+  readonly agent: { readonly key: string; readonly threadId: string } | null;
+  readonly fromChats: boolean;
   readonly visible: boolean;
   readonly thread: ReactNode;
   readonly onBack: () => void;
@@ -68,7 +79,8 @@ export function SpaceConversation({
   const m = useMessages();
   const activity = use(NativeWorkspaceTabActivityContext);
   const rail = activity?.railCompose != null;
-  const label = m(WORKSPACE_TAB_LABELS.threads);
+  const gt = useGT();
+  const label = fromChats ? m(WORKSPACE_TAB_LABELS.threads) : gt`Back`;
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardState((state) => state.height);
   const usable = Math.max(1, width - insets.left - insets.right);
@@ -106,10 +118,10 @@ export function SpaceConversation({
       };
   const focus = agent
     ? {
-        key: agent,
+        key: agent.key,
+        threadId: agent.threadId,
         layout,
         visible,
-        onBack,
         sideWidth: wide ? 0 : Math.max(0, usable - actorLeft - actorWidth - 10),
         keyboardInset: Math.max(0, keyboard - inset),
       }
@@ -128,23 +140,35 @@ export function SpaceConversation({
           setSize({ width: next.width, height: next.height });
       }}
     >
+      <NativeWorkspaceTabActivityContext
+        value={
+          activity && rail && focus
+            ? {
+                ...activity,
+                railCompose: null,
+                conversationRole: "backdrop",
+                ...(focus.visible ? { railBack: { label, onPress: onBack } } : {}),
+              }
+            : activity
+        }
+      >
+        <SpaceConversationContext value={fromChats ? focus : null}>
+          <View
+            style={styles.root}
+            accessibilityElementsHidden={!!focus}
+            pointerEvents={focus ? "none" : "auto"}
+          >
+            {children}
+          </View>
+        </SpaceConversationContext>
+      </NativeWorkspaceTabActivityContext>
       <SpaceConversationContext value={focus}>
-        <NativeWorkspaceTabActivityContext
-          value={
-            activity && rail && focus
-              ? {
-                  ...activity,
-                  railCompose: null,
-                  conversationRole: "backdrop",
-                  ...(focus.visible ? { railBack: { label, onPress: onBack } } : {}),
-                }
-              : activity
-          }
-        >
-          {children}
-        </NativeWorkspaceTabActivityContext>
         {focus ? (
           <>
+            {!fromChats && <StandaloneScene />}
+            {visible && (
+              <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onBack} />
+            )}
             {!rail && (
               <Animated.View
                 exiting={FadeOut.duration(130).reduceMotion(ReduceMotion.System)}
@@ -159,6 +183,7 @@ export function SpaceConversation({
                 <Pressable
                   onPress={onBack}
                   accessibilityRole="button"
+                  accessibilityLabel={label}
                   hitSlop={6}
                   style={({ pressed }) => [styles.back, pressed && { opacity: 0.72 }]}
                 >

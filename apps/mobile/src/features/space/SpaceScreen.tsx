@@ -5,7 +5,7 @@ import spaceScript from "@t3tools/mobile-space-stream";
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import { useGT } from "gt-react-native";
 import { use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { Pressable, StatusBar, StyleSheet, View } from "react-native";
+import { StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { WebView } from "react-native-webview";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -149,13 +149,13 @@ function ActivityCallout({
 }
 
 export function SpaceScreen({
-  shown,
+  shown: showList,
   header,
   onFailure,
 }: {
   readonly shown: boolean;
   readonly header: ReactNode;
-  readonly onFailure: () => void;
+  readonly onFailure?: () => void;
 }) {
   const [headerHeight, setHeaderHeight] = useState(0);
   const top = useContentTopInset();
@@ -170,16 +170,19 @@ export function SpaceScreen({
   const focused = useIsFocused();
   const foreground = useAppActive();
   const conversation = use(SpaceConversationContext);
+  const shown = showList || conversation !== null;
+  if (conversation && menu) setMenu(null);
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const active = shown && (focused || conversation?.visible === true) && foreground && tabActive;
   const speaker = conversation && findMember(groups, conversation.key);
   const starting = status === "loading" && active && laidOut;
+  const backdrop = conversation && status !== "ready" ? "#fae6b9" : backgroundColor;
   const notice = useThreadUndoNotice();
   const [clearance, setClearance] = useState(0);
   const untitled = gt`Untitled thread`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A failed WebView must leave the native list and its thread actions reachable.
   useEffect(() => {
-    if (status === "error") onFailure();
+    if (status === "error") onFailure?.();
   }, [status, onFailure]);
   const presenting = active && !menu && status === "ready";
   const [arrived, setArrived] = useState<string | null>(null);
@@ -202,7 +205,7 @@ export function SpaceScreen({
     bottom: Math.max(notice ? clearance : 0, useWorkspaceTabControls()?.bottomClearance ?? 0),
   } satisfies Omit<SpaceSnapshot, "rooms" | "conversations">;
   // In close-up only the speaker's pose is visible. Back publishes the latest floor in one update.
-  const revision = conversation ? (speaker?.state ?? "idle") : groups;
+  const revision = conversation ? `${conversation.key}:${speaker?.state ?? "missing"}` : groups;
   const readGroups = useEffectEvent(() => groups);
   const published = useRef<{
     rooms: typeof groups;
@@ -251,7 +254,11 @@ export function SpaceScreen({
     web.current?.injectJavaScript(
       "T3SpaceStream.focus(" +
         (conversation
-          ? JSON.stringify(conversation.key) + "," + JSON.stringify(conversation.layout)
+          ? [
+              JSON.stringify(conversation.key),
+              JSON.stringify(conversation.layout),
+              leadAvatar(conversation.threadId),
+            ].join(",")
           : "null") +
         ");true;",
     );
@@ -265,22 +272,19 @@ export function SpaceScreen({
   }
   function open(params: { environmentId: string; threadId: string }) {
     setMenu(null);
+    setArrived(null);
     navigation.dispatch(StackActions.push("Thread", params));
   }
-  function openMember({ key, thread }: SpaceMember) {
-    setMenu(null);
-    setArrived(null);
-    navigation.dispatch(
-      StackActions.push("Thread", {
-        environmentId: thread.environmentId,
-        threadId: thread.id,
-        spaceAgent: key,
-      }),
-    );
+  function openMember({ thread }: SpaceMember) {
+    open({ environmentId: thread.environmentId, threadId: thread.id });
   }
   return (
     <View
-      style={shown ? styles.list : styles.hidden}
+      style={
+        shown
+          ? [showList ? styles.list : StyleSheet.absoluteFill, { backgroundColor: backdrop }]
+          : styles.hidden
+      }
       accessibilityElementsHidden={!shown}
       pointerEvents={shown ? "auto" : "none"}
       onLayout={({ nativeEvent: { layout } }) => {
@@ -302,7 +306,7 @@ export function SpaceScreen({
           bounces={false}
           contentInsetAdjustmentBehavior="never"
           setSupportMultipleWindows={false}
-          style={{ flex: 1, backgroundColor }}
+          style={{ flex: 1, backgroundColor: backdrop }}
           onLoad={() => {
             // Repeat the handshake if the inline scene's ready message was missed at launch.
             if (starting) web.current?.injectJavaScript("window.T3SpaceStream?.start();true;");
@@ -350,13 +354,6 @@ export function SpaceScreen({
           {header}
         </Animated.View>
       ) : null}
-      {conversation?.visible ? (
-        <Pressable
-          accessible={false}
-          style={StyleSheet.absoluteFill}
-          onPress={conversation.onBack}
-        />
-      ) : null}
       {conversation?.visible &&
       conversation.key === arrived &&
       speaker &&
@@ -371,7 +368,7 @@ export function SpaceScreen({
           layout={conversation.layout}
         />
       ) : null}
-      {status === "loading" ? (
+      {status === "loading" && !conversation ? (
         <View pointerEvents="none" style={styles.center}>
           <AppActivityIndicator />
         </View>
@@ -391,7 +388,7 @@ export function SpaceScreen({
           }}
         />
       ) : null}
-      {shown && notice ? (
+      {shown && !conversation && notice ? (
         <ThreadUndoNotice
           visible={focused && active}
           onOpenThread={open}
@@ -402,7 +399,7 @@ export function SpaceScreen({
   );
 }
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor },
+  list: { flex: 1 },
   hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
   callout: {
     maxWidth: "100%",
