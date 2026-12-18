@@ -31,6 +31,8 @@ export function ThreadListFilters(props: {
   readonly onToggleSelectionMode?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
   readonly gutter: number;
+  /** In the full-width lab header only the ends of the scroll content need safe-area padding. */
+  readonly sideInsets: { readonly left: number; readonly right: number } | null;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -57,7 +59,13 @@ export function ThreadListFilters(props: {
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
-      contentContainerStyle={{ paddingHorizontal: 20, minHeight: 44, alignItems: "center", gap: 8 }}
+      contentContainerStyle={{
+        paddingLeft: 20 + (props.sideInsets?.left ?? 0),
+        paddingRight: 20 + (props.sideInsets?.right ?? 0),
+        minHeight: 44,
+        alignItems: "center",
+        gap: 8,
+      }}
     >
       <WorkspaceConnectionTitle
         brand={null}

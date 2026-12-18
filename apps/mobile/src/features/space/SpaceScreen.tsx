@@ -370,7 +370,7 @@ export function SpaceScreen({
         <Animated.View
           entering={arrived ? restoreFilters : undefined}
           exiting={hideFilters}
-          style={{ position: "absolute", top, left, right, overflow: "hidden" }}
+          style={{ position: "absolute", top, left: 0, right: 0, overflow: "hidden" }}
           onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
         >
           {header}

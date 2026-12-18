@@ -1061,6 +1061,7 @@ export function HomeScreen(props: HomeScreenProps) {
             ) : null
           }
           gutter={sidebarSurface ? 8 : 0}
+          sideInsets={showLabs ? insets : null}
           environments={props.environments}
           projects={pickableProjectGroups(
             sortHomeProjectScopes({
