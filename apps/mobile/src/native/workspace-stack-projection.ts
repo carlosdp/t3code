@@ -1,4 +1,5 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { newTaskFlowKey } from "../features/threads/thread-route-state";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import type {
   NavigationState,
@@ -34,14 +35,24 @@ export function projectWorkspaceStack(
   return { primary, detail, overlays };
 }
 
-/** Notification links, restored routes and row taps all identify the same conversation. */
+export function isConversationRoute(name: string) {
+  return name === "Thread" || name === "ThreadInspectorFullscreen";
+}
+
+/** Keep the same native card in the panel as the draft becomes a live thread. */
 export function projectThreadConversation(detail: readonly Route[]) {
   let start: number | undefined;
   let conversation = null;
   for (const [index, route] of detail.entries()) {
-    if (route.name !== "Thread") continue;
+    if (!isConversationRoute(route.name)) continue;
     const params = route.params as ReactNavigation.RootParamList["Thread"];
-    if (!params || params.draft) continue;
+    if (!params) continue;
+    const draft = newTaskFlowKey(route);
+    if (draft) {
+      start ??= index;
+      conversation = { start, key: draft, threadId: null };
+      continue;
+    }
     const environmentId = firstId(params.environmentId);
     const threadId = firstId(params.threadId);
     if (!environmentId || !threadId) continue;

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { uuidv4 } from "../../lib/uuid";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
@@ -50,7 +51,7 @@ export function DraftThreadHeader(props: {
   return (
     <ThreadHeader
       draft
-      title={gt`New thread`}
+      title={Platform.OS === "ios" ? gt`Hire an agent` : gt`New thread`}
       subtitle=""
       hasThreadCwd={props.cwd !== null}
       cwd={props.cwd}

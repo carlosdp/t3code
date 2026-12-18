@@ -113,9 +113,24 @@ describe("workspace router projection", () => {
       start: 1,
     });
     expect(projectThreadConversation([workflow, parent])?.key).toBe("env:parent");
-    expect(
-      projectThreadConversation([workflow, thread, { ...parent, params: { draft: {} } }]),
-    ).toBeNull();
+    expect(projectThreadConversation([workflow, thread])).toBeNull();
+  });
+
+  it("keeps drafts, picker screens and the submitted thread in one conversation stack", () => {
+    const draft = { ...thread, params: { draft: { requestId: "first" } } };
+    const picker = { key: "picker", name: "NewTaskProject" };
+    const hiring = projectThreadConversation([draft, picker]);
+    expect(hiring).toMatchObject({ start: 0, threadId: null });
+    const next = { ...draft, params: { draft: { requestId: "second" } } };
+    expect(projectThreadConversation([next])?.key).not.toBe(hiring?.key);
+    const sent = { ...draft, params: { draft: undefined, environmentId: "env", threadId: "sent" } };
+    expect(projectThreadConversation([sent])).toEqual({
+      start: 0,
+      key: "env:sent",
+      threadId: "sent",
+    });
+    const inspector = { ...sent, name: "ThreadInspectorFullscreen" };
+    expect(projectThreadConversation([inspector])).toEqual(projectThreadConversation([sent]));
   });
 
   it("keeps workspace flows beside Home and restores them after a modal closes", () => {

@@ -20,6 +20,7 @@ import Animated, {
   ReduceMotion,
   ZoomIn,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
@@ -158,16 +159,18 @@ export function SpaceMenu(props: {
 
   const top = useContentTopInset();
   const bottom = useWorkspaceTabControls()?.bottomClearance ?? 0;
-  const available = bounds.height - top - bottom;
+  const { left, right } = useSafeAreaInsets();
+  const availableWidth = bounds.width - left - right;
+  const availableHeight = bounds.height - top - bottom;
   const { fontScale } = useWindowDimensions();
   const scale = Math.max(1, fontScale);
-  const width = Math.min(244 * scale, bounds.width - 24);
+  const width = Math.min(244 * scale, availableWidth - 24);
   const stackTime = width < 230 * scale;
   const rowHeight = Math.max(49, Math.ceil(40 * scale));
   const headerHeight = rowHeight + 5;
   const height = Math.min(
     headerHeight + rowHeight * (rows.length + (more ? 1 : 0)) + 12,
-    available - 24,
+    availableHeight - 24,
   );
   const goBack = () => setPage("main");
   return (
@@ -195,8 +198,8 @@ export function SpaceMenu(props: {
             {
               width,
               height,
-              left: centeredAt(props.anchor.x, width, bounds.width),
-              top: top + centeredAt(props.anchor.y - top, height, available),
+              left: left + centeredAt(props.anchor.x - left, width, availableWidth),
+              top: top + centeredAt(props.anchor.y - top, height, availableHeight),
             },
           ]}
         >

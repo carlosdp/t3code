@@ -6,23 +6,11 @@ import { Atom } from "effect/reactivity";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
-import {
-  draftRouteIdentity,
-  isDraftThreadRoute,
-  type NewTaskDraftRouteParams,
-} from "./thread-route-state";
+import { isDraftThreadRoute, newTaskFlowKey } from "./thread-route-state";
+export { newTaskFlowKey };
 
 /** The flow a provider serves while no draft route is on the stack. */
 export const INACTIVE_FLOW_KEY = "inactive";
-
-/** The flow key for a draft Thread route: its key plus the draft it opened. */
-export function newTaskFlowKey(route: {
-  readonly key: string;
-  readonly params?: object;
-}): string | undefined {
-  const draft = (route.params as { draft?: NewTaskDraftRouteParams } | undefined)?.draft;
-  return draft ? `${route.key}:${draftRouteIdentity(draft)}` : undefined;
-}
 
 export interface NewTaskFlowState {
   readonly environmentId: EnvironmentId | null;

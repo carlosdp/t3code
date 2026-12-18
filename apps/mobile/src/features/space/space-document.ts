@@ -5,6 +5,7 @@ export interface SpaceAgent {
   readonly activity?: string;
 }
 export interface SpaceFocusLayout {
+  readonly hiring?: string;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -83,13 +84,13 @@ body{margin:0;font-family:-apple-system,system-ui,sans-serif;color:#1b2334;overf
 #honey{position:fixed;inset:0;opacity:0;background:radial-gradient(ellipse at 16% 58%,#fff5ca66,#fff0c2ae 33%,#f5cf95d9 83%),linear-gradient(126deg,#ffeeb5c9,#cca27abb)}
 #scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:none;overflow-anchor:none;touch-action:pan-y}
 #floor{position:relative;padding-top:12px;overflow:clip;isolation:isolate}
-#empty{position:absolute;inset:0;align-content:center;text-align:center;color:#647185;padding:32px}
+#empty{position:absolute;inset:0 var(--end) 0 var(--start);align-content:center;text-align:center;color:#647185;padding:32px}
 canvas{position:absolute;top:0;left:0;pointer-events:none;z-index:1;transform-origin:0 0}
 button{color:inherit;padding:0;border:none;background:transparent;font:inherit;text-align:left;cursor:pointer;touch-action:pan-y}
 [hidden]{display:none!important}
-.row{position:relative;contain:style}
+.row{position:relative;contain:style;pointer-events:none}
 .row::before{content:"";position:absolute;inset:4px calc(var(--end) + 9px) 4px calc(var(--start) + 9px);background:linear-gradient(100deg,white 45%,color-mix(in srgb,var(--wash) 48%, white));border-radius:22px;box-shadow:0 1px 3px #34465113}
-.open{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;position:relative;padding-top:14px;width:100%;padding-left:calc(var(--start) + 22px);contain:layout style;gap:7px}
+.open{display:flex;pointer-events:auto;flex-direction:column;justify-content:center;align-items:flex-start;position:relative;padding-top:14px;margin-left:var(--start);width:calc(100% - var(--start) - var(--end));padding-left:22px;contain:layout style;gap:7px}
 .open:active{background:#6577960c}
 .title{max-width:100%;font-size:17px;line-height:20px;font-weight:640;letter-spacing:-.36px;overflow-wrap:anywhere;white-space:pre-line;text-wrap:pretty}
 .meta,.project,.machine,.time{display:flex;align-items:center;min-width:0}
@@ -107,7 +108,7 @@ button{color:inherit;padding:0;border:none;background:transparent;font:inherit;t
 .wide .machine{flex:0 1 auto}
 .wide .open{gap:9px}
 .wide .time::before{content:"";height:3px;width:3px;border-radius:50%;background:#a3adbb;margin-right:4px}
-.more{position:absolute;right:calc(var(--end) + 9px);top:4px;z-index:3;height:44px;width:44px;color:#637082;display:grid;place-content:center;border-radius:50%}
+.more{pointer-events:auto;position:absolute;right:calc(var(--end) + 9px);top:4px;z-index:3;height:44px;width:44px;color:#637082;display:grid;place-content:center;border-radius:50%}
 .more path{stroke-width:3.3}
 .narrow .project{flex-basis:100%}
 .narrow .machine{flex:0 1 auto;max-width:calc(100% - 38px)}

@@ -7,6 +7,7 @@ import { useGT } from "gt-react-native";
 import { use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -15,6 +16,7 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { environmentThreadDetails } from "../../state/threads";
+import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadUndoNotice } from "../home/thread-undo-notice";
@@ -158,7 +160,9 @@ export function SpaceScreen({
   readonly onFailure?: () => void;
 }) {
   const [headerHeight, setHeaderHeight] = useState(0);
-  const top = useContentTopInset();
+  const measuredTop = useContentTopInset();
+  const { left, right } = useSafeAreaInsets();
+  const safeTop = useNativeLayoutMetrics()?.safeArea.top ?? 0;
   const navigation = useNavigation();
   const gt = useGT();
   const web = useRef<WebView<object>>(null);
@@ -170,6 +174,11 @@ export function SpaceScreen({
   const focused = useIsFocused();
   const foreground = useAppActive();
   const conversation = use(SpaceConversationContext);
+  // Hiding the native bar temporarily removes its inset. Keep the scrolled list at its
+  // original height until the bar is measured again, especially at the end of the list.
+  const [listTop, setListTop] = useState(measuredTop);
+  if (!conversation && measuredTop > safeTop && listTop !== measuredTop) setListTop(measuredTop);
+  const top = header ? listTop || measuredTop : 0;
   const shown = showList || conversation !== null;
   if (conversation && menu) setMenu(null);
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
@@ -202,6 +211,8 @@ export function SpaceScreen({
     menuLabel: gt`Thread actions`,
     emptyLabel: gt`No active threads`,
     top: top + headerHeight,
+    left,
+    right,
     bottom: Math.max(notice ? clearance : 0, useWorkspaceTabControls()?.bottomClearance ?? 0),
   } satisfies Omit<SpaceSnapshot, "rooms" | "conversations">;
   // In close-up only the speaker's pose is visible. Back publishes the latest floor in one update.
@@ -348,7 +359,7 @@ export function SpaceScreen({
         <Animated.View
           entering={arrived ? restoreFilters : undefined}
           exiting={hideFilters}
-          style={{ position: "absolute", top, left: 0, right: 0, overflow: "hidden" }}
+          style={{ position: "absolute", top, left, right, overflow: "hidden" }}
           onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
         >
           {header}
@@ -389,11 +400,13 @@ export function SpaceScreen({
         />
       ) : null}
       {shown && !conversation && notice ? (
-        <ThreadUndoNotice
-          visible={focused && active}
-          onOpenThread={open}
-          onClearanceChange={setClearance}
-        />
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { left, right }]}>
+          <ThreadUndoNotice
+            visible={focused && active}
+            onOpenThread={open}
+            onClearanceChange={setClearance}
+          />
+        </View>
       ) : null}
     </View>
   );

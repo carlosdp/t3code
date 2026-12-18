@@ -11,6 +11,7 @@ import { use } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScopedVariables } from "uniwind";
 
 import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
 import { HeaderItemsWidthContext } from "../../../native/header-items-width";
@@ -26,9 +27,10 @@ import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
-import { SpaceConversationContext } from "../space-conversation";
+import { SpaceConversationContext, SpaceListContext } from "../space-conversation";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
+import { useAppearancePreferences } from "../../settings/appearance/AppearancePreferencesProvider";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import {
@@ -112,7 +114,6 @@ function WorkspaceRootContent() {
     (layout.usesSplitView ||
       deviceType === "pad" ||
       (nativeMetrics !== null && nativeMetrics.verticalBarEdge !== "none"));
-  const width = columnMetrics?.width ?? windowWidth;
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
   const workspace = useWorkspaceTabs()!;
@@ -122,13 +123,25 @@ function WorkspaceRootContent() {
   const settingsOpen = workspace.settingsOpen;
   const conversation = use(SpaceConversationContext) !== null;
   const activity = use(NativeWorkspaceTabActivityContext);
+  const labList = use(SpaceListContext)?.shown && activity?.active;
+  const safeArea = columnMetrics?.safeArea ?? insets;
+  const width =
+    (columnMetrics?.width ?? windowWidth) - (labList ? safeArea.left + safeArea.right : 0);
+  const { themeVariablesByAppearance } = useAppearancePreferences();
   const headerOnly = activity?.headerOnly === true;
-  const renderHeaderTitle = () => (
-    <WorkspaceRootTitle
-      columnWidth={width}
-      onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
-    />
-  );
+  const renderHeaderTitle = () => {
+    const title = (
+      <WorkspaceRootTitle
+        columnWidth={width}
+        onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+      />
+    );
+    return labList && NATIVE_LIQUID_GLASS_SUPPORTED ? (
+      <ScopedVariables variables={themeVariablesByAppearance.light}>{title}</ScopedVariables>
+    ) : (
+      title
+    );
+  };
   const tab = state.tabs[settingsOpen ? "settings" : state.selectedTab];
   const bottomClearance =
     layout.variant === "medium" && !workspaceUsesColumns(state.selectedTab)
@@ -171,6 +184,7 @@ function WorkspaceRootContent() {
             sidebarNavigation,
             enabled.length,
             conversation,
+            labList,
           ]}
           options={{
             title: conversation
@@ -181,7 +195,8 @@ function WorkspaceRootContent() {
                   ? m(TAB_TITLES[state.selectedTab])
                   : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
             headerShown: !conversation,
-            nativeContentInsetHorizontally: !conversation,
+            // The lab WebView insets its rows and keeps one full-width canvas through the walk.
+            nativeContentInsetHorizontally: !conversation && !labList,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED
               ? { backgroundColor: "transparent" }

@@ -25,6 +25,7 @@ export function ListFilterMenu(props: {
         accessibilityRole="button"
         accessibilityLabel={props.accessibilityLabel}
         accessibilityState={{ selected: Boolean(props.active) }}
+        className="ios:min-h-[44px] ios:justify-center"
         hitSlop={6}
       >
         <Chip

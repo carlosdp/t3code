@@ -61,7 +61,7 @@ import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
 } from "../../native/native-layout-metrics";
-import { SpaceConversationContext } from "../layout/space-conversation";
+import { SpaceConversationContext, SpaceListContext } from "../layout/space-conversation";
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
@@ -925,6 +925,13 @@ export function HomeScreen(props: HomeScreenProps) {
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
   const showLabs = labList && activeSection === "active" && !selectionMode;
+  const setLabsShown = use(SpaceListContext)?.setShown;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tell the native status bar and column which backdrop is actually mounted in the active tab
+  useLayoutEffect(() => {
+    if (!setLabsShown || !tabActive || !showLabs || !hasAnyThreads) return;
+    setLabsShown(true);
+    return () => setLabsShown(false);
+  }, [setLabsShown, tabActive, showLabs, hasAnyThreads]);
   const hasRowsToLayOut = !showLabs && props.visible && hasAnyThreads && threadListItems.length > 0;
   // Until the sidebar column measures itself, Home lays out with the screen's insets (the unfolded
   // Duo's bar edge), then jumps. The column reports presented only after that, so check the tab.

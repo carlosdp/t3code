@@ -292,7 +292,6 @@ const benchSpacing = 78;
 // Group the scientists horizontally. A second bench keeps large teams individually tappable.
 function arrange(
   row: Row,
-  width: number,
   right: number,
   available: number,
   wide: boolean,
@@ -321,7 +320,7 @@ function arrange(
   if (row.openMinH !== labHeight) os.minHeight = (row.openMinH = labHeight) + "px";
   const padBottom = extraLine ? labHeight + 12 : 14;
   if (row.openPadBottom !== padBottom) os.paddingBottom = (row.openPadBottom = padBottom) + "px";
-  const padRight = width - (extraLine ? right - 36 : start - 8);
+  const padRight = 22 + (extraLine ? 36 : labWidth + 8);
   if (row.openPadRight !== padRight) os.paddingRight = (row.openPadRight = padRight) + "px";
   row.extraLine = extraLine;
   row.labHeight = labHeight;
@@ -539,6 +538,8 @@ function makeScene() {
       packed: false,
       placedGen: -1,
       placedTop: NaN,
+      // Only this team keeps moving while the floor is frozen in the conversation backdrop.
+      dialogueTime: 0,
     };
     mounted.set(row, model);
     place(row, model);
@@ -690,7 +691,7 @@ function makeScene() {
     }
     applyNonSizingViewport();
     for (let i = 0; i < ordered.length; i++) {
-      arrange(ordered[i]!, width, right, available, wide, summaries);
+      arrange(ordered[i]!, right, available, wide, summaries);
     }
     for (let i = 0; i < ordered.length; i++) {
       const row = ordered[i]!;
@@ -711,7 +712,7 @@ function makeScene() {
     for (let i = 0; i < targets.length; i++) {
       const row = targets[i]!;
       if (!row.layoutDirty || !rows.has(row.room.key)) continue;
-      arrange(row, width, layoutRight, layoutAvailable, layoutWide, summaries);
+      arrange(row, layoutRight, layoutAvailable, layoutWide, summaries);
       if (mounted.has(row)) anyDirtyMounted = true;
     }
     let anyHeightChanged = false;
@@ -1002,6 +1003,7 @@ function makeScene() {
   function drawRow(row: Row, model: ReturnType<typeof mount>, t: number) {
     const { root, team, lab } = model;
     root.position.set(-width / 2, 0, (row.top - renderTop - bufferHeight / 2) / depth);
+    const clock = time + model.dialogueTime;
     lab.update(time);
     const exit = row.departure ? t - row.departure.start : -1;
     if (exit >= 0) {
@@ -1063,7 +1065,7 @@ function makeScene() {
       }
       actor.site.position.set(x, 0, y / depth);
       actor.site.scale.setScalar(slot.size);
-      const sleep = actor.pose(time, pose, facing, person.seed, person.reset);
+      const sleep = actor.pose(clock, pose, facing, person.seed, person.reset);
       person.reset = false;
       if (sleep > 0.75 && pose === "idle") {
         label = "zZ";
@@ -1109,14 +1111,15 @@ function makeScene() {
     return row;
   }
 
-  function enter(row: Row, index: number, key: string, box: SpaceFocusLayout) {
+  function enter(row: Row, index: number, key: string, box: SpaceFocusLayout, returning = false) {
     const top = scroll.scrollTop;
     const detached = !rows.has(row.room.key);
     const model =
       mounted.get(row) ?? mount(row, detached ? document.createDocumentFragment() : people);
     scroll.inert = true;
     const source = row.slots[index]!;
-    scroll.style.transformOrigin = source.x + "px " + (row.top + source.y - top) + "px";
+    const feet = row.top + source.y - top;
+    scroll.style.transformOrigin = source.x + "px " + feet + "px";
     path.style.transformOrigin = source.x + "px 50%";
     row.container.classList.add("following");
     for (const {
@@ -1125,13 +1128,16 @@ function makeScene() {
     } of model.team) {
       stage.world.add(actor.site, desk);
       actor.site.visible = desk.visible = false;
-      button.style.visibility = "hidden";
+      // Fade the bubbles like the caption; the actors leave the row with them.
+      if (!snapshot.reduced) button.style.transition = "opacity .13s";
+      button.style.opacity = "0";
     }
 
     // Freeze only the scenery. The same actors run from the row all the way into Honey.
     let still: HTMLCanvasElement | undefined;
-    const sourceY = snapshot.top + row.top + source.y - top;
-    const fromRow = !detached && Number.isFinite(renderTop) && sourceY >= 0 && sourceY <= height;
+    // Measure in the scroll box, which starts below the header. Any visible part of the actor runs.
+    const reach = source.size * (index ? 61 : 78);
+    const fromRow = !detached && Number.isFinite(renderTop) && feet > 0 && feet - reach < height;
     if (!snapshot.reduced && fromRow) {
       const hidden: Group3D[] = [];
       if (visits.size === 0) {
@@ -1170,8 +1176,13 @@ function makeScene() {
       stage.draw();
       for (let i = 0; i < hidden.length; i++) hidden[i]!.visible = true;
       still = document.createElement("canvas");
-      still.width = width;
-      still.height = height;
+      // Match the WebGL backing store so the frozen scenery stays as sharp as the live floor.
+      const dprX = bufferWidth > 0 ? canvas.width / bufferWidth : 1;
+      const dprY = bufferHeight > 0 ? canvas.height / bufferHeight : 1;
+      still.width = Math.round(width * dprX);
+      still.height = Math.round(height * dprY);
+      still.style.width = width + "px";
+      still.style.height = height + "px";
       still.style.transform = "translate3d(0," + top + "px,0)";
       const ctx = still.getContext("2d");
       if (ctx && bufferWidth > 0 && bufferHeight > 0) {
@@ -1179,8 +1190,7 @@ function makeScene() {
         const sh = Math.min(bufferHeight, top + height - renderTop) - sy;
         const sw = Math.min(width, bufferWidth);
         if (sh > 0 && sw > 0) {
-          const dprX = canvas.width / bufferWidth;
-          const dprY = canvas.height / bufferHeight;
+          ctx.scale(dprX, dprY);
           ctx.drawImage(
             canvas,
             0,
@@ -1198,19 +1208,22 @@ function makeScene() {
     }
     labs.visible = false;
     document.body.append(canvas);
-    return {
+    const view = {
       row,
       index,
       key,
       model,
       layout: box,
-      originY: snapshot.top + row.top - top,
+      hire: null as { from: SpaceFocusLayout; start: number } | null,
+      lift: null as { from: number; start: number; duration: number } | null,
+      feetY: box.y + box.height * 0.76,
+      originY: (appliedTop || 0) + feet - source.y,
       state: row.room.agents[index]!.state,
       detached,
       fromRow,
-      progress: fromRow ? 0 : duration,
+      progress: fromRow && !returning ? 0 : duration,
       arrived: false,
-      returning: false,
+      returning,
       last: seconds(),
       still,
       snapshot,
@@ -1228,6 +1241,10 @@ function makeScene() {
       transitW: 0,
       transitH: 0,
     };
+    // Draw the hero in the same task that moves the canvas, so no stale frame reaches the screen.
+    lastCanvasTop = NaN;
+    drawDialogue(view);
+    return view;
   }
 
   function ramp(t: number) {
@@ -1238,8 +1255,16 @@ function makeScene() {
     const { row, index, layout: box, originY, progress: p } = view;
     const source = row.slots[index]!;
     const y0 = originY + source.y;
-    const targetX = box.x + box.width * 0.5;
-    const targetY = box.y + box.height * 0.76;
+    const hire = view.hire;
+    const step = hire && !snapshot.reduced ? go(seconds() - hire.start, 0, 0.54) : 1;
+    if (step === 1) view.hire = null;
+    const from = hire?.from ?? box;
+    const targetX = mix(from.x + from.width * 0.5, box.x + box.width * 0.5, step);
+    const lift = view.lift;
+    const raised = lift && !snapshot.reduced ? go(seconds() - lift.start, 0, lift.duration) : 1;
+    if (raised === 1) view.lift = null;
+    const targetY = mix(lift?.from ?? view.feetY, box.y + box.height * 0.76, raised);
+    view.feetY = targetY;
     const focal = Math.max(0.01, Math.min(box.width / 131, box.height / 125));
     const compact = p === duration;
     const compactW = Math.ceil(focal * 158);
@@ -1404,13 +1429,13 @@ function makeScene() {
         path.style.transform =
           "translate3d(" + -camera + "px," + (y0 + dy - 27) + "px,0) scale(" + lens + ")";
       }
-      if (compact) {
+      if (compact && !view.returning && !view.hire) {
         view.arrived = true;
         post({ type: "arrived", key: view.key });
       }
     }
-    const running = p > 0.02 && p < 0.765;
-    const direction = view.returning ? -1 : 1;
+    const running = (p > 0.02 && p < 0.765) || (hire && step < 0.94);
+    const direction = view.returning || hire ? -1 : 1;
     const halfW = w * 0.5;
     const halfH = h * 0.5;
     const baseDesk = go(p, 0.155, 0.01);
@@ -1437,15 +1462,17 @@ function makeScene() {
       actor.site.scale.setScalar(size);
       const facing = state === "attention" || state === "done" ? 0 : -0.45;
       actor.pose(
-        time,
-        running ? "run" : state,
-        running ? direction * 1.43 : facing,
+        time + view.model.dialogueTime,
+        running ? "run" : box.hiring ? "talk" : state,
+        running ? direction * 1.43 : box.hiring ? 0.12 : facing,
         person.seed,
         person.reset || snapshot.reduced,
-        (direction * distance) / (slot.size * actor.size),
+        hire
+          ? (targetX - from.x - from.width / 2) / (size * actor.size)
+          : (direction * distance) / (slot.size * actor.size),
       );
       person.reset = false;
-      const deskScale = baseDesk + (selected ? arriveDesk : 0);
+      const deskScale = baseDesk + (selected ? arriveDesk * go(step, 0.86, 1) : 0);
       desk.visible = state !== "idle" && deskScale > 0.001;
       if (desk.visible) {
         desk.position.copy(actor.site.position);
@@ -1467,7 +1494,7 @@ function makeScene() {
     } of model.team) {
       model.root.add(actor.site, desk);
       actor.site.visible = true;
-      button.style.visibility = "";
+      button.style.opacity = "";
     }
     row.container.classList.remove("following");
     if (view.detached) unmount(row);
@@ -1504,7 +1531,9 @@ function makeScene() {
     frame = 0;
     if (!active || document.hidden || !snapshot) return;
     const t = ms / 1000;
-    const moving = dialogue && (dialogue.progress < duration || dialogue.returning);
+    const moving =
+      dialogue &&
+      (dialogue.progress < duration || dialogue.returning || dialogue.hire || dialogue.lift);
     let top = scroll.scrollTop;
     const recenter =
       !dialogue && (!Number.isFinite(renderTop) || Math.abs(renderTop + pad - top) > pad * 0.43);
@@ -1512,7 +1541,7 @@ function makeScene() {
       requestTick();
       return;
     }
-    time = snapshot.reduced ? 0 : time + Math.min(0.1, Math.max(0, t - last));
+    const step = snapshot.reduced ? 0 : Math.min(0.1, Math.max(0, t - last));
     dirty = false;
     last = t;
     if (dialogue) {
@@ -1533,9 +1562,11 @@ function makeScene() {
       }
     }
     if (dialogue) {
+      dialogue.model.dialogueTime += step;
       lastCanvasTop = NaN;
       drawDialogue(dialogue);
     } else {
+      time += step;
       if (departing.size > 0) {
         let removed = false;
         for (const row of departing) {
@@ -1609,6 +1640,12 @@ function makeScene() {
     dirty = true;
     requestTick();
   }
+  function drawFloor() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    dirty = true;
+    tick(performance.now());
+  }
   scroll.addEventListener("scroll", requestTick, { passive: true });
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("resize", () => {
@@ -1634,7 +1671,9 @@ function makeScene() {
         if (
           focused.detached &&
           !focused.returning &&
-          next.rooms.some((room) => room.agents.some((a) => a.key === focused.key))
+          next.rooms.some(
+            (room) => room.key !== focused.key && room.agents.some((a) => a.key === focused.key),
+          )
         ) {
           hideHero();
           const ref = agents.get(focused.key);
@@ -1643,7 +1682,7 @@ function makeScene() {
           return;
         }
         const agent = next.rooms
-          .find((r) => r.key === focused.row.room.key)
+          .find((r) => r.key === (focused.detached ? focused.key : focused.row.room.key))
           ?.agents.find((a) => a.key === focused.key);
         if (agent && focused.state !== agent.state) {
           focused.state = agent.state;
@@ -1687,15 +1726,53 @@ function makeScene() {
     },
     focus(key: string | null, box?: SpaceFocusLayout, avatar = 0) {
       if (!key || !box) {
-        if (!dialogue || dialogue.returning) return;
-        dialogue.returning = true;
+        const view = dialogue;
+        if (!view || view.returning) return;
+        // Honey hides the whole floor, so rebuild it unseen and run back to the list as it is now.
+        if (
+          view.arrived &&
+          !snapshot.reduced &&
+          snapshot.rooms.some((room) => room.agents.some((a) => a.key === view.key))
+        ) {
+          hideHero();
+          drawFloor();
+          const ref = agents.get(view.key);
+          if (ref) dialogue = enter(ref.row, ref.index, view.key, view.layout, true);
+        } else {
+          view.returning = true;
+          view.arrived = false;
+          view.last = seconds();
+        }
+      } else if (
+        dialogue?.layout.hiring &&
+        !box.hiring &&
+        key.endsWith(":" + dialogue.layout.hiring)
+      ) {
+        // Submission promotes the existing draft. Keep its scientist and walk into the reading lane.
+        dialogue.hire = { from: dialogue.layout, start: seconds() };
+        dialogue.lift = { from: dialogue.feetY, start: dialogue.hire.start, duration: 0.54 };
+        dialogue.layout = box;
+        dialogue.key = key;
+        dialogue.state =
+          snapshot.rooms.find((room) => room.key === key)?.agents[0]?.state ?? "idle";
         dialogue.arrived = false;
-        dialogue.last = seconds();
+        dialogue.returning = false;
       } else if (dialogue?.key === key) {
+        // The keyboard reports its final height in one update, sometimes halfway through hiring.
+        if (
+          dialogue.progress === duration &&
+          dialogue.layout.height !== box.height &&
+          !snapshot.reduced
+        ) {
+          dialogue.lift = { from: dialogue.feetY, start: seconds(), duration: 0.28 };
+        }
         dialogue.layout = box;
         dialogue.returning = false;
       } else {
+        const switching = dialogue !== null;
         hideHero();
+        // An update in this task can leave its layout undrawn. Draw it so the actor can leave its row.
+        if (!switching && !Number.isFinite(renderTop)) drawFloor();
         const ref = agents.get(key);
         dialogue = enter(ref?.row ?? detachedRow(key, avatar), ref?.index ?? 0, key, box);
       }

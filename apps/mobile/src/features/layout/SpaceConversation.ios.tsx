@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -8,6 +10,7 @@ import Animated, {
   FadeInRight,
   FadeOut,
   FadeOutRight,
+  LinearTransition,
   ReduceMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,8 +26,13 @@ import {
   WorkspaceContentWidthContext,
   WorkspaceSettledContentWidthContext,
 } from "./workspace-content-width";
+import { draftCommandMetadata } from "../../lib/commandMetadata";
 import { SpaceConversationContext } from "./space-conversation";
 
+const noDraft = Atom.make(null);
+const stepAside = LinearTransition.duration(540)
+  .easing(Easing.bezier(0.42, 0, 0.58, 1))
+  .reduceMotion(ReduceMotion.System);
 const fade = FadeIn.delay(742).duration(160).reduceMotion(ReduceMotion.System);
 const cream = "#fff0ce";
 const cocoa = "#58351e";
@@ -52,9 +60,14 @@ function ConversationSurface({ children }: { readonly children: ReactNode }) {
 function StandaloneScene() {
   const { SpaceScreen } = require("../space/SpaceScreen") as typeof import("../space/SpaceScreen");
   return (
-    <View pointerEvents="none" accessibilityElementsHidden style={StyleSheet.absoluteFill}>
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      style={StyleSheet.absoluteFill}
+      exiting={FadeOut.duration(300).reduceMotion(ReduceMotion.System)}
+    >
       <SpaceScreen shown header={null} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -67,12 +80,13 @@ export function SpaceConversation({
   onBack,
 }: {
   readonly children: ReactNode;
-  readonly agent: { readonly key: string; readonly threadId: string } | null;
+  readonly agent: { readonly key: string; readonly threadId: string | null } | null;
   readonly fromChats: boolean;
   readonly visible: boolean;
   readonly thread: ReactNode;
   readonly onBack: () => void;
 }) {
+  const draft = useAtomValue(agent?.threadId === null ? draftCommandMetadata(agent.key) : noDraft);
   const window = useWindowDimensions();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const { width, height } = size ?? window;
@@ -89,7 +103,8 @@ export function SpaceConversation({
   const top = Math.max(8, insets.top);
   const lane = Math.round(Math.min(usable * 0.21, 270));
   const strip = Math.round(Math.min(120, Math.max(84, height * 0.14)));
-  const left = insets.left + (wide ? lane : inset);
+  const stageWidth = draft && wide ? Math.min(Math.round(usable * 0.38), usable - 398) : lane;
+  const left = insets.left + (wide ? stageWidth : inset);
   const right = inset + insets.right;
   // Let the team start running before the bubble follows, clearing its tail and shadow.
   const offscreen = { opacity: 0.88, translateX: width - left + 32 };
@@ -107,25 +122,35 @@ export function SpaceConversation({
   const available = Math.max(112, height - keyboard);
   const laneTop = top + (rail ? 0 : 56);
   const actorWidth = Math.round(Math.min(strip, usable * 0.24));
-  const actorLeft = Math.round(usable * (rail ? 0.16 : 0.32)) + 12;
+  const actorLeft = draft
+    ? Math.round(usable * 0.6 - actorWidth / 2)
+    : Math.round(usable * (rail ? 0.16 : 0.32)) + 12;
+  const stageHeight = Math.max(56, available - laneTop);
   const layout = wide
-    ? { x: insets.left, y: laneTop, width: lane, height: Math.max(56, available - laneTop) }
+    ? {
+        x: insets.left + stageWidth - lane,
+        y: laneTop,
+        width: lane,
+        height: draft ? Math.min(stageHeight, Math.max(lane, stageHeight * 0.8)) : stageHeight,
+      }
     : {
         x: insets.left + actorLeft,
         y: top,
         width: actorWidth,
         height: strip,
       };
-  const focus = agent
-    ? {
-        key: agent.key,
-        threadId: agent.threadId,
-        layout,
-        visible,
-        sideWidth: wide ? 0 : Math.max(0, usable - actorLeft - actorWidth - 10),
-        keyboardInset: Math.max(0, keyboard - inset),
-      }
-    : null;
+  const threadId = agent?.threadId ?? draft?.threadId;
+  const focus =
+    agent && threadId
+      ? {
+          key: draft ? "draft:" + threadId : agent.key,
+          threadId,
+          layout: draft ? { ...layout, hiring: draft.threadId } : layout,
+          visible,
+          sideWidth: wide ? 0 : Math.max(0, usable - actorLeft - actorWidth - 10),
+          keyboardInset: Math.max(0, keyboard - inset),
+        }
+      : null;
   const dark = useAppearancePreferences().themeAppearance === "dark";
   const backgroundColor = dark ? "#39291f" : cream;
   return (
@@ -153,7 +178,10 @@ export function SpaceConversation({
         }
       >
         <SpaceConversationContext value={fromChats ? focus : null}>
+          {/* Focus toggles props that unflatten this view. Flattening on close would reparent the
+              list's native stack and WebView above the exiting panel, hiding its slide-out. */}
           <View
+            collapsable={false}
             style={styles.root}
             accessibilityElementsHidden={!!focus}
             pointerEvents={focus ? "none" : "auto"}
@@ -195,6 +223,7 @@ export function SpaceConversation({
               </Animated.View>
             )}
             <Animated.View
+              layout={stepAside}
               entering={enter}
               exiting={leave}
               style={[
@@ -209,13 +238,17 @@ export function SpaceConversation({
                 },
               ]}
             >
-              <View
+              <Animated.View
+                layout={stepAside}
                 pointerEvents="none"
                 style={[
                   styles.tail,
                   { backgroundColor },
                   wide
-                    ? { left: -12, top: Math.max(10, layout.y + layout.height * 0.59 - panelTop) }
+                    ? {
+                        left: -12,
+                        top: Math.max(10, layout.y + layout.height * 0.76 - lane * 0.36 - panelTop),
+                      }
                     : { top: -10, left: actorLeft + actorWidth / 2 - inset - 16 },
                 ]}
               />

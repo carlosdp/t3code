@@ -39,3 +39,12 @@ export function draftRouteIdentity(draft: NewTaskDraftRouteParams): string {
     first(draft.incomingShareId),
   ]);
 }
+
+/** The flow key for a draft Thread route: its key plus the draft it opened. */
+export function newTaskFlowKey(route: {
+  readonly key: string;
+  readonly params?: object;
+}): string | undefined {
+  const draft = (route.params as { draft?: NewTaskDraftRouteParams } | undefined)?.draft;
+  return draft ? `${route.key}:${draftRouteIdentity(draft)}` : undefined;
+}

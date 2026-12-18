@@ -9,7 +9,7 @@ import {
 } from "@react-navigation/native";
 import { getMessages, msg, T, useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
@@ -204,7 +204,14 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
   return (
     <>
       {preparingBranch ? (
-        <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
+        <ThreadScreenFallback
+          header={
+            <AppBar
+              title={Platform.OS === "ios" ? gt`Hire an agent` : gt`New thread`}
+              onBack={goBack}
+            />
+          }
+        >
           <View className="flex-1 items-center justify-center bg-screen">
             <Text className="text-foreground">
               <T>Switching branch...</T>

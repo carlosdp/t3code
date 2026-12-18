@@ -44,6 +44,7 @@ import { resolveSelectedNavigationTab } from "./workspace/navigation-tab-order";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useDeadlinePassed } from "../../lib/clock";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
@@ -57,6 +58,7 @@ import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWor
 import { DisplaceWorkspaceDrawer } from "./DisplaceWorkspaceDrawer.ios";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { SpaceConversation } from "./SpaceConversation.ios";
+import { SpaceListContext } from "./space-conversation";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
 import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnContent.ios";
 import { modalEnvelopeOptions, V5CardStackView } from "../../native/createV5StackNavigator.ios";
@@ -72,6 +74,7 @@ import type { AppNativeStackNavigationOptions } from "../../native/StackHeader";
 import {
   nativeWorkspacePopAction,
   projectWorkspaceStack,
+  isConversationRoute,
   projectThreadConversation,
   partitionStackPresentations,
   reconcileStackScreens,
@@ -395,6 +398,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   // Native dismiss commits the route pop after the transition. Restore the dock
   // when the primary screen starts appearing, including interactive back gestures.
   const [primaryVisible, setPrimaryVisible] = useState(false);
+  const [labsShown, setLabsShown] = useState(false);
   const metrics = useNativeLayoutMetrics();
   const projection = projectWorkspaceStack(props.state, (route) => {
     return isPresentedRoute(props.descriptors[route.key]?.options);
@@ -416,6 +420,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
   const conversation = projectThreadConversation(projection.detail);
+  const labList = labsShown && !workspace.settingsOpen && workspace.state.selectedTab === "threads";
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -424,7 +429,10 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
     options: {
       headerShown: false,
-      statusBarStyle: conversation ? "dark" : primaryDescriptor.options.statusBarStyle,
+      statusBarStyle:
+        conversation || (labList && projection.detail.length === 0 && NATIVE_LIQUID_GLASS_SUPPORTED)
+          ? "dark"
+          : primaryDescriptor.options.statusBarStyle,
     },
     render: () => (
       <WorkspaceNativeTabs
@@ -453,7 +461,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
             page && !descriptors[page.key]
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
-          return renderCards(
+          const cards = renderCards(
             props,
             detail,
             headerOnly ? null : conversation,
@@ -479,6 +487,13 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
                 setPrimaryVisible,
               );
             },
+          );
+          return tab === "threads" ? (
+            <SpaceListContext value={{ shown: labList, setShown: setLabsShown }}>
+              {cards}
+            </SpaceListContext>
+          ) : (
+            cards
           );
         }}
       </WorkspaceNativeTabs>
@@ -521,7 +536,7 @@ function renderCards(
     <SpaceConversation
       agent={agent}
       fromChats={chats && agent?.start === 0}
-      visible={top?.name === "Thread" && top.key === panel.at(-1)?.key}
+      visible={!!top && isConversationRoute(top.name) && top.key === panel.at(-1)?.key}
       onBack={() => {
         if (props.navigation.canGoBack()) props.navigation.goBack();
         else props.navigation.dispatch(StackActions.replace("Home"));
