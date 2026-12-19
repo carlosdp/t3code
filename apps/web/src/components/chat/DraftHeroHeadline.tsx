@@ -11,7 +11,7 @@ import {
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
-import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
+import { ChevronDownIcon, FolderPlusIcon, ListTreeIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
@@ -71,12 +71,14 @@ function identityKey(value: string) {
 }
 
 interface DraftHeroHeadlineProps {
+  readonly hiring?: boolean;
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
 }
 
 export function DraftHeroHeadline({
+  hiring = false,
   draftId,
   activeProjectRef,
   activeProjectTitle,
@@ -125,7 +127,6 @@ export function DraftHeroHeadline({
             (projectRef) => scopedProjectKey(projectRef) === scopedProjectKey(activeProjectRef),
           ),
         ) ?? null);
-  const activeProjectKey = activeProjectGroup?.projectKey ?? "";
   const hasResolvedProject = activeProjectTitle !== null;
   const canChooseProject = pickableGroups.some((group) =>
     group.memberProjects.some(isPickableProjectMember),
@@ -188,9 +189,10 @@ export function DraftHeroHeadline({
 
   const projectSelector = shouldShowProjectMenu ? (
     <DraftHeroProjectPicker
+      hiring={hiring}
       pickableGroups={pickableGroups}
       activeProjectRef={activeProjectRef}
-      activeProjectKey={activeProjectKey}
+      activeProjectGroup={activeProjectGroup}
       resolvedProjectTitle={resolvedProjectTitle}
       isScratchDraft={isScratchDraft}
       showProjectEnvironments={showProjectEnvironments}
@@ -250,7 +252,19 @@ export function DraftHeroHeadline({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
-      {hasResolvedProject && !isScratchDraft ? (
+      {hiring ? (
+        <>
+          <h1 className="text-center text-3xl font-semibold tracking-tight">
+            <T>Hire an agent</T>
+          </h1>
+          <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
+            <span className="flex min-w-0 max-w-full items-center gap-1.5 font-medium">
+              {projectSelector}
+            </span>
+            {orStartWithoutProject}
+          </div>
+        </>
+      ) : hasResolvedProject && !isScratchDraft ? (
         <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
           {projectSelector}
         </DraftHeroProjectHeading>
@@ -267,7 +281,7 @@ export function DraftHeroHeadline({
           )}
         </h1>
       )}
-      {scratchWorkspaceRoot === null ? null : (
+      {hiring || scratchWorkspaceRoot === null ? null : (
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
           {isScratchDraft ? projectSelector : orStartWithoutProject}
         </p>
@@ -283,9 +297,10 @@ export function DraftHeroHeadline({
 }
 
 function DraftHeroProjectPicker({
+  hiring,
   pickableGroups,
   activeProjectRef,
-  activeProjectKey,
+  activeProjectGroup,
   resolvedProjectTitle,
   isScratchDraft,
   showProjectEnvironments,
@@ -296,9 +311,10 @@ function DraftHeroProjectPicker({
   onSelectProject,
   onOpenAddProject,
 }: {
+  readonly hiring: boolean;
   readonly pickableGroups: readonly SidebarProjectSnapshot[];
   readonly activeProjectRef: ScopedProjectRef | null;
-  readonly activeProjectKey: string;
+  readonly activeProjectGroup: SidebarProjectSnapshot | null;
   readonly resolvedProjectTitle: string | null;
   readonly isScratchDraft: boolean;
   readonly showProjectEnvironments: boolean;
@@ -310,6 +326,7 @@ function DraftHeroProjectPicker({
   readonly onOpenAddProject: () => void;
 }) {
   const gt = useGT();
+  const activeProjectKey = activeProjectGroup?.projectKey ?? "";
   const triggerLabel = isScratchDraft
     ? gt`No project`
     : (resolvedProjectTitle ?? gt`Choose a project`);
@@ -432,7 +449,11 @@ function DraftHeroProjectPicker({
             />
           }
         >
+          {hiring && activeProjectGroup && !isScratchDraft && (
+            <ProjectFavicon project={activeProjectGroup} className="size-4 shrink-0" />
+          )}
           <DraftProjectName value={triggerLabel} singleLine />
+          {hiring && <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" />}
         </TooltipTrigger>
         {resolvedProjectTitle && !isScratchDraft ? (
           <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>

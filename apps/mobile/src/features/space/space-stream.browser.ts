@@ -60,6 +60,7 @@ const bubbleClass: Record<Pose | "sleep", string> = {
   walk: "bubble walk",
   run: "bubble run",
   talk: "bubble talk",
+  ready: "bubble idle",
   pack: "bubble pack",
   sleep: "bubble sleep",
 };

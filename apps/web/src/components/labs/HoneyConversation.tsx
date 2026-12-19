@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { T } from "gt-react";
 import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
@@ -9,7 +10,7 @@ import { LabAnchor } from "./DesktopLab";
 import { LabThought, labPose, useLabStatus } from "./LabThought";
 import "./honey.css";
 
-type PaneLayout = "collapsed" | "compact" | "hero" | "full";
+type PaneLayout = "collapsed" | "compact" | "stacked" | "hero" | "full";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const HERO_MIN_WIDTH = 640;
@@ -20,15 +21,18 @@ const INITIAL_PANE_LAYOUT: PaneLayout =
 
 function resolvePaneLayout(width: number, height: number): PaneLayout {
   if (width <= 0 || height <= 0) return "collapsed";
-  if (width < HERO_MIN_WIDTH || height < HERO_MIN_HEIGHT) return "compact";
+  if (width < HERO_MIN_WIDTH) return width >= 300 && height >= 460 ? "stacked" : "compact";
+  if (height < HERO_MIN_HEIGHT) return "compact";
   return height < THOUGHT_MIN_HEIGHT ? "hero" : "full";
 }
 
 export function HoneyConversation({
   threadRef,
+  hiring,
   children,
 }: {
   threadRef: ScopedThreadRef | null;
+  hiring: boolean;
   children: ReactNode;
 }) {
   const background = use(BackgroundThreadContext);
@@ -80,26 +84,66 @@ export function HoneyConversation({
     };
   }, [visible, threadKey]);
 
-  const showHero = threadRef !== null && active && (paneLayout === "hero" || paneLayout === "full");
+  const stacked = hiring && paneLayout === "stacked";
+  const showHero = active && (stacked || paneLayout === "hero" || paneLayout === "full");
 
   return (
     <div
       ref={root}
       data-honey-conversation={threadKey !== null ? "" : undefined}
+      data-honey-hiring={hiring || undefined}
       className={cn(
         "relative flex min-h-0 min-w-0 flex-1",
         threadKey !== null && "[container:honey_/_size]",
+        hiring && "justify-center",
+        stacked && "flex-col",
       )}
     >
       {threadKey !== null && (
-        <div className="pointer-events-none hidden h-full w-(--honey-lane) shrink-0 flex-col items-center justify-end gap-3 pb-(--honey-floor) contain-size contain-layout contain-style [@container_honey_(width>=640px)_and_(height>=200px)]:flex">
-          {showHero && (
-            <ConversationAgent
-              threadRef={threadRef}
-              threadKey={threadKey}
-              showThought={paneLayout === "full"}
-            />
+        <div
+          className={cn(
+            "pointer-events-none hidden h-full w-(--honey-lane) shrink-0 flex-col items-center gap-3 contain-size contain-layout contain-style [@container_honey_(width>=640px)_and_(height>=200px)]:flex",
+            hiring ? "justify-center" : "justify-end pb-(--honey-floor)",
+            stacked && "flex h-28 w-full flex-row-reverse gap-0",
           )}
+        >
+          {showHero &&
+            threadRef &&
+            (hiring ? (
+              <>
+                {(paneLayout === "full" || stacked) && (
+                  <div
+                    className={cn(
+                      "relative mx-4 max-w-48 rounded-3xl bg-(--honey-thought) px-5 py-3 text-center text-base font-semibold text-balance text-(--honey-ink) shadow-md shadow-black/10",
+                      stacked && "mx-2 px-3 text-sm",
+                    )}
+                  >
+                    <T>What should we work on?</T>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute size-3 rotate-45 rounded-xs bg-inherit",
+                        stacked
+                          ? "-left-1 top-1/2 -translate-y-1/2"
+                          : "-bottom-1 left-1/2 -translate-x-1/2",
+                      )}
+                    />
+                  </div>
+                )}
+                <LabAnchor
+                  threadRef={threadRef}
+                  role="hero"
+                  state="ready"
+                  className={stacked ? "size-28 shrink-0" : "size-(--honey-size) shrink-0"}
+                />
+              </>
+            ) : (
+              <ConversationAgent
+                threadRef={threadRef}
+                threadKey={threadKey}
+                showThought={paneLayout === "full"}
+              />
+            ))}
         </div>
       )}
       <div
@@ -107,14 +151,22 @@ export function HoneyConversation({
         data-honey-paper={threadKey !== null ? "" : undefined}
         className={
           threadKey !== null
-            ? "relative mx-2 mt-2 mb-3 flex min-h-0 min-w-0 flex-1 rounded-2xl border-2 bg-background text-foreground @min-[640px]/honey:mr-4 @min-[640px]/honey:mt-3 @min-[640px]/honey:mb-5 @min-[640px]/honey:rounded-4xl"
+            ? cn(
+                "relative mx-2 mt-2 mb-3 flex min-h-0 min-w-0 flex-1 rounded-2xl border-2 bg-background text-foreground @min-[640px]/honey:mr-4 @min-[640px]/honey:mt-3 @min-[640px]/honey:mb-5 @min-[640px]/honey:rounded-4xl",
+                hiring &&
+                  "max-h-[calc(100cqh-2rem)] max-w-2xl self-center @min-[800px]/honey:mr-10",
+                stacked && "mx-3 flex-initial self-stretch rounded-3xl",
+              )
             : "contents"
         }
       >
         {threadKey !== null && (
           <span
             aria-hidden
-            className="pointer-events-none absolute -left-3 bottom-[calc(var(--honey-floor)+var(--honey-size)*0.58-2rem)] hidden size-6 rotate-45 rounded-md bg-background [@container_honey_(width>=640px)_and_(height>=200px)]:block"
+            className={cn(
+              "pointer-events-none absolute -left-3 hidden size-6 rotate-45 rounded-md bg-background [@container_honey_(width>=640px)_and_(height>=200px)]:block",
+              hiring ? "top-1/2" : "bottom-[calc(var(--honey-floor)+var(--honey-size)*0.58-2rem)]",
+            )}
           />
         )}
         <div

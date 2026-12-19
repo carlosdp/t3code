@@ -9,7 +9,7 @@ export type LabSlot = {
   key: string;
   avatar: number;
   role: "row" | "hero";
-  state: "working" | "attention" | "done" | "idle";
+  state: "working" | "attention" | "done" | "idle" | "ready";
   x: number;
   y: number;
   width: number;
@@ -33,7 +33,8 @@ type SlotSnap = {
   height: number;
 };
 type Walk = {
-  start: number;
+  lastFrame: number;
+  elapsed: number;
   duration: number;
   from: Spot;
   previous: number;
@@ -192,6 +193,8 @@ function place(
   }
 
   const slot = hero ?? row;
+  const changingDraft =
+    hero && lab.role === "hero" && (lab.state === "ready") !== (hero.state === "ready");
   if (slot) {
     lab.state = slot.state;
     setFeet(slot, !!hero, lab.target);
@@ -205,22 +208,24 @@ function place(
   const target = lab.target;
   if (reduced) {
     lab.walk = null;
-  } else if ((lab.role === "hero") !== !!hero && (!lab.fresh || row)) {
+  } else if (changingDraft || ((lab.role === "hero") !== !!hero && (!lab.fresh || row))) {
     const distance = Math.hypot(target.x - lab.position.x, target.y - lab.position.y);
     const duration = Math.min(0.88, 0.28 + distance / 840);
     if (lab.walk) {
       copySpot(lab.walk.from, lab.position);
-      lab.walk.start = now;
+      lab.walk.lastFrame = now;
+      lab.walk.elapsed = 0;
       lab.walk.duration = duration;
       lab.walk.previous = 0;
       lab.walk.leaveDesk = false;
     } else {
       lab.walk = {
-        start: now,
+        lastFrame: now,
+        elapsed: 0,
         duration,
         from: { x: lab.position.x, y: lab.position.y, scale: lab.position.scale },
         previous: 0,
-        leaveDesk: true,
+        leaveDesk: !changingDraft,
       };
     }
   }
@@ -235,10 +240,13 @@ function animate(lab: Lab, now: number, reduced: boolean) {
   const time = reduced ? 0 : now;
   if (row.present && lab.rig) lab.rig.lab.update(time + (seed % 317) / 17);
   let run = false;
-  let facing = state === "attention" || state === "done" ? 0 : -0.45;
+  let facing = state === "ready" ? 0.055 : state === "attention" || state === "done" ? 0 : -0.45;
   let deskScale = state === "working" ? 1 : 0;
   if (walk) {
-    const p = (now - walk.start) / walk.duration;
+    // The first message can mount the whole timeline between two frames. Don't skip the walk.
+    walk.elapsed += Math.min(now - walk.lastFrame, 0.05);
+    walk.lastFrame = now;
+    const p = walk.elapsed / walk.duration;
     const progress = go(p, 0.04, 0.98);
     // Opposite bends let agents pass each other. Integrate the curve incrementally so a
     // scroll or resize can move the destination without teleporting a running scientist.
@@ -246,7 +254,11 @@ function animate(lab: Lab, now: number, reduced: boolean) {
     const step = walk.previous === 1 ? 1 : advance / (1 - walk.previous);
     const vx = target.x - walk.from.x;
     const vy = target.y - walk.from.y;
-    const bend = 4 * advance * (1 - progress) * Math.min(0.23, 44 / Math.hypot(vx, vy));
+    // A new hire starts beside the paper. Walk straight left to clear it as it expands.
+    const bend =
+      hero.present && vx < 0
+        ? 0
+        : 4 * advance * (1 - progress) * Math.min(0.23, 44 / Math.hypot(vx, vy));
     const dx = (target.x - position.x) * step + vy * bend;
     const dy = (target.y - position.y) * step - vx * bend;
     const scale = mix(walk.from.scale, target.scale, go(p, 0.08, 0.94));

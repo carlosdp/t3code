@@ -21,6 +21,11 @@
     linear-gradient(130deg, light-dark(#fae3b9, #513727), light-dark(#efc58e, #301f1a));
 }
 
+[data-honey-hiring] {
+  --honey-lane: clamp(176px, 30cqw, 312px);
+  --honey-size: min(252px, var(--honey-lane) - 36px, 52cqh);
+}
+
 [data-honey-paper] {
   --background: light-dark(#fff3d5, #39291f);
   --foreground: light-dark(#58351e, #fff2de);

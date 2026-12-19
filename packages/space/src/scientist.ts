@@ -21,7 +21,7 @@ import {
 } from "./geometry";
 import { makeIdle } from "./idle";
 
-type Pose = "done" | "working" | "attention" | "idle" | "walk" | "run" | "talk" | "pack";
+type Pose = "done" | "working" | "attention" | "idle" | "walk" | "run" | "talk" | "pack" | "ready";
 
 const { sin, cos, abs, max } = Math;
 const sides = [-1, 1] as const;
@@ -309,6 +309,8 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let look = 0;
   let hop = 0;
   let talk = 0;
+  let ready = 0;
+  let restDelay = 0;
   let walk = 0;
   let run = 0;
   let toss = 0;
@@ -343,6 +345,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     look = mix(look, state === "attention" ? 1 : 0, blend);
     hop = mix(hop, state === "attention" ? pulse(age, 0, 0.42, 0.2) : 0, blend);
     talk = mix(talk, state === "talk" ? 1 : 0, blend);
+    ready = mix(ready, state === "ready" ? 1 : 0, blend);
     walk = mix(walk, state === "walk" ? 1 : packing ? pulse(age, 0.05, 0.78, 0.2) : 0, blend);
     run = mix(run, running ? (facing < 0 ? -1 : 1) : 0, blend);
     if (abs(run) < 0.001) run = 0;
@@ -351,7 +354,11 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     // Keep the wake-up stages in order, but get to our feet before the row slides away.
     const motion = idle(t, identity, state === "idle", reset, running ? dt * 9 : dt);
     const { squat, sit, brace, curl, sleep, stretch, sip, phase } = motion;
-    const time = t + phase;
+    // Slow the resting pose without jumping to another point in the cycle on first send.
+    if (reset) restDelay = 0;
+    else if (state === "ready") restDelay += 0.56 * dt;
+    const time = t + phase - restDelay;
+    const energy = 1 - 0.8 * ready;
     const stride = walk ? sin(time * 14.3) : 0;
     const footPhase = walk ? cos(time * 14.3) : 0;
     const standing = 1 - squat;
@@ -363,7 +370,8 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     const flight = sprint ? 4 * sprint * max(0, 1 - 2.5 * pass * pass) ** 2 : 0;
     const breath = sin(time * 3.7);
     const typing = work * standing;
-    const sway = (walk * stride * 0.09 + sin(time * 2.6) * 0.032 - toss * 0.13) * (1 - typing);
+    const sway =
+      (walk * stride * 0.09 + sin(time * 2.6) * 0.032 * energy - toss * 0.13) * (1 - typing);
     const roll = restingAngle * curl;
     const c = cos(roll);
     const s = sin(roll);
@@ -382,8 +390,9 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     );
     head.position.y = 48 + sleep * 0.6 * sin(time * 2.3);
     head.rotation.set(
-      -0.2 +
-        0.05 * sin(time * 2.4) +
+      -0.2 -
+        0.19 * ready +
+        0.05 * energy * sin(time * 2.4) +
         0.27 * work -
         0.26 * (look + done) +
         done * (0.16 * pulse(age, 0.18, 0.75, 0.18) + 0.035 * sin(time * 3)) +
@@ -392,10 +401,12 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         0.55 * stretch +
         0.38 * toss -
         0.2 * sprint,
-      (0.22 * sin(2.57 * time) + walk * 0.18) * (1 - look - done - sprint) * (1 - motion.hold) +
+      (0.22 * energy * sin(2.57 * time) + walk * 0.18) *
+        (1 - look - done - sprint) *
+        (1 - motion.hold) +
         motion.yaw -
         0.18 * run * standing,
-      0.052 * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
+      0.052 * energy * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
     );
     shadow.scale.set(91 + curl * 41, 62 + sit * 14, 1);
     contact.scale.set(47 + sit * 22 + curl * 33, 29 + sit * 27, 1);
@@ -404,7 +415,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
 
     const tapping = work ? sin(time * 13) : 0;
     const fold = 4 * typing * (1 - typing) * (1 - motion.hold);
-    const rest = 0.22 + 0.14 * sin(time * 3.2) + 1.93 * stretch + 0.55 * (squat - sit);
+    const rest = 0.22 + 0.14 * energy * sin(time * 3.2) + 1.93 * stretch + 0.55 * (squat - sit);
     const blink = 1 - 0.94 * max(0, cos(time * 2.53)) ** 110;
     for (const { sign, arm, hand, thigh, shin, shoe, eye, closed, brow } of parts) {
       const right = sign === 1;
