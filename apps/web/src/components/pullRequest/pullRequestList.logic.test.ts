@@ -1,15 +1,17 @@
+import {
+  mergePullRequestLists,
+  type EnvironmentPullRequestEntry,
+} from "@t3tools/client-runtime/pull-request-list-merge";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import type { EnvironmentId, PullRequestAction, PullRequestListEntry } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   matchesPullRequestQuery,
-  mergePullRequestLists,
   pullRequestEntryKey,
   pullRequestLabelColor,
   pullRequestQuickActions,
   rankPullRequestMatches,
-  type EnvironmentPullRequestEntry,
 } from "./pullRequestList.logic";
 
 function entry(

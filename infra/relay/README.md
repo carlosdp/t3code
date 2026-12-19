@@ -157,6 +157,8 @@ The repository must define these Actions secrets shared by relay deployments:
 
 The `production` GitHub environment must define these Actions variables:
 
+- `ALCHEMY_STATE_ROLE_ARN`, the `production` role from `infra/state-key` (also set on
+  `relay-staging`, `relay-preview` and `relay-preview-cleanup` with their own roles)
 - `RELAY_API_ZONE_NAME`
 - `RELAY_TUNNEL_ZONE_NAME`
 - `RELAY_DOMAIN` if overriding the derived production relay domain

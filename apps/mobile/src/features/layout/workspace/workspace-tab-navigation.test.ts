@@ -20,7 +20,7 @@ const issue = {
     projectId: "project",
     tracker: "github",
     scope: "o/r",
-    issueKey: "7",
+    issueKey: "12",
   },
 };
 const settings = { key: "settings", name: "Settings" };
@@ -124,13 +124,26 @@ describe("opening a workspace tab", () => {
   });
 
   it("falls back to the list for a chat that no longer exists, or an unknown Settings page", () => {
-    const missing = { thread: () => false, issue: () => true };
+    const missing = { thread: () => false, issue: () => false };
     expect(
       names(
         workspaceTabNavigationState(
           { routes: [home] },
           "threads",
           { threads: thread.params },
+          {
+            columns: true,
+            check: missing,
+          },
+        ),
+      ),
+    ).toEqual(["Home"]);
+    expect(
+      names(
+        workspaceTabNavigationState(
+          { routes: [home] },
+          "issues",
+          { issues: issue.params },
           {
             columns: true,
             check: missing,

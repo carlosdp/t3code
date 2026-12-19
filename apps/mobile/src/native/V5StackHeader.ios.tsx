@@ -1,7 +1,6 @@
 import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenu,
-  NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { isValidElement, use, useEffect, useRef } from "react";
@@ -11,6 +10,7 @@ import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import { NativeWorkspaceTabActivityContext } from "./v5-workspace-context";
+import type { ScreenOptions } from "./StackHeader";
 import { HeaderItemsWidthContext } from "./header-items-width";
 import {
   SearchBar,
@@ -34,7 +34,7 @@ type ToolbarItem =
   | NativeStackHeaderItem
   | HeaderBarButtonMailSearchToolbarItem
   | HeaderBarButtonSearchBarPlacementItem;
-type Options = NativeStackNavigationOptions & {
+type Options = ScreenOptions & {
   readonly unstable_navigationItemStyle?: "editor" | "navigator";
   readonly unstable_headerMinimizationBehavior?: StackHeaderMinimizationBehaviorIOS;
   readonly headerSubtitle?: string;
@@ -376,6 +376,7 @@ export function V5StackHeader(props: {
           minimizationBehavior: !isDuoDevice(deviceType)
             ? undefined
             : embedded ||
+                options.headerMinimizationDisabled ||
                 (deviceType === "duo-unfolded" &&
                   nativeMetrics &&
                   nativeMetrics.height > nativeMetrics.width)

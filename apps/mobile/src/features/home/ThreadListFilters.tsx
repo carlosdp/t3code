@@ -46,7 +46,7 @@ export function ThreadListFilters(props: {
     workspace.dispatch({ type: "search", tab: "threads" });
     if (query) workspace.dispatch({ type: "query", tab: "threads", query });
   };
-  const { menu } = useThreadSearchHistory(startSearch);
+  const { queries, clear } = useThreadSearchHistory();
   const { themeAppearance } = useAppearancePreferences();
   const selectedEnvironment = props.environments.find(
     (environment) => environment.environmentId === props.selectedEnvironmentId,
@@ -82,17 +82,22 @@ export function ThreadListFilters(props: {
           >
             <SymbolView name="magnifyingglass" size={20} tintColorClassName="accent-icon" />
           </Pressable>
-          {menu ? (
+          {queries.length > 0 ? (
             <Menu
-              title={menu.title}
-              actions={menu.items.map(({ id, title }) => ({ id, title }))}
-              onPressAction={({ nativeEvent }) =>
-                menu.items.find((item) => item.id === nativeEvent.event)?.onPress()
-              }
+              title={gt`Recent searches`}
+              actions={[
+                ...queries.map((query) => ({ id: "search:" + query, title: query })),
+                { id: "clear", title: gt`Clear search history` },
+              ]}
+              onPressAction={({ nativeEvent }) => {
+                if (nativeEvent.event === "clear") clear();
+                else if (nativeEvent.event.startsWith("search:"))
+                  startSearch(nativeEvent.event.slice(7));
+              }}
             >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={menu.title}
+                accessibilityLabel={gt`Recent searches`}
                 className="size-[44px] items-center justify-center"
               >
                 <SymbolView name="clock" size={19} tintColorClassName="accent-icon-muted" />

@@ -34,6 +34,26 @@
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
+  "9f622e2e1b14ba44": [
+    "O serviço em segundo plano do Wade está usando este T3 home (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    ", versão ",
+    ["version"],
+    "). Pare-o com `",
+    ["command"],
+    "` e reabra o Wade. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  ],
+  "b077c69261bc4a3b": [
+    "O serviço em segundo plano do Wade está usando este T3 home (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    "). Pare-o com `",
+    ["command"],
+    "` e reabra o Wade. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  ],
   "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
   "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
   "248cca9d2ff58753": "Frontend personalizado indisponível",
@@ -179,21 +199,10 @@
   "2b6b352292611be9": "O Wade vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "09ef3aca354a8efd": "Usando o backend do Windows para que o Wade possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
   "0b7bb08809c21304": "Outro servidor do Wade, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o Wade. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "c8f7f467596ca8c6": [
-    "O serviço em segundo plano do Wade está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o Wade. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "3252b23f21634696": [
-    "O serviço em segundo plano do Wade está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o Wade. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  "6b375af919bcec0e": [
+    "Outro servidor do Wade, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",
+    ["flag"],
+    "` em cada comando. Depois, reabra o Wade. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
   "c736eeda59a6a1d1": [
     "Outro servidor do Wade (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",

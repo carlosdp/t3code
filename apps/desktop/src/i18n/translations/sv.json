@@ -38,6 +38,26 @@
   "4b99117c06a10209": ["Version ", ["version"], ". Loggar: ", ["logDir"]],
   "4f12f349194f1c68": "WSL-backend är fortfarande inte tillgänglig",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
+  "9f622e2e1b14ba44": [
+    "Wades bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). Stoppa den med `",
+    ["command"],
+    "` och öppna Wade igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+  ],
+  "b077c69261bc4a3b": [
+    "Wades bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stoppa den med `",
+    ["command"],
+    "` och öppna Wade igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+  ],
   "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
   "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
   "248cca9d2ff58753": "Eget gränssnitt är inte tillgängligt",
@@ -180,21 +200,10 @@
   "2b6b352292611be9": "Wade använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "09ef3aca354a8efd": "Faller tillbaka på Windows-backend så att Wade kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
   "0b7bb08809c21304": "En annan Wade-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan Wade igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "c8f7f467596ca8c6": [
-    "Wades bakgrundstjänst använder den här T3-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna Wade igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
-  "3252b23f21634696": [
-    "Wades bakgrundstjänst använder den här T3-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna Wade igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+  "6b375af919bcec0e": [
+    "En annan Wade-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `",
+    ["flag"],
+    "` till varje kommando. Öppna sedan Wade igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
   "c736eeda59a6a1d1": [
     "En annan Wade-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",

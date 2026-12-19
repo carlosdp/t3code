@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-import { PublishClientConfig, tokenDigest } from "./src/clientConfig.ts";
+import { PublishClientConfig } from "./src/clientConfig.ts";
 import { AnnotateDeploy } from "./src/deployAnnotation.ts";
 import * as RelayDb from "./src/db.ts";
 import { MobileSourceMapsUploadCredentials, RelayObservability } from "./src/observability.ts";
@@ -75,14 +75,10 @@ export default Alchemy.Stack(
         url: api.url,
         mobileTracingUrl: observability.traces.otelTracesEndpoint,
         mobileTracingDataset: observability.traces.name,
-        mobileTracingToken: observability.mobileIngestToken.token,
+        mobileTracingToken: Output.map(observability.mobileIngestToken.token, Redacted.value),
         clientTracingUrl: observability.traces.otelTracesEndpoint,
         clientTracingDataset: observability.traces.name,
-        clientTracingToken: observability.clientIngestToken.token,
-        tokenDigest: Output.map(
-          Output.all(observability.mobileIngestToken.token, observability.clientIngestToken.token),
-          tokenDigest,
-        ),
+        clientTracingToken: Output.map(observability.clientIngestToken.token, Redacted.value),
       });
     }
 

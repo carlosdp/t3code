@@ -60,8 +60,6 @@ export function SpaceMoreMenu(props: {
             section,
             now: props.now,
             queuedThreadKeys,
-            settlementEnvironmentIds: environments.settlementEnvironmentIds,
-            snoozeEnvironmentIds: environments.snoozeEnvironmentIds,
           }),
         }).get(threadSelectionKey(thread))
       : undefined;

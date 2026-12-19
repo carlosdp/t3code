@@ -22,11 +22,7 @@ import {
   resolveProjectIconSymbol,
 } from "../../lib/projectIcon";
 import { scopedProjectKey } from "../../lib/scopedEntities";
-import {
-  projectGlyphImageAtom,
-  projectGlyphKey,
-  type TileGlyph,
-} from "../../native/ProjectChipIconImages";
+import { readProjectChipImage, type TileGlyph } from "../../native/ProjectChipIconImages";
 import { projectFaviconUrlAtom } from "../../state/assets";
 import { environmentProjects } from "../../state/projects";
 import { environmentSession } from "../../state/session";
@@ -269,10 +265,7 @@ export function useSpaceThreads() {
           break;
         }
         if (glyph) {
-          const image = AsyncResult.getOrElse(
-            get(projectGlyphImageAtom(projectGlyphKey(glyph))),
-            () => null,
-          );
+          const image = readProjectChipImage(get, glyph, themeAppearance);
           if (image) images.set(key, image);
         }
       }

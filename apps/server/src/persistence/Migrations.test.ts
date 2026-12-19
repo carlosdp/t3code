@@ -149,6 +149,31 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  it.effect("seeks one webhook task's claimed deliveries in delivery order", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations();
+      const rows = yield* sql<{ readonly detail: string }>`
+        EXPLAIN QUERY PLAN
+        SELECT delivery_id, task_json, request_json, state FROM scheduled_task_webhook_pending
+        WHERE task_id = 'task' AND state IN ('dispatching', 'running', 'completed', 'failed')
+        ORDER BY due_at, rowid LIMIT 1
+      `;
+      const details = rows.map((row) => row.detail);
+      assert.isTrue(
+        details.some(
+          (detail) =>
+            detail.includes("idx_webhook_pending_task_due") && detail.includes("task_id=?"),
+        ),
+        details.join("\n"),
+      );
+      assert.isFalse(
+        details.some((detail) => detail.includes("TEMP B-TREE")),
+        details.join("\n"),
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect("strips image bytes stored before #49136 from tool rows with a viewedImagePath", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -243,15 +268,15 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(recorded, [
         { migration_id: 128, name: "RunRestartContinuationIndex" },
         { migration_id: 146, name: "EffectOutboxPruneIndex" },
-        { migration_id: 150, name: "CommandViews" },
+        { migration_id: 150, name: "ActiveThreadGroupIndex" },
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("reconciles legacy fork 146_CommandViews onto 150_CommandViews without data loss", () =>
+  it.effect.each([146, 150])("reconciles legacy fork %s_CommandViews without data loss", (id) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 145 });
+      yield* runMigrations({ toMigrationInclusive: id - 1 });
       yield* sql`
         CREATE TABLE command_state (
           id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -264,10 +289,10 @@ describe("runMigrations", () => {
         )
       `;
       yield* sql`
-        INSERT INTO command_state (id, thread_id) VALUES (1, 'thread-command-146')
+        INSERT INTO command_state (id, thread_id) VALUES (1, 'thread-command-existing')
       `;
       yield* sql`
-        INSERT INTO effect_sql_migrations (migration_id, name) VALUES (146, 'CommandViews')
+        INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, 'CommandViews')
       `;
 
       yield* runMigrations();
@@ -275,14 +300,14 @@ describe("runMigrations", () => {
       const [state] = yield* sql<{ readonly thread_id: string }>`
         SELECT thread_id FROM command_state WHERE id = 1
       `;
-      assert.strictEqual(state?.thread_id, "thread-command-146");
+      assert.strictEqual(state?.thread_id, "thread-command-existing");
       const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM effect_sql_migrations
         WHERE migration_id IN (146, 150) ORDER BY migration_id
       `;
       assert.deepStrictEqual(recorded, [
         { migration_id: 146, name: "EffectOutboxPruneIndex" },
-        { migration_id: 150, name: "CommandViews" },
+        { migration_id: 150, name: "ActiveThreadGroupIndex" },
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );

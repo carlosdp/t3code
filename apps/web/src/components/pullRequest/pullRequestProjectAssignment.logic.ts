@@ -1,23 +1,8 @@
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  ProjectId,
-  RepositoryIdentity,
-} from "@t3tools/contracts";
-
-interface AssignableProject {
-  readonly id: ProjectId;
-  readonly environmentId: EnvironmentId;
-  readonly repositoryIdentity?:
-    | Partial<Pick<RepositoryIdentity, "canonicalKey" | "provider" | "locator">>
-    | null
-    | undefined;
-}
-
-function repositoryKey(project: AssignableProject): string | undefined {
-  return project.repositoryIdentity?.canonicalKey?.toLowerCase();
-}
-
+import {
+  pullRequestRepositoryKey,
+  type AssignableProject,
+} from "@t3tools/client-runtime/pull-request-list-merge";
+import type { EnvironmentId, EnvironmentMachineKind, ProjectId } from "@t3tools/contracts";
 export interface PickableEnvironment {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
@@ -39,7 +24,7 @@ export function resolvePickableEnvironments(
     (project) =>
       project.environmentId === current.environmentId && project.id === current.projectId,
   );
-  const key = own === undefined ? undefined : repositoryKey(own);
+  const key = own === undefined ? undefined : pullRequestRepositoryKey(own);
   const ownEnvironment = environments.find(
     (environment) => environment.environmentId === current.environmentId,
   );
@@ -48,7 +33,8 @@ export function resolvePickableEnvironments(
     if (environment.environmentId === current.environmentId) return [];
     const copy = projects.find(
       (project) =>
-        project.environmentId === environment.environmentId && repositoryKey(project) === key,
+        project.environmentId === environment.environmentId &&
+        pullRequestRepositoryKey(project) === key,
     );
     return copy === undefined
       ? []
