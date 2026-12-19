@@ -153,6 +153,23 @@ describe("projectThreadAwarenessV2", () => {
     expect(finishedChild(false)).toBeNull();
   });
 
+  it("keeps linked delegates out of activity even when they are roots on their own machine", () => {
+    const delegatedFrom = {
+      environmentId: "parent-env" as EnvironmentId,
+      threadId: "parent" as ThreadId,
+      title: "Parent",
+    };
+    const thread = { ...v2Thread(), delegatedFrom };
+    const input = { environmentId: "worker-env" as EnvironmentId, project, thread };
+    expect(projectThreadAwarenessV2(input)).toBeNull();
+    expect(
+      projectThreadAwarenessV2({
+        ...input,
+        pendingSubagentRequest: { requestId: "approval", updatedAt },
+      }),
+    ).toBeNull();
+  });
+
   it("still reports outcomes for threads stored with a null delegatedFrom", () => {
     expect(
       projectThreadAwarenessV2({

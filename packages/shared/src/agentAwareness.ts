@@ -137,7 +137,8 @@ export function projectThreadAwarenessV2(
   input: ProjectThreadAwarenessV2Input,
 ): AgentAwarenessState | null {
   const { environmentId, project, thread } = input;
-  if (!isListedThreadLineage(thread.lineage)) return null;
+  // A task delegated from another machine has root lineage on the worker.
+  if (!isListedThreadLineage(thread.lineage) || thread.delegatedFrom != null) return null;
   const subagentRequest = input.pendingSubagentRequest ?? null;
   const phase = resolveThreadAwarenessPhaseV2(thread, subagentRequest);
   if (phase === null) {
@@ -148,10 +149,6 @@ export function projectThreadAwarenessV2(
     phase === "completed" &&
     (thread.latestRunStopRequested === true || thread.latestRunQuiet === true)
   ) {
-    return null;
-  }
-  // Like a local subagent's, a linked environment's task outcome reaches the user through its parent.
-  if (thread.delegatedFrom != null && (phase === "completed" || phase === "failed")) {
     return null;
   }
   // Resolve the phase first so live or waiting work stays visible after settlement.
