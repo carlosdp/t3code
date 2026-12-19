@@ -289,7 +289,7 @@ describe("Spec: Managed Tunnels, Connect, Limits, T3 Chat, and Reaper", () => {
   );
 
   it.effect(
-    "enforces managed tunnel limits under concurrency, raises caps via T3 Chat plans, and honors manual DB overrides",
+    "enforces managed tunnel limits under concurrency and honors overrides on linked T3 Chat accounts",
     () => {
       const alice = Story.User.ref("user_limits", { email: "limits@example.test" });
       const concurrentHosts = Array.from({ length: 5 }, (_, idx) =>
@@ -297,11 +297,26 @@ describe("Spec: Managed Tunnels, Connect, Limits, T3 Chat, and Reaper", () => {
       );
       const fourth = Story.Host.ref("env-cap-pro-4");
       const fifth = Story.Host.ref("env-cap-override-5");
+      const setLimit = (maxTunnels: number) =>
+        Story.do(`set tunnel limit to ${maxTunnels}`, ({ ctx }) =>
+          Effect.gen(function* () {
+            const nowIso = DateTime.formatIso(yield* DateTime.now);
+            yield* Effect.promise(() =>
+              ctx.db.insert(RelaySchema.relayManagedTunnelLimits).values({
+                userId: alice.userId,
+                maxTunnels,
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              }),
+            );
+          }),
+        );
 
       return story(
         Story.User.exists(alice),
 
-        // Concurrent provisioning of 5 environments enforces default cap of 3.
+        // Wade defaults to 100 tunnels. Exercise the race with a smaller explicit cap.
+        setLimit(3),
         Story.do("race 5 concurrent provisions", ({ ctx }) =>
           Effect.forEach(
             concurrentHosts,
@@ -354,7 +369,13 @@ describe("Spec: Managed Tunnels, Connect, Limits, T3 Chat, and Reaper", () => {
           }),
         ),
 
-        // Linking T3 Chat pro plan raises the cap so a 4th environment provisions cleanly.
+        Story.do("restore the self-hosted default", ({ ctx }) =>
+          Effect.promise(() =>
+            ctx.db
+              .delete(RelaySchema.relayManagedTunnelLimits)
+              .where(eq(RelaySchema.relayManagedTunnelLimits.userId, alice.userId)),
+          ),
+        ),
         Story.External.setT3ChatLink(alice, { email: "limits@t3.chat", plan: "pro" }),
         Story.User.getT3ChatLink(alice),
         Story.ok({ available: true, link: { email: "limits@t3.chat", plan: "pro" } }),
@@ -363,20 +384,7 @@ describe("Spec: Managed Tunnels, Connect, Limits, T3 Chat, and Reaper", () => {
           expect(ctx.cloudflare.tunnels.size).toBe(4);
         }),
 
-        // Manual DB override acts as the exact cap, overriding the higher T3 Chat plan.
-        Story.do("insert manual DB limit override of 4", ({ ctx }) =>
-          Effect.gen(function* () {
-            const nowIso = DateTime.formatIso(yield* DateTime.now);
-            yield* Effect.promise(() =>
-              ctx.db.insert(RelaySchema.relayManagedTunnelLimits).values({
-                userId: alice.userId,
-                maxTunnels: 4,
-                createdAt: nowIso,
-                updatedAt: nowIso,
-              }),
-            );
-          }),
-        ),
+        setLimit(4),
         Story.expect("5th provision hits ManagedTunnelLimitExceeded", ({ ctx }) =>
           Effect.result(
             ctx.run(

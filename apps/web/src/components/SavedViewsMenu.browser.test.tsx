@@ -95,7 +95,7 @@ describe("SavedViewsMenu", () => {
       ISSUE_SAVED_VIEWS_KEY,
       JSON.stringify([
         { id: "assigned", name: "Assigned queue", preferences: assigned },
-        { id: "created", name: "My issues", preferences: { who: "created", status: "open" } },
+        { id: "created", name: "My issues", preferences: { who: "authored", status: "open" } },
       ]),
     );
     await using screen = await render(menu());
