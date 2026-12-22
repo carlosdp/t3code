@@ -499,6 +499,7 @@
     " sur l’hôte du serveur ou enregistrez un jeton ici."
   ],
   "98ab3de98919a4ea": ["Impossible de vérifier ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": [["title"], " affiché"],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1358,6 +1359,26 @@
       {
         "one": ["Tentative d’envoi de ", ["count"], " message"],
         "other": ["Tentative d’envoi de ", ["count"], " messages"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " résultat affiché"],
+        "other": [["count"], " résultats affichés"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative d’affichage de ", ["count"], " résultat"],
+        "other": ["Tentative d’affichage de ", ["count"], " résultats"]
       }
     ]
   ],
@@ -5613,6 +5634,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Résultat affiché",
+        "declined": "Refus d’afficher un résultat",
+        "failed": "Impossible d’afficher un résultat",
+        "inProgress": "Affichage d’un résultat",
+        "other": "Affichage d’un résultat",
+        "stopped": "Arrêt de l’affichage d’un résultat"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Réflexion",
   "e9425ec49c42b470": "Réflexion",
   "547f96861c267f10": "Fichier lu",
@@ -5869,6 +5904,7 @@
   "80aef62df7099103": "Prévisualiser une page HTML",
   "adc1435d48c7bf60": "Rendre une page HTML",
   "badd5d18a9ce67c5": "Envoyer un message",
+  "44655c91ab28194c": "Afficher un résultat",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["L’entrée de licence ", ["number"], " n’est pas un objet."],
   "2b05c9878fcc5d2a": ["L’entrée de licence ", ["number"], " a une forme non valide."],

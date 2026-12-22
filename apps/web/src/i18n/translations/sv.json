@@ -489,6 +489,7 @@
     " på servervärden eller spara en token här."
   ],
   "98ab3de98919a4ea": ["Kunde inte verifiera ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Visade ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1348,6 +1349,26 @@
       {
         "one": ["Försökte skicka ", ["count"], " meddelande"],
         "other": ["Försökte skicka ", ["count"], " meddelanden"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Visade ", ["count"], " resultat"],
+        "other": ["Visade ", ["count"], " resultat"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte visa ", ["count"], " resultat"],
+        "other": ["Försökte visa ", ["count"], " resultat"]
       }
     ]
   ],
@@ -5555,6 +5576,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Visade ett resultat",
+        "declined": "Avböjde att visa ett resultat",
+        "failed": "Kunde inte visa ett resultat",
+        "inProgress": "Visar ett resultat",
+        "other": "Visar ett resultat",
+        "stopped": "Slutade visa ett resultat"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Tänker",
   "e9425ec49c42b470": "Tanke",
   "547f96861c267f10": "Läste fil",
@@ -5811,6 +5846,7 @@
   "80aef62df7099103": "Förhandsvisa en HTML-sida",
   "adc1435d48c7bf60": "Rendera en HTML-sida",
   "badd5d18a9ce67c5": "Skicka ett meddelande",
+  "44655c91ab28194c": "Visa ett resultat",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["Licensposten ", ["number"], " är inget objekt."],
   "2b05c9878fcc5d2a": ["Licensposten ", ["number"], " har en ogiltig form."],

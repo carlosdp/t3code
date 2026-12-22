@@ -4887,6 +4887,7 @@
     " tool on the server host, or save a token here."
   ],
   "98ab3de98919a4ea": ["Could not verify ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Showed ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -5746,6 +5747,26 @@
       {
         "one": ["Tried to send ", ["count"], " message"],
         "other": ["Tried to send ", ["count"], " messages"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Showed ", ["count"], " result"],
+        "other": ["Showed ", ["count"], " results"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to show ", ["count"], " result"],
+        "other": ["Tried to show ", ["count"], " results"]
       }
     ]
   ],
@@ -9900,6 +9921,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Showed a result",
+        "declined": "Declined to show a result",
+        "failed": "Failed to show a result",
+        "inProgress": "Showing a result",
+        "other": "Showing a result",
+        "stopped": "Stopped showing a result"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Thought",
   "547f96861c267f10": "Read file",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " more"],
@@ -10179,6 +10214,7 @@
   "80aef62df7099103": "Preview an HTML page",
   "adc1435d48c7bf60": "Render an HTML page",
   "badd5d18a9ce67c5": "Send a message",
+  "44655c91ab28194c": "Show a result",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "ad2f325760285323": [
     "The color for \"",
@@ -11887,6 +11923,9 @@
     }
   ],
   "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
+  "89b37f0e3bc36e7c": "Unfolded",
+  "d5a9f6aa945f85bf": "Show work beside the chat",
+  "11f768f6d66b8b67": "Put the agent's result, plan, or running command on the right half of the screen.",
   "c44d11fba59128ae": [
     "Long-press the send button to use the other option for a single message. With a hardware keyboard, hold ",
     {
@@ -12140,6 +12179,8 @@
   "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",
   "4fa5f8de74277060": "thread behavior",
+  "4b6ddc15054f0275": "unfolded",
+  "b9a7eeaf71bf743a": "work beside the chat",
   "71f9ecae9e2b676f": "co-authors",
   "b97458947ebf9019": "clone into host folders",
   "a9030c9eba6d00fd": "link machine",
@@ -14420,5 +14461,14 @@
   "41b12fa646333853": "Agents also report Wade problems they hit on their own.",
   "40939eb69aa89f2a": "Sent by Wade",
   "2406f6f6d077e121": "Wade reads these from each agent, system-wide. Pick which agents to allow.",
-  "d11811dfb52c01bc": "Update Wade to transcribe on an environment."
+  "d11811dfb52c01bc": "Update Wade to transcribe on an environment.",
+  "42bb8136ad277395": "This file is empty",
+  "1f7ac3335a79ffe8": "Nothing has been written to it yet.",
+  "3902177738cba5c4": "Result",
+  "96cc04abe06b6a62": "Plan",
+  "fbda2e83b033630c": "Running",
+  "c748d716efa74c00": [["done"], " of ", ["total"], " done"],
+  "a4cec3339415e549": ["Done: ", ["step"]],
+  "fb9b65a4b66b3cc8": ["In progress: ", ["step"]],
+  "66844ccfd63ccbd9": ["Show ", ["title"]]
 }

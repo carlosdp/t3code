@@ -4940,6 +4940,7 @@
     " på servervärden eller spara en token här."
   ],
   "98ab3de98919a4ea": ["Kunde inte verifiera ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Visade ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -5799,6 +5800,26 @@
       {
         "one": ["Försökte skicka ", ["count"], " meddelande"],
         "other": ["Försökte skicka ", ["count"], " meddelanden"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Visade ", ["count"], " resultat"],
+        "other": ["Visade ", ["count"], " resultat"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte visa ", ["count"], " resultat"],
+        "other": ["Försökte visa ", ["count"], " resultat"]
       }
     ]
   ],
@@ -9994,6 +10015,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Visade ett resultat",
+        "declined": "Avböjde att visa ett resultat",
+        "failed": "Kunde inte visa ett resultat",
+        "inProgress": "Visar ett resultat",
+        "other": "Visar ett resultat",
+        "stopped": "Slutade visa ett resultat"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Tanke",
   "547f96861c267f10": "Läste fil",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " till"],
@@ -10273,6 +10308,7 @@
   "80aef62df7099103": "Förhandsvisa en HTML-sida",
   "adc1435d48c7bf60": "Rendera en HTML-sida",
   "badd5d18a9ce67c5": "Skicka ett meddelande",
+  "44655c91ab28194c": "Visa ett resultat",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "ad2f325760285323": [
     "Färgen för ”",
@@ -11980,6 +12016,9 @@
     }
   ],
   "d3284a7eb4a66f1b": "Uppdatera leverantören på miljöns dator.",
+  "89b37f0e3bc36e7c": "Uppfälld",
+  "d5a9f6aa945f85bf": "Visa arbetet bredvid chatten",
+  "11f768f6d66b8b67": "Visar agentens resultat, plan eller pågående kommando på skärmens högra halva.",
   "c44d11fba59128ae": [
     "Tryck länge på skicka-knappen för att använda det andra alternativet för ett enskilt meddelande. Med ett fysiskt tangentbord håller du ned ",
     {
@@ -12238,6 +12277,8 @@
   "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",
   "4fa5f8de74277060": "trådbeteende",
+  "4b6ddc15054f0275": "uppfälld",
+  "b9a7eeaf71bf743a": "arbetet bredvid chatten",
   "71f9ecae9e2b676f": "medförfattare",
   "b97458947ebf9019": "klona till värdmappar",
   "a9030c9eba6d00fd": "länka dator",
@@ -14513,5 +14554,14 @@
   "41b12fa646333853": "Agenter rapporterar även problem med Wade som de själva stöter på.",
   "40939eb69aa89f2a": "Skickat av Wade",
   "2406f6f6d077e121": "Wade läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
-  "d11811dfb52c01bc": "Uppdatera Wade för att transkribera i en miljö."
+  "d11811dfb52c01bc": "Uppdatera Wade för att transkribera i en miljö.",
+  "42bb8136ad277395": "Filen är tom",
+  "1f7ac3335a79ffe8": "Inget har skrivits i den ännu.",
+  "3902177738cba5c4": "Resultat",
+  "96cc04abe06b6a62": "Plan",
+  "fbda2e83b033630c": "Körs",
+  "c748d716efa74c00": [["done"], " av ", ["total"], " klara"],
+  "a4cec3339415e549": ["Klart: ", ["step"]],
+  "fb9b65a4b66b3cc8": ["Pågår: ", ["step"]],
+  "66844ccfd63ccbd9": ["Visa ", ["title"]]
 }

@@ -464,6 +464,7 @@
     " tool on the server host, or save a token here."
   ],
   "98ab3de98919a4ea": ["Could not verify ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Showed ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1323,6 +1324,26 @@
       {
         "one": ["Tried to send ", ["count"], " message"],
         "other": ["Tried to send ", ["count"], " messages"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Showed ", ["count"], " result"],
+        "other": ["Showed ", ["count"], " results"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to show ", ["count"], " result"],
+        "other": ["Tried to show ", ["count"], " results"]
       }
     ]
   ],
@@ -5489,6 +5510,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Showed a result",
+        "declined": "Declined to show a result",
+        "failed": "Failed to show a result",
+        "inProgress": "Showing a result",
+        "other": "Showing a result",
+        "stopped": "Stopped showing a result"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Thinking",
   "e9425ec49c42b470": "Thought",
   "547f96861c267f10": "Read file",
@@ -5745,6 +5780,7 @@
   "80aef62df7099103": "Preview an HTML page",
   "adc1435d48c7bf60": "Render an HTML page",
   "badd5d18a9ce67c5": "Send a message",
+  "44655c91ab28194c": "Show a result",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["License entry ", ["number"], " is not an object."],
   "2b05c9878fcc5d2a": ["License entry ", ["number"], " has an invalid shape."],

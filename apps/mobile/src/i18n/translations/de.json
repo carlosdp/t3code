@@ -4968,6 +4968,7 @@
     " auf dem Server-Host an oder speichere hier ein Token."
   ],
   "98ab3de98919a4ea": [["provider"], " konnte nicht überprüft werden. ", ["detail"]],
+  "19a4531ed497baa5": [["title"], " angezeigt"],
   "449bdf8b5897d197": [
     [
       "count",
@@ -5827,6 +5828,26 @@
       {
         "one": ["Versucht, ", ["count"], " Nachricht zu senden"],
         "other": ["Versucht, ", ["count"], " Nachrichten zu senden"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ergebnis angezeigt"],
+        "other": [["count"], " Ergebnisse angezeigt"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Ergebnis anzuzeigen"],
+        "other": ["Versucht, ", ["count"], " Ergebnisse anzuzeigen"]
       }
     ]
   ],
@@ -10095,6 +10116,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Ergebnis angezeigt",
+        "declined": "Anzeigen eines Ergebnisses abgelehnt",
+        "failed": "Ergebnis konnte nicht angezeigt werden",
+        "inProgress": "Ergebnis wird angezeigt",
+        "other": "Ergebnis wird angezeigt",
+        "stopped": "Anzeigen eines Ergebnisses abgebrochen"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " weitere"],
@@ -10374,6 +10409,7 @@
   "80aef62df7099103": "Vorschau einer HTML-Seite anzeigen",
   "adc1435d48c7bf60": "HTML-Seite rendern",
   "badd5d18a9ce67c5": "Nachricht senden",
+  "44655c91ab28194c": "Ergebnis anzeigen",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "ad2f325760285323": [
     "Die Farbe für „",
@@ -12101,6 +12137,9 @@
     }
   ],
   "d3284a7eb4a66f1b": "Aktualisiere diesen Anbieter auf dem Rechner der Umgebung.",
+  "89b37f0e3bc36e7c": "Aufgeklappt",
+  "d5a9f6aa945f85bf": "Arbeit neben dem Chat zeigen",
+  "11f768f6d66b8b67": "Zeigt das Ergebnis, den Plan oder den laufenden Befehl des Agenten auf der rechten Bildschirmhälfte.",
   "c44d11fba59128ae": [
     "Drücke lange auf die Senden-Schaltfläche, um für eine einzelne Nachricht die andere Option zu verwenden. Mit einer Hardware-Tastatur halte beim Senden ",
     {
@@ -12363,6 +12402,8 @@
   "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
   "4fa5f8de74277060": "thread-verhalten",
+  "4b6ddc15054f0275": "aufgeklappt",
+  "b9a7eeaf71bf743a": "arbeit neben dem chat",
   "71f9ecae9e2b676f": "co-autoren",
   "b97458947ebf9019": "in host-ordner klonen",
   "a9030c9eba6d00fd": "rechner verknüpfen",
@@ -14693,5 +14734,14 @@
   "41b12fa646333853": "Agenten melden auch selbstständig Probleme mit Wade, auf die sie stoßen.",
   "40939eb69aa89f2a": "Von Wade gesendet",
   "2406f6f6d077e121": "Wade liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
-  "d11811dfb52c01bc": "Aktualisiere Wade, um in einer Umgebung zu transkribieren."
+  "d11811dfb52c01bc": "Aktualisiere Wade, um in einer Umgebung zu transkribieren.",
+  "42bb8136ad277395": "Diese Datei ist leer",
+  "1f7ac3335a79ffe8": "Es wurde noch nichts hineingeschrieben.",
+  "3902177738cba5c4": "Ergebnis",
+  "96cc04abe06b6a62": "Plan",
+  "fbda2e83b033630c": "Läuft",
+  "c748d716efa74c00": [["done"], " von ", ["total"], " erledigt"],
+  "a4cec3339415e549": ["Erledigt: ", ["step"]],
+  "fb9b65a4b66b3cc8": ["In Arbeit: ", ["step"]],
+  "66844ccfd63ccbd9": [["title"], " anzeigen"]
 }

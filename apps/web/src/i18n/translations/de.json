@@ -499,6 +499,7 @@
     " auf dem Server-Host an oder speichere hier ein Token."
   ],
   "98ab3de98919a4ea": [["provider"], " konnte nicht überprüft werden. ", ["detail"]],
+  "19a4531ed497baa5": [["title"], " angezeigt"],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1358,6 +1359,26 @@
       {
         "one": ["Versucht, ", ["count"], " Nachricht zu senden"],
         "other": ["Versucht, ", ["count"], " Nachrichten zu senden"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ergebnis angezeigt"],
+        "other": [["count"], " Ergebnisse angezeigt"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Ergebnis anzuzeigen"],
+        "other": ["Versucht, ", ["count"], " Ergebnisse anzuzeigen"]
       }
     ]
   ],
@@ -5638,6 +5659,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Ergebnis angezeigt",
+        "declined": "Anzeigen eines Ergebnisses abgelehnt",
+        "failed": "Ergebnis konnte nicht angezeigt werden",
+        "inProgress": "Ergebnis wird angezeigt",
+        "other": "Ergebnis wird angezeigt",
+        "stopped": "Anzeigen eines Ergebnisses abgebrochen"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Denkt nach",
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
@@ -5894,6 +5929,7 @@
   "80aef62df7099103": "Vorschau einer HTML-Seite anzeigen",
   "adc1435d48c7bf60": "HTML-Seite rendern",
   "badd5d18a9ce67c5": "Nachricht senden",
+  "44655c91ab28194c": "Ergebnis anzeigen",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["Lizenzeintrag ", ["number"], " ist kein Objekt."],
   "2b05c9878fcc5d2a": ["Lizenzeintrag ", ["number"], " hat eine ungültige Struktur."],

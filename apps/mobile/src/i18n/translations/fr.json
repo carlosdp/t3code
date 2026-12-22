@@ -5009,6 +5009,7 @@
     " sur l’hôte du serveur ou enregistrez un jeton ici."
   ],
   "98ab3de98919a4ea": ["Impossible de vérifier ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": [["title"], " affiché"],
   "449bdf8b5897d197": [
     [
       "count",
@@ -5868,6 +5869,26 @@
       {
         "one": ["Tentative d’envoi de ", ["count"], " message"],
         "other": ["Tentative d’envoi de ", ["count"], " messages"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " résultat affiché"],
+        "other": [["count"], " résultats affichés"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative d’affichage de ", ["count"], " résultat"],
+        "other": ["Tentative d’affichage de ", ["count"], " résultats"]
       }
     ]
   ],
@@ -10111,6 +10132,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Résultat affiché",
+        "declined": "Refus d’afficher un résultat",
+        "failed": "Impossible d’afficher un résultat",
+        "inProgress": "Affichage d’un résultat",
+        "other": "Affichage d’un résultat",
+        "stopped": "Arrêt de l’affichage d’un résultat"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Réflexion",
   "547f96861c267f10": "Fichier lu",
   "7e2c9d593ebbeb07": [["path"], " et ", ["count"], " de plus"],
@@ -10390,6 +10425,7 @@
   "80aef62df7099103": "Prévisualiser une page HTML",
   "adc1435d48c7bf60": "Rendre une page HTML",
   "badd5d18a9ce67c5": "Envoyer un message",
+  "44655c91ab28194c": "Afficher un résultat",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "ad2f325760285323": [
     "La couleur de « ",
@@ -12132,6 +12168,9 @@
     }
   ],
   "d3284a7eb4a66f1b": "Mettez à jour ce fournisseur sur la machine de l’environnement.",
+  "89b37f0e3bc36e7c": "Déplié",
+  "d5a9f6aa945f85bf": "Afficher le travail à côté de la discussion",
+  "11f768f6d66b8b67": "Affiche le résultat, le plan ou la commande en cours de l’agent sur la moitié droite de l’écran.",
   "c44d11fba59128ae": [
     "Appuyez longuement sur le bouton d’envoi pour utiliser l’autre option pour un seul message. Avec un clavier physique, maintenez ",
     {
@@ -12390,6 +12429,8 @@
   "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",
   "4fa5f8de74277060": "comportement des fils",
+  "4b6ddc15054f0275": "déplié",
+  "b9a7eeaf71bf743a": "travail à côté de la discussion",
   "71f9ecae9e2b676f": "co-auteurs",
   "b97458947ebf9019": "cloner dans des dossiers par hôte",
   "a9030c9eba6d00fd": "associer une machine",
@@ -14698,5 +14739,14 @@
   "41b12fa646333853": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans Wade.",
   "40939eb69aa89f2a": "Envoyé par Wade",
   "2406f6f6d077e121": "Wade lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
-  "d11811dfb52c01bc": "Mettez à jour Wade pour transcrire dans un environnement."
+  "d11811dfb52c01bc": "Mettez à jour Wade pour transcrire dans un environnement.",
+  "42bb8136ad277395": "Ce fichier est vide",
+  "1f7ac3335a79ffe8": "Rien n’y a encore été écrit.",
+  "3902177738cba5c4": "Résultat",
+  "96cc04abe06b6a62": "Plan",
+  "fbda2e83b033630c": "En cours",
+  "c748d716efa74c00": [["done"], " sur ", ["total"], " terminées"],
+  "a4cec3339415e549": ["Terminé : ", ["step"]],
+  "fb9b65a4b66b3cc8": ["En cours : ", ["step"]],
+  "66844ccfd63ccbd9": ["Afficher ", ["title"]]
 }

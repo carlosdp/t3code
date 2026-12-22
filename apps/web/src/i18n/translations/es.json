@@ -494,6 +494,7 @@
     " en el host del servidor o guarda un token aquí."
   ],
   "98ab3de98919a4ea": ["No se pudo verificar ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Mostró ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1353,6 +1354,26 @@
       {
         "one": ["Intentó enviar ", ["count"], " mensaje"],
         "other": ["Intentó enviar ", ["count"], " mensajes"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mostró ", ["count"], " resultado"],
+        "other": ["Mostró ", ["count"], " resultados"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó mostrar ", ["count"], " resultado"],
+        "other": ["Intentó mostrar ", ["count"], " resultados"]
       }
     ]
   ],
@@ -5580,6 +5601,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Mostró un resultado",
+        "declined": "Se rechazó mostrar un resultado",
+        "failed": "No se pudo mostrar un resultado",
+        "inProgress": "Mostrando un resultado",
+        "other": "Mostrando un resultado",
+        "stopped": "Se dejó de mostrar un resultado"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Pensando",
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
@@ -5836,6 +5871,7 @@
   "80aef62df7099103": "Previsualizar una página HTML",
   "adc1435d48c7bf60": "Renderizar una página HTML",
   "badd5d18a9ce67c5": "Enviar un mensaje",
+  "44655c91ab28194c": "Mostrar un resultado",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["La entrada de licencia ", ["number"], " no es un objeto."],
   "2b05c9878fcc5d2a": ["La entrada de licencia ", ["number"], " tiene una forma no válida."],

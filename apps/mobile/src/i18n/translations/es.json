@@ -4986,6 +4986,7 @@
     " en el host del servidor o guarda un token aquí."
   ],
   "98ab3de98919a4ea": ["No se pudo verificar ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Mostró ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -5845,6 +5846,26 @@
       {
         "one": ["Intentó enviar ", ["count"], " mensaje"],
         "other": ["Intentó enviar ", ["count"], " mensajes"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mostró ", ["count"], " resultado"],
+        "other": ["Mostró ", ["count"], " resultados"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó mostrar ", ["count"], " resultado"],
+        "other": ["Intentó mostrar ", ["count"], " resultados"]
       }
     ]
   ],
@@ -10060,6 +10081,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Mostró un resultado",
+        "declined": "Se rechazó mostrar un resultado",
+        "failed": "No se pudo mostrar un resultado",
+        "inProgress": "Mostrando un resultado",
+        "other": "Mostrando un resultado",
+        "stopped": "Se dejó de mostrar un resultado"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
   "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
@@ -10339,6 +10374,7 @@
   "80aef62df7099103": "Previsualizar una página HTML",
   "adc1435d48c7bf60": "Renderizar una página HTML",
   "badd5d18a9ce67c5": "Enviar un mensaje",
+  "44655c91ab28194c": "Mostrar un resultado",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "ad2f325760285323": [
     "El color de \"",
@@ -12078,6 +12114,9 @@
     }
   ],
   "d3284a7eb4a66f1b": "Actualiza este proveedor en la máquina del entorno.",
+  "89b37f0e3bc36e7c": "Desplegado",
+  "d5a9f6aa945f85bf": "Mostrar el trabajo junto al chat",
+  "11f768f6d66b8b67": "Muestra el resultado, el plan o el comando en ejecución del agente en la mitad derecha de la pantalla.",
   "c44d11fba59128ae": [
     "Mantén pulsado el botón de enviar para usar la otra opción con un solo mensaje. Con un teclado físico, mantén ",
     {
@@ -12340,6 +12379,8 @@
   "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",
   "4fa5f8de74277060": "comportamiento de los hilos",
+  "4b6ddc15054f0275": "desplegado",
+  "b9a7eeaf71bf743a": "trabajo junto al chat",
   "71f9ecae9e2b676f": "coautores",
   "b97458947ebf9019": "clonar en carpetas por host",
   "a9030c9eba6d00fd": "vincular máquina",
@@ -14645,5 +14686,14 @@
   "41b12fa646333853": "Los agentes también informan por su cuenta de los problemas que encuentran en Wade.",
   "40939eb69aa89f2a": "Enviado por Wade",
   "2406f6f6d077e121": "Wade lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
-  "d11811dfb52c01bc": "Actualiza Wade para transcribir en un entorno."
+  "d11811dfb52c01bc": "Actualiza Wade para transcribir en un entorno.",
+  "42bb8136ad277395": "Este archivo está vacío",
+  "1f7ac3335a79ffe8": "Todavía no se ha escrito nada en él.",
+  "3902177738cba5c4": "Resultado",
+  "96cc04abe06b6a62": "Plan",
+  "fbda2e83b033630c": "En ejecución",
+  "c748d716efa74c00": [["done"], " de ", ["total"], " hechos"],
+  "a4cec3339415e549": ["Hecho: ", ["step"]],
+  "fb9b65a4b66b3cc8": ["En curso: ", ["step"]],
+  "66844ccfd63ccbd9": ["Mostrar ", ["title"]]
 }

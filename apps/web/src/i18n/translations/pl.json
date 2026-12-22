@@ -511,6 +511,7 @@
     " na hoście serwera albo zapisz tutaj token."
   ],
   "98ab3de98919a4ea": ["Nie udało się zweryfikować ", ["provider"], ". ", ["detail"]],
+  "19a4531ed497baa5": ["Pokazano: ", ["title"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1542,6 +1543,30 @@
         "many": ["Próbowano wysłać ", ["count"], " wiadomości"],
         "one": ["Próbowano wysłać ", ["count"], " wiadomość"],
         "other": ["Próbowano wysłać ", ["count"], " wiadomości"]
+      }
+    ]
+  ],
+  "c04057cf4c10d422": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Pokazano ", ["count"], " wyniki"],
+        "many": ["Pokazano ", ["count"], " wyników"],
+        "one": ["Pokazano ", ["count"], " wynik"],
+        "other": ["Pokazano ", ["count"], " wyniku"]
+      }
+    ]
+  ],
+  "0f6cb9fa4957cba5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano pokazać ", ["count"], " wyniki"],
+        "many": ["Próbowano pokazać ", ["count"], " wyników"],
+        "one": ["Próbowano pokazać ", ["count"], " wynik"],
+        "other": ["Próbowano pokazać ", ["count"], " wyniku"]
       }
     ]
   ],
@@ -6295,6 +6320,20 @@
       }
     ]
   ],
+  "dc855e5ac000d967": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Pokazano wynik",
+        "declined": "Odmówiono pokazania wyniku",
+        "failed": "Nie udało się pokazać wyniku",
+        "inProgress": "Pokazywanie wyniku",
+        "other": "Pokazywanie wyniku",
+        "stopped": "Zatrzymano pokazywanie wyniku"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Myślenie",
   "e9425ec49c42b470": "Myśl",
   "547f96861c267f10": "Odczytano plik",
@@ -6553,6 +6592,7 @@
   "80aef62df7099103": "Wyświetl podgląd strony HTML",
   "adc1435d48c7bf60": "Wyrenderuj stronę HTML",
   "badd5d18a9ce67c5": "Wyślij wiadomość",
+  "44655c91ab28194c": "Pokaż wynik",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["Wpis licencji ", ["number"], " nie jest obiektem."],
   "2b05c9878fcc5d2a": ["Wpis licencji ", ["number"], " ma nieprawidłowy kształt."],
