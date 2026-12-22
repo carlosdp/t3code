@@ -12847,6 +12847,12 @@
   "c9cae7bac5f42342": "Charger plus",
   "54f59582f641cbaf": "Tickets",
   "5e187b57c02408b8": "Tickets qui me sont assignés",
+  "099f3d014055d5bd": ["Retour à ", ["title"]],
+  "2c5f328f190a6f8c": [["title"], ", réponse requise"],
+  "cbf0ecdac7f0214d": [["title"], ", échec"],
+  "884ca1d157266e7f": [["title"], ", terminé"],
+  "e33bf08403584c1a": [["title"], ", en cours"],
+  "4d76c55c33a91e34": [["count"], " de plus"],
   "d10b9053652c352a": "App",
   "e97ae06dbdd1bb66": "Accès",
   "11940688ec3a7047": "Connexion",
@@ -19455,6 +19461,16 @@
   "9d6000103f37b142": "Mettre à jour l’assistant",
   "acd359d081f9b33f": "Installer l’assistant",
   "cb1660ea32c16e1b": "En cours…",
+  "59db5a4d85272530": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " autre terminé"],
+        "other": [["count"], " autres terminés"]
+      }
+    ]
+  ],
   "ce52da61e7bb0e7f": "Mettre à jour l’extension",
   "1a0d358aa1047145": "Installer l’extension",
   "0c1f60d765cfddd3": "Activer l’extension",

@@ -13892,6 +13892,12 @@
   "c9cae7bac5f42342": "Wczytaj więcej",
   "54f59582f641cbaf": "Zgłoszenia",
   "5e187b57c02408b8": "Zgłoszenia przypisane do mnie",
+  "099f3d014055d5bd": ["Powrót do ", ["title"]],
+  "2c5f328f190a6f8c": [["title"], ", wymaga danych wejściowych"],
+  "cbf0ecdac7f0214d": [["title"], ", niepowodzenie"],
+  "884ca1d157266e7f": [["title"], ", gotowe"],
+  "e33bf08403584c1a": [["title"], ", pracuje"],
+  "4d76c55c33a91e34": ["Jeszcze ", ["count"]],
   "d10b9053652c352a": "Aplikacja",
   "e97ae06dbdd1bb66": "Dostęp",
   "11940688ec3a7047": "Połącz",
@@ -20833,6 +20839,18 @@
   "9d6000103f37b142": "Zaktualizuj pomocnika",
   "acd359d081f9b33f": "Zainstaluj pomocnika",
   "cb1660ea32c16e1b": "Działanie…",
+  "59db5a4d85272530": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jeszcze ", ["count"], " skończyły"],
+        "many": ["Jeszcze ", ["count"], " skończyło"],
+        "one": ["Jeszcze ", ["count"], " skończył"],
+        "other": ["Jeszcze ", ["count"], " skończyło"]
+      }
+    ]
+  ],
   "ce52da61e7bb0e7f": "Zaktualizuj rozszerzenie",
   "1a0d358aa1047145": "Zainstaluj rozszerzenie",
   "0c1f60d765cfddd3": "Włącz rozszerzenie",

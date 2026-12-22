@@ -12763,6 +12763,12 @@
   "c9cae7bac5f42342": "Cargar más",
   "54f59582f641cbaf": "Issues",
   "5e187b57c02408b8": "Issues asignadas a mí",
+  "099f3d014055d5bd": ["Volver a ", ["title"]],
+  "2c5f328f190a6f8c": [["title"], ", necesita respuesta"],
+  "cbf0ecdac7f0214d": [["title"], ", falló"],
+  "884ca1d157266e7f": [["title"], ", listo"],
+  "e33bf08403584c1a": [["title"], ", trabajando"],
+  "4d76c55c33a91e34": [["count"], " más"],
   "d10b9053652c352a": "App",
   "e97ae06dbdd1bb66": "Acceso",
   "11940688ec3a7047": "Conectar",
@@ -19359,6 +19365,16 @@
   "9d6000103f37b142": "Actualizar asistente",
   "acd359d081f9b33f": "Instalar asistente",
   "cb1660ea32c16e1b": "Trabajando…",
+  "59db5a4d85272530": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " más ha terminado"],
+        "other": [["count"], " más han terminado"]
+      }
+    ]
+  ],
   "ce52da61e7bb0e7f": "Actualizar extensión",
   "1a0d358aa1047145": "Instalar extensión",
   "0c1f60d765cfddd3": "Activar extensión",

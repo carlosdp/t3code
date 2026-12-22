@@ -12578,6 +12578,12 @@
   "c9cae7bac5f42342": "Load more",
   "54f59582f641cbaf": "Issues",
   "5e187b57c02408b8": "Issues Assigned to Me",
+  "099f3d014055d5bd": ["Back to ", ["title"]],
+  "2c5f328f190a6f8c": [["title"], ", needs input"],
+  "cbf0ecdac7f0214d": [["title"], ", failed"],
+  "884ca1d157266e7f": [["title"], ", done"],
+  "e33bf08403584c1a": [["title"], ", working"],
+  "4d76c55c33a91e34": [["count"], " more"],
   "d10b9053652c352a": "App",
   "e97ae06dbdd1bb66": "Access",
   "11940688ec3a7047": "Connect",
@@ -19139,6 +19145,16 @@
   "9d6000103f37b142": "Update helper",
   "acd359d081f9b33f": "Install helper",
   "cb1660ea32c16e1b": "Working…",
+  "59db5a4d85272530": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more finished"],
+        "other": [["count"], " more finished"]
+      }
+    ]
+  ],
   "ce52da61e7bb0e7f": "Update extension",
   "1a0d358aa1047145": "Install extension",
   "0c1f60d765cfddd3": "Enable extension",
