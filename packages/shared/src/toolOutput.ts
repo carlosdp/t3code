@@ -15,6 +15,7 @@ import {
   readMcpAppReference,
   type McpAppReference,
 } from "./mcpApp.ts";
+import { readShownResult, SHOW_RESULT_TOOL_NAME, type ShownResult } from "./shownResult.ts";
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
@@ -66,6 +67,7 @@ interface CompactToolOutput {
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
   homeWidgetId?: string;
+  shownResult?: ShownResult;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -204,6 +206,8 @@ export function compactDynamicToolOutput(
     if (homeWidgetId !== undefined) output.homeWidgetId = homeWidgetId;
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
+    const shownResult = readShownResult(data.shownResult);
+    if (shownResult !== undefined) output.shownResult = shownResult;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -300,6 +304,16 @@ export function sentMessageFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.sentMessage;
+}
+
+/** What the agent chose with `show_result`. OpenCode Code Mode calls get an item of their own. */
+export function shownResultFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): ShownResult | undefined {
+  if (resolveT3McpToolId(item.toolName) !== SHOW_RESULT_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.shownResult;
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */

@@ -534,6 +534,7 @@ function renderCards(
   if (!agent && !chats) return background;
   const top = props.state.routes[props.state.index];
   const panel = agent ? detail.slice(agent.start) : [];
+  const screen = panel[0] && props.descriptors[panel[0].key];
   return (
     <SpaceConversation
       agent={agent}
@@ -544,6 +545,13 @@ function renderCards(
         else props.navigation.dispatch(StackActions.replace("Home"));
       }}
       thread={cardStack(props, panel, onConversationVisibilityChange)}
+      withScreen={(content) =>
+        screen ? (
+          <NavigationContext value={screen.navigation}>
+            <NavigationRouteContext value={screen.route}>{content}</NavigationRouteContext>
+          </NavigationContext>
+        ) : null
+      }
     >
       {background}
     </SpaceConversation>

@@ -2,6 +2,7 @@ import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { parseGrepOutput } from "@t3tools/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import { SHOW_RESULT_TOOL_NAME } from "@t3tools/shared/shownResult";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {
   commandDescription,
@@ -228,6 +229,14 @@ export function openCodeCodeModeSentMessages(
   mcpServerName: string,
 ): ReadonlyArray<{ readonly index: number; readonly input: Record<string, unknown> }> {
   return openCodeCodeModeToolCalls(completedMetadata, mcpServerName, SEND_TO_USER_TOOL_NAME);
+}
+
+/** Code Mode reports nested calls with their input but no result, so shown results are found by input. */
+export function openCodeCodeModeShownResults(
+  completedMetadata: unknown,
+  mcpServerName: string,
+): ReadonlyArray<{ readonly index: number; readonly input: Record<string, unknown> }> {
+  return openCodeCodeModeToolCalls(completedMetadata, mcpServerName, SHOW_RESULT_TOOL_NAME);
 }
 
 const MAX_JSON_STRING_UNWRAP_DEPTH = 4;

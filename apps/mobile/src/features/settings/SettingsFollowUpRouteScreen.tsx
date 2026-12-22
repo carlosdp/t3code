@@ -6,11 +6,14 @@ import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { isDuoDevice } from "../../lib/device-type";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR, type FollowUpBehavior } from "../../lib/followUpBehavior";
+import { useDeviceType } from "../../native/native-layout-metrics";
 import {
   mobilePreferencesAtom,
   resizeImageAttachmentsFromPreferences,
   saveMobilePreferences,
+  workPageEnabledAtom,
 } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -42,6 +45,8 @@ export function SettingsFollowUpRouteScreen() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const duo = isDuoDevice(useDeviceType());
+  const workPageEnabled = useAtomValue(workPageEnabledAtom);
   const selectedBehavior = AsyncResult.isSuccess(preferencesResult)
     ? (preferencesResult.value.followUpBehavior ?? DEFAULT_FOLLOW_UP_BEHAVIOR)
     : null;
@@ -98,6 +103,23 @@ export function SettingsFollowUpRouteScreen() {
           }}
         />
       </SettingsSection>
+      {duo ? (
+        <SettingsSection
+          title={gt({
+            context: "settings section for a foldable phone while it is open",
+          })`Unfolded`}
+        >
+          <SettingsSwitchRow
+            label={gt`Show work beside the chat`}
+            subtitle={gt`Put the agent's result, plan, or running command on the right half of the screen.`}
+            value={workPageEnabled}
+            disabled={!preferencesReady}
+            onValueChange={(value) => {
+              void savePreferences({ workPageEnabled: value });
+            }}
+          />
+        </SettingsSection>
+      ) : null}
       <SettingsSection title={gt`Attachments`}>
         <SettingsSwitchRow
           label={gt`Resize image attachments`}

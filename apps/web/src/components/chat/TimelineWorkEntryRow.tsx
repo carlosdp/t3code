@@ -9,9 +9,11 @@ import {
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
+  type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useSyncLayout } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
 import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
@@ -27,7 +29,10 @@ import {
   turnItemDetailRevision,
   turnItemNeedsDetailFetch,
 } from "@t3tools/client-runtime/work-log/item-detail";
+import { workspaceRelativeFilePath } from "@t3tools/shared/path";
+import type { ShownResult } from "@t3tools/shared/shownResult";
 import { claudeSkillInvocation, commandNotificationLabel } from "@t3tools/shared/toolActivity";
+import { shownResultFromToolItem } from "@t3tools/shared/toolOutput";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -53,9 +58,12 @@ import {
 } from "lucide-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { Button, InlineButton } from "../ui/button";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
+import { useOpenLink } from "../../browser/useOpenLink";
 import { observeResize } from "../../lib/observeResize";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -457,6 +465,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
   const item = workEntry.projectedItem?.item;
+  const shownResult = item?.type === "dynamic_tool" ? shownResultFromToolItem(item) : undefined;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
   const opensFileName = expanded && item?.type === "file_change";
@@ -841,6 +850,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               <T>Open chat</T>
             </button>
           ) : null}
+          {shownResult && shownResult.kind !== "render" && threadRef ? (
+            <ShownResultOpenButton
+              result={shownResult}
+              threadRef={threadRef}
+              workspaceRoot={workspaceRoot}
+              onKeyDown={stopRowToggle}
+            />
+          ) : null}
           {notifiedSubagentThreadId ? (
             <NotifiedSubagentOpenButton
               threadId={notifiedSubagentThreadId}
@@ -1006,6 +1023,46 @@ function QuestionAnswerHistory({
         );
       })}
     </div>
+  );
+}
+
+function ShownResultOpenButton(props: {
+  readonly result: Exclude<ShownResult, { readonly kind: "render" }>;
+  readonly threadRef: ScopedThreadRef;
+  readonly workspaceRoot: string | undefined;
+  readonly onKeyDown: (event: KeyboardEvent) => void;
+}) {
+  const { result, threadRef, workspaceRoot } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const openLink = useOpenLink(threadRef);
+  return (
+    <InlineButton
+      aria-label={gt`Open ${{ title: result.title }}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (result.kind === "app") {
+          void openLink(result.url, { event }).catch((error: unknown) => {
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: gt`Unable to open link`,
+                description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              }),
+            );
+          });
+          return;
+        }
+        const relativePath =
+          workspaceRoot === undefined
+            ? null
+            : workspaceRelativeFilePath(result.path, workspaceRoot);
+        useRightPanelStore.getState().openFile(threadRef, relativePath ?? result.path);
+      }}
+      onKeyDown={props.onKeyDown}
+    >
+      <T>Open</T>
+    </InlineButton>
   );
 }
 

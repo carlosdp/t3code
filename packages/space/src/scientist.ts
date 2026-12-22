@@ -4,6 +4,7 @@ import {
   box,
   cyl,
   geo,
+  go,
   ink,
   line,
   mix,
@@ -21,7 +22,17 @@ import {
 } from "./geometry";
 import { makeIdle } from "./idle";
 
-type Pose = "done" | "working" | "attention" | "idle" | "walk" | "run" | "talk" | "pack" | "ready";
+type Pose =
+  | "done"
+  | "working"
+  | "attention"
+  | "idle"
+  | "walk"
+  | "run"
+  | "talk"
+  | "present"
+  | "pack"
+  | "ready";
 
 const { sin, cos, abs, max } = Math;
 const sides = [-1, 1] as const;
@@ -163,16 +174,31 @@ function addBuddy(site: T.Group, color: number, side: number) {
     return { sign, eye, fin };
   });
 
-  return (t: number, look: number, talk: number, walk: number, hop: number, chase: number) => {
+  return (
+    t: number,
+    look: number,
+    talk: number,
+    walk: number,
+    hop: number,
+    chase: number,
+    present: number,
+  ) => {
     const wave = 3.7 * t;
     const chat = talk * sin(15 * t);
     const bob = 2.55 * sin(wave) + 1.8 * chat + 10 * hop;
+    // Presenting, the buddy keeps off the pointing arm and watches from behind it.
+    const post = mix(side * (39 + 1.3 * cos(wave * 0.61) + 5 * look), -45, present);
     const hover = (side === -1 ? 75 : 45) + bob + 5 * look + 18 * walk;
     const speed = abs(chase);
     // If the buddy starts on the leading side, swoop behind the scientist to follow.
-    const cross = side * chase > 0 ? 4 * speed * (1 - speed) : 0;
+    const cross =
+      side * chase > 0
+        ? 4 * speed * (1 - speed)
+        : side === 1
+          ? 4 * present * (1 - present) * (1 - speed)
+          : 0;
     hull.position.set(
-      side * (39 + 1.3 * cos(wave * 0.61) + 5 * look) * (1 - speed) - 43 * chase,
+      post * (1 - speed) - 43 * chase,
       speed ? mix(hover, 61 + 3 * sin(t * runCadence - 0.7), speed) : hover,
       15 - 54 * cross,
     );
@@ -180,7 +206,10 @@ function addBuddy(site: T.Group, color: number, side: number) {
     anchor.position.z = hull.position.z;
     hull.rotation.set(
       -0.41 + 0.08 * sin(wave) - 0.12 * look,
-      -0.35 * side * (1 - look - speed) + 0.1 * cos(wave * 0.68) + 0.62 * chase,
+      -0.35 * side * (1 - look - speed) * (1 - present) +
+        0.1 * cos(wave * 0.68) +
+        0.62 * chase +
+        0.5 * present * (1 - speed),
       0.08 * sin(wave * 0.83) - 0.16 * walk + 0.13 * look - 0.27 * chase,
       "YXZ",
     );
@@ -309,6 +338,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let look = 0;
   let hop = 0;
   let talk = 0;
+  let present = 0;
   let ready = 0;
   let restDelay = 0;
   let walk = 0;
@@ -343,8 +373,17 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     done = mix(done, state === "done" ? 1 : 0, blend);
     work = mix(work, state === "working" ? 1 : 0, blend);
     look = mix(look, state === "attention" ? 1 : 0, blend);
-    hop = mix(hop, state === "attention" ? pulse(age, 0, 0.42, 0.2) : 0, blend);
+    hop = mix(
+      hop,
+      state === "attention"
+        ? pulse(age, 0, 0.42, 0.2)
+        : state === "present"
+          ? 0.5 * pulse(age, 0.1, 0.5, 0.18)
+          : 0,
+      blend,
+    );
     talk = mix(talk, state === "talk" ? 1 : 0, blend);
+    present = mix(present, state === "present" ? 1 : 0, blend);
     ready = mix(ready, state === "ready" ? 1 : 0, blend);
     walk = mix(walk, state === "walk" ? 1 : packing ? pulse(age, 0.05, 0.78, 0.2) : 0, blend);
     run = mix(run, running ? (facing < 0 ? -1 : 1) : 0, blend);
@@ -405,7 +444,9 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         (1 - look - done - sprint) *
         (1 - motion.hold) +
         motion.yaw -
-        0.18 * run * standing,
+        0.18 * run * standing +
+        // Look where the arm points, then back to the reader.
+        present * (0.34 - 0.92 * go(age, 0.95, 1.3)),
       0.052 * energy * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
     );
     shadow.scale.set(91 + curl * 41, 62 + sit * 14, 1);
@@ -492,6 +533,13 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         );
         length = mix(length, 1.17, approval);
       }
+      if (right && present > 0.001) {
+        // Two small beats toward the page, then hold.
+        const beat = pulse(age, 0.35, 0.72, 0.16) + 0.7 * pulse(age, 0.8, 1.15, 0.16);
+        twist = mix(twist, 1.02, present);
+        reach = mix(reach, -1.72 - 0.2 * beat, present);
+        length = mix(length, 1.12 + 0.06 * beat, present);
+      }
       arm.rotation.set(reach, 0, twist);
       arm.scale.y = length;
       hand.scale.y = 5.7 / length;
@@ -518,7 +566,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     smile.visible = sleep < 0.35 && stretch < 0.4 && talk < 0.35 && look < 0.4;
     mouth.visible = !smile.visible;
     if (mouth.visible) mouth.scale.y = 1.2 + 1.5 * stretch + talk * (2 + 1.5 * sin(t * 22));
-    buddy?.(time, look + wave, talk, walk, hop, run);
+    buddy?.(time, look + wave, talk, walk, hop, run, present);
     return sleep;
   }
 

@@ -10,6 +10,8 @@ export interface PdfPreviewProps {
   readonly uri: string;
   /** Mints a fresh URL for Retry, since a reconnect can move the environment to a new address. */
   readonly refreshUri?: () => Promise<string | null>;
+  /** iOS only: the document is on screen, or its error is. */
+  readonly onLoadEnd?: () => void;
 }
 
 export function PdfPreview(props: PdfPreviewProps) {
@@ -25,6 +27,7 @@ export function PdfPreview(props: PdfPreviewProps) {
         decelerationRate={webViewDecelerationRate}
         contentInsetAdjustmentBehavior="never"
         startInLoadingState
+        onLoadEnd={props.onLoadEnd}
         onError={(event) =>
           setError(event.nativeEvent.description || gt`The PDF could not be loaded.`)
         }

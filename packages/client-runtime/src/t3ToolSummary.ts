@@ -1,5 +1,6 @@
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { readShownResult } from "@t3tools/shared/shownResult";
 import type { T3McpToolSummaryAction } from "@t3tools/shared/t3McpToolPresentation";
 
 export interface T3ToolSummaryCall {
@@ -76,6 +77,10 @@ export function t3ToolOutcomeLabel(
   call: T3ToolSummaryCall,
   resolve: M = mSource,
 ): string | undefined {
+  if (action === "show-result") {
+    const shown = readShownResult(readResult(call.output).data?.shownResult);
+    return shown && resolve(msg`Showed ${{ title: shown.title }}`);
+  }
   if (
     action !== "create-pr" &&
     action !== "merge-pr" &&
@@ -1154,6 +1159,29 @@ export function summarizeT3ToolCalls(
               {
                 one: part`Tried to send ${{ count }} message`,
                 other: part`Tried to send ${{ count }} messages`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "show-result": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Showed ${{ count }} result`,
+                other: part`Showed ${{ count }} results`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to show ${{ count }} result`,
+                other: part`Tried to show ${{ count }} results`,
               },
             )}`,
           );

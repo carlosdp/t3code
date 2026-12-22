@@ -98,6 +98,7 @@ export function HtmlRenderWebView(props: {
   readonly uri: string;
   readonly title: string;
   readonly nested: boolean;
+  readonly onLoad?: () => void;
   readonly onLoadError?: () => void;
 }) {
   const theme = useHtmlRenderTheme();
@@ -166,6 +167,7 @@ export function HtmlRenderWebView(props: {
           const url = event.nativeEvent.targetUrl;
           if (/^https?:/i.test(url)) void openLink(url);
         }}
+        onLoad={props.onLoad}
         onLoadEnd={() => {
           setLoaded(true);
           shownTheme.current = theme;
@@ -201,27 +203,34 @@ export function HtmlRenderWebView(props: {
   );
 }
 
-export function ThreadHtmlRender(props: {
+export function useOpenHtmlRender(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly render: HtmlRenderReference;
-  readonly frameWidth: number;
-  readonly iconColor: ColorValue;
 }) {
-  const gt = useGT();
   const navigation = useNavigation();
-  const { attachmentId, title } = props.render;
-  const height = htmlRenderFrameHeight(props.render, props.frameWidth);
-  const fileName = htmlRenderFileName(title);
+  return ({ attachmentId, title }: Pick<HtmlRenderReference, "attachmentId" | "title">) =>
+    navigation.navigate("ThreadAttachment", {
+      environmentId: String(props.environmentId),
+      threadId: String(props.threadId),
+      attachmentId,
+      name: htmlRenderFileName(title),
+      mimeType: "text/html",
+      sizeBytes: "0",
+      htmlRender: "1",
+    });
+}
+
+/** The page's signed address, renewed once when it stops loading. */
+export function useHtmlRenderPage(environmentId: EnvironmentId, render: HtmlRenderReference) {
   const resource = {
     _tag: "attachment" as const,
-    attachmentId,
-    fileName,
+    attachmentId: render.attachmentId,
+    fileName: htmlRenderFileName(render.title),
     mimeType: "text/html",
     disposition: "inline" as const,
   };
-  const asset = useAssetUrlState(props.environmentId, resource);
-  const refresh = useRefreshAssetUrl(props.environmentId, resource);
+  const asset = useAssetUrlState(environmentId, resource);
+  const refresh = useRefreshAssetUrl(environmentId, resource);
   // Signed URLs are re-minted periodically; following them would reload the page.
   const [uri, setUri] = useState<string | null>(null);
   if (uri === null && asset._tag === "Success") setUri(asset.url);
@@ -240,27 +249,52 @@ export function ThreadHtmlRender(props: {
       else setAttempt((value) => value + 1);
     });
   };
+  const retry = () => {
+    retried.current = false;
+    setFailed(false);
+    if (uri === null) void refresh().then((next) => next !== null && setUri(next));
+  };
+  return {
+    page: uri === null || failed ? null : { uri, key: `${uri}:${attempt}` },
+    failure:
+      uri !== null && !failed
+        ? null
+        : asset._tag === "Failure"
+          ? asset.reason
+          : failed
+            ? ("failed" as const)
+            : null,
+    handleLoadError,
+    retry,
+  };
+}
+
+export function ThreadHtmlRender(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly render: HtmlRenderReference;
+  readonly frameWidth: number;
+  readonly iconColor: ColorValue;
+}) {
+  const gt = useGT();
+  const open = useOpenHtmlRender(props);
+  const { title } = props.render;
+  const height = htmlRenderFrameHeight(props.render, props.frameWidth);
+  const { page, failure, handleLoadError, retry } = useHtmlRenderPage(
+    props.environmentId,
+    props.render,
+  );
 
   return (
     <View style={{ marginBottom: ROW_BOTTOM_MARGIN }}>
       <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-start justify-end">
-        {uri !== null && !failed ? (
+        {page ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={gt`Open ${{ title }}`}
             hitSlop={8}
             className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
-            onPress={() =>
-              navigation.navigate("ThreadAttachment", {
-                environmentId: String(props.environmentId),
-                threadId: String(props.threadId),
-                attachmentId,
-                name: fileName,
-                mimeType: "text/html",
-                sizeBytes: "0",
-                htmlRender: "1",
-              })
-            }
+            onPress={() => open(props.render)}
           >
             <SymbolView
               name="arrow.up.left.and.arrow.down.right"
@@ -272,24 +306,20 @@ export function ThreadHtmlRender(props: {
         ) : null}
       </View>
       <View style={{ height }}>
-        {uri !== null && !failed ? (
+        {page ? (
           <HtmlRenderWebView
-            key={`${uri}:${attempt}`}
-            uri={uri}
+            key={page.key}
+            uri={page.uri}
             title={title}
             nested
             onLoadError={handleLoadError}
           />
-        ) : failed || asset._tag === "Failure" ? (
+        ) : failure ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={gt`Reload ${{ title }}`}
             className="flex-1 items-center justify-center"
-            onPress={() => {
-              retried.current = false;
-              setFailed(false);
-              if (uri === null) void refresh().then((next) => next !== null && setUri(next));
-            }}
+            onPress={retry}
           >
             <Text className="text-sm text-foreground-muted">
               <T>Page unavailable</T>

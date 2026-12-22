@@ -2828,12 +2828,12 @@ function shellFromState(input: {
   };
 }
 
-// Dynamic tool output the client renders inline (HTML, MCP apps, viewed images, delegated
-// tasks, messages sent to the user, Home Screen widgets), so its work group never defers. Mirrors the LIKE backfill
-// in migration 095, where a tool name counts anywhere after the first toolName. Searching from
-// that first one once avoids rescanning the payload for every nested toolName.
+// Dynamic tool output the client renders inline, such as HTML and viewed images, so its work group
+// never defers. Mirrors the LIKE backfill in migration 095, where a tool name counts anywhere after
+// the first toolName. Searching from that first one once avoids rescanning the payload for every
+// nested toolName.
 const INLINE_WORK_OUTPUT = new RegExp(
-  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage`,
+  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage|shownResult`,
   "i",
 );
 const TOOL_NAME_PREFIX = /"toolName":"/i;

@@ -93,11 +93,13 @@ function ActivityCallout({
   summary,
   layout,
   sideWidth,
+  before,
 }: {
   readonly speaker: SpaceMember;
   readonly summary: string | undefined;
   readonly layout: SpaceFocusLayout;
   readonly sideWidth: number;
+  readonly before: boolean;
 }) {
   const dark = useAppearancePreferences().themeAppearance === "dark";
   const paper = { backgroundColor: dark ? "#513c2e" : "#fffdf5" };
@@ -116,11 +118,11 @@ function ActivityCallout({
       entering={appear}
       style={{
         position: "absolute",
-        left: layout.x + (beside ? layout.width : 8),
+        left: layout.x + (before ? -sideWidth : beside ? layout.width : 8),
         top: layout.y,
         height: beside ? layout.height : layout.height * 0.76 - layout.width * 0.82,
         width: beside ? sideWidth : layout.width - 16,
-        alignItems: "center",
+        alignItems: before ? "flex-end" : "center",
         justifyContent: beside ? "center" : "flex-end",
       }}
     >
@@ -144,7 +146,11 @@ function ActivityCallout({
         >
           {caption}
         </AppText>
-        {beside ? <View style={[styles.sideTip, paper]} /> : null}
+        {beside ? (
+          <View style={[styles.sideTipLane, before ? { right: -5 } : { left: -5 }]}>
+            <View style={[styles.sideTip, paper]} />
+          </View>
+        ) : null}
       </View>
       {!beside ? <View style={[styles.tip, paper]} /> : null}
     </Animated.View>
@@ -383,9 +389,10 @@ export function SpaceScreen({
       (conversation.sideWidth > 0 ||
         conversation.layout.height * 0.76 - conversation.layout.width * 0.82 > 130) ? (
         <ActivityCallout
-          key={summary ?? speaker.key}
+          key={`${conversation.calloutBefore}:${summary ?? speaker.key}`}
           summary={summary}
           sideWidth={conversation.sideWidth}
+          before={conversation.calloutBefore}
           speaker={speaker}
           layout={conversation.layout}
         />
@@ -440,11 +447,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 2,
   },
+  sideTipLane: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
   sideTip: {
-    position: "absolute",
-    top: "50%",
-    marginTop: -6,
-    left: -5,
     width: 12,
     height: 12,
     transform: [{ rotate: "45deg" }],

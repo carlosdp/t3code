@@ -12,6 +12,8 @@ export const SpaceConversationContext = createContext<{
   readonly threadId: string;
   readonly visible: boolean;
   readonly sideWidth: number;
+  /** The scientist stands at the end of the strip, so the callout goes before them. */
+  readonly calloutBefore: boolean;
   readonly keyboardInset: number;
   readonly layout: SpaceFocusLayout;
 } | null>(null);

@@ -76,10 +76,12 @@ import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orche
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import { SHOW_RESULT_TOOL_NAME } from "@t3tools/shared/shownResult";
 import {
   htmlRenderFromToolItem,
   SEND_TO_USER_TOOL_NAME,
   sentMessageFromToolItem,
+  shownResultFromToolItem,
 } from "@t3tools/shared/toolOutput";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -112,6 +114,7 @@ import { OPENCODE_PROVIDER, openCodePermissionRequestKind } from "../adapter.ts"
 import {
   openCodeCodeModeHtmlRenders,
   openCodeCodeModeSentMessages,
+  openCodeCodeModeShownResults,
   openCodeCommandFailed,
   openCodeToolTurnItem,
   stripOpenCodeReturnedSentMessage,
@@ -199,7 +202,8 @@ interface ActiveTurn {
     Extract<ProviderAdapter.ProviderAdapterEvent, { type: "steer.updated" }>
   >;
   readonly settledInbox: Set<string>;
-  // Reconnects replay finished tools, so each nested html_render / send_to_user takes its record only once.
+  // Reconnects replay finished tools, so each nested html_render, show_result and send_to_user
+  // takes its record only once.
   readonly takenPages: Set<string>;
   readonly takenSentMessages: Map<string, string | null>;
   heldEnd: TurnTerminal | undefined;
@@ -1667,6 +1671,26 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           toolName: `t3-code.${HTML_RENDER_TOOL_NAME}`,
           input: { title: page.title, height: page.height },
           output: { htmlRender: page },
+        });
+      }
+      for (const { index, input } of openCodeCodeModeShownResults(
+        result?.metadata,
+        mcpServerName,
+      )) {
+        const shownId = `${nativeId}:${SHOW_RESULT_TOOL_NAME}:${index}`;
+        if (turn.takenPages.has(shownId)) continue;
+        turn.takenPages.add(shownId);
+        const shownResult = shownResultFromToolItem({
+          toolName: SHOW_RESULT_TOOL_NAME,
+          output: yield* mcpSessions.takeToolResult(mcpOwnerThreadId, SHOW_RESULT_TOOL_NAME, input),
+        });
+        if (shownResult === undefined) continue;
+        recoveredItems.push({
+          index,
+          id: shownId,
+          toolName: `t3-code.${SHOW_RESULT_TOOL_NAME}`,
+          input,
+          output: { shownResult },
         });
       }
       recoveredItems.sort((left, right) => left.index - right.index);

@@ -24,6 +24,7 @@ import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useIsFocused } from "@react-navigation/native";
 import {
+  use,
   useEffect,
   useId,
   useLayoutEffect,
@@ -63,10 +64,14 @@ import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/t
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { chosenResult, type WorkResult } from "../work/thread-work";
+import { useOpenWorkResult, workResultTitle } from "../work/useOpenWorkResult";
+import { WorkPageContext } from "../work/work-page-context";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
 import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { shownResultFromToolItem } from "@t3tools/shared/toolOutput";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
 import {
@@ -1023,6 +1028,31 @@ function ThreadReadWorkLogLink(props: {
   );
 }
 
+function ShownResultWorkLogLink(props: {
+  readonly target: ScopedThreadRef;
+  readonly result: WorkResult;
+  readonly iconColor: ColorValue;
+}) {
+  const gt = useGT();
+  const workPage = use(WorkPageContext);
+  const open = useOpenWorkResult(props.target);
+  const title = workResultTitle(props.result);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={gt`Open ${{ title }}`}
+      hitSlop={6}
+      className="size-7 shrink-0 items-center justify-center rounded-md active:bg-subtle"
+      onPress={() => {
+        if (workPage) workPage.openResult(props.result);
+        else open(props.result);
+      }}
+    >
+      <SymbolView name="arrow.up.right" size={12} tintColor={props.iconColor} type="monochrome" />
+    </Pressable>
+  );
+}
+
 const ThreadWorkLogRow = function ThreadWorkLogRow(
   props: Omit<
     ThreadWorkLogProps,
@@ -1046,6 +1076,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const messages = useMessages();
   const serverIcon = useMcpServerIcon(row.workEntry.toolSource?.key);
   const openLinkedThread = useOpenLinkedThread();
+  const { item } = row.projectedItem;
+  const shownResult = item.type === "dynamic_tool" ? shownResultFromToolItem(item) : undefined;
   const readTarget = threadReadTarget(row.projectedItem.item, props.environmentId);
   const readRef = readTarget?.ref ?? null;
   const remoteRead = readRef !== null && readRef.environmentId !== props.environmentId;
@@ -1340,6 +1372,12 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               title={readTitle}
               linked={remoteRead && targetConnectionPhase === null}
               checkLinked={remoteRead && !targetConnected}
+              iconColor={props.iconSubtleColor}
+            />
+          ) : shownResult ? (
+            <ShownResultWorkLogLink
+              target={{ environmentId: props.environmentId, threadId: item.threadId }}
+              result={chosenResult(item.id, shownResult)}
               iconColor={props.iconSubtleColor}
             />
           ) : row.projectedItem.visibility === "local" &&

@@ -130,6 +130,12 @@ export const usageLimitsShowUsedAtom = Atom.make((get): boolean | null => {
   return preferences.value.usageLimitsShowUsed === true;
 });
 
+/** False until preferences load, so a page that is turned off never flashes open. */
+export const workPageEnabledAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  return AsyncResult.isSuccess(preferences) && preferences.value.workPageEnabled !== false;
+}).pipe(Atom.withLabel("mobile:preferences:work-page-enabled"));
+
 export function resizeImageAttachmentsFromPreferences(
   preferences: MobilePreferences.Preferences | undefined,
 ): boolean {

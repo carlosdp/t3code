@@ -48,7 +48,11 @@ export function WorkspaceFilePreviewError(props: {
     <View className="flex-1 items-center justify-center bg-sheet px-6">
       <EmptyState
         title={gt`Preview unavailable`}
-        detail={gt`This file may be missing, unsupported, or unavailable on this environment.`}
+        detail={
+          props.reason === "missing-file-access"
+            ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+            : gt`This file may be missing, unsupported, or unavailable on this environment.`
+        }
         actionLabel={gt`Try again`}
         onAction={props.onRetry}
       />

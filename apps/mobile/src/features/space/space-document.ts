@@ -6,6 +6,8 @@ export interface SpaceAgent {
 }
 export interface SpaceFocusLayout {
   readonly hiring?: string;
+  /** Names what is on the page to the scientist's right. They present it each time it changes. */
+  readonly present?: string;
   readonly x: number;
   readonly y: number;
   readonly width: number;

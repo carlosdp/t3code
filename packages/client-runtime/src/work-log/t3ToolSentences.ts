@@ -1992,6 +1992,23 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
+    "Show\nShowing\nShowed\na result",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Showing a result",
+            completed: "Showed a result",
+            failed: "Failed to show a result",
+            declined: "Declined to show a result",
+            stopped: "Stopped showing a result",
+            other: "Showing a result",
+          },
+        )}`,
+    },
+  ],
+  [
     "Write\nWriting\nWrote\nT3 feedback",
     {
       detail: ({ status }: { status: string }) =>

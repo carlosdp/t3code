@@ -22,7 +22,7 @@ import {
   type ScheduledTask,
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
+import { htmlRenderFromToolItem, shownResultFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { FetchHttpClient } from "effect/http";
@@ -435,6 +435,71 @@ it.effect("captures send_to_user results for providers that drop MCP outputs", (
     ),
   ),
 );
+
+it.effect("show_result names only what the calling thread may open unasked", () => {
+  let shell = McpToolAccessTestkit.liveThreadShell(threadId);
+  return Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const config = yield* ServerConfig.ServerConfig;
+    const server = yield* McpServer.McpServer;
+    const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const outside = yield* fileSystem.makeTempDirectoryScoped();
+    const page = path.join(workspace, "page.html");
+    const secret = path.join(outside, "secret.pdf");
+    const link = path.join(workspace, "link.pdf");
+    yield* fileSystem.writeFileString(page, "<p>Marsh</p>");
+    yield* fileSystem.writeFileString(secret, "%PDF");
+    yield* fileSystem.writeFileString(path.join(workspace, "week.ts"), "export {};");
+    yield* fileSystem.symlink(secret, link);
+    const rendered = `${threadId}-00000000-0000-4000-8000-000000000001-html`;
+    yield* fileSystem.writeFileString(path.join(config.attachmentsDir, `${rendered}.html`), "<p>");
+
+    const show = (target: string) =>
+      server.callTool({ name: "show_result", arguments: { target, title: "Marsh" } }).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+        Effect.map(
+          (result) => shownResultFromToolItem({ toolName: "show_result", output: result }) ?? null,
+        ),
+      );
+
+    shell = { ...shell, worktreePath: workspace };
+    expect(yield* show(page)).toEqual({ kind: "file", title: "Marsh", path: page });
+    expect(yield* show(secret)).toEqual({ kind: "file", title: "Marsh", path: secret });
+    expect(yield* show(path.join(workspace, "gone.pdf"))).toBeNull();
+    expect(yield* show(path.join(workspace, "week.ts"))).toBeNull();
+    const app = { kind: "app", title: "Marsh", url: "http://localhost:5173/tides" };
+    expect(yield* show("http://0.0.0.0:5173/tides")).toEqual(app);
+    expect(yield* show("localhost:5173/tides")).toEqual(app);
+    expect(yield* show("https://example.com/")).toBeNull();
+    expect(yield* show("http://user:pass@localhost:5173/")).toBeNull();
+    expect(yield* show(rendered)).toEqual({
+      kind: "render",
+      title: "Marsh",
+      attachmentId: rendered,
+    });
+    expect(yield* show(rendered.replace(threadId, "another-thread"))).toBeNull();
+
+    shell = { ...shell, runtimeMode: "auto-accept-edits" };
+    expect(yield* show(page)).toEqual({ kind: "file", title: "Marsh", path: page });
+    expect(yield* show(secret)).toBeNull();
+    expect(yield* show(link)).toBeNull();
+    expect(yield* show("http://localhost:5173/tides")).toBeNull();
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      McpHttpServer.layerMessageToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provideMerge(
+          layerCoreSupport({
+            wrapThreads: () => ({ getThreadShell: () => Effect.sync(() => shell) }),
+          }),
+        ),
+      ),
+    ),
+  );
+});
 
 it.effect("rejects an unknown organize target instead of archiving the calling thread", () => {
   const dispatched: Array<unknown> = [];

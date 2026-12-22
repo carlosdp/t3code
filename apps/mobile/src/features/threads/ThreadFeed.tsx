@@ -23,6 +23,9 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { SpaceConversationContext } from "../layout/space-conversation";
+import { renderResult } from "../work/thread-work";
+import { WorkPageContext } from "../work/work-page-context";
+import { WORK_RENDER_LINK_ROW_HEIGHT, WorkRenderLink } from "../work/WorkRenderLink";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import {
@@ -166,6 +169,7 @@ import {
   useState,
   useSyncExternalStore,
   useId,
+  type ComponentProps,
   type ComponentPropsWithRef,
   type Dispatch,
   type ReactNode,
@@ -2256,6 +2260,17 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
   return <FilePreviewGallery value={gallery}>{content}</FilePreviewGallery>;
 });
 
+function FeedHtmlRender(props: ComponentProps<typeof ThreadHtmlRender>) {
+  const workPage = use(WorkPageContext);
+  if (workPage === null) return <ThreadHtmlRender {...props} />;
+  return (
+    <WorkRenderLink
+      render={props.render}
+      onPress={() => workPage.openResult(renderResult(props.render))}
+    />
+  );
+}
+
 function renderFeedEntry(
   info: { item: ThreadFeedRow; index: number },
   props: Pick<
@@ -2440,7 +2455,7 @@ function renderFeedEntry(
 
   if (entry.type === "html-render") {
     return (
-      <ThreadHtmlRender
+      <FeedHtmlRender
         environmentId={props.environmentId}
         threadId={props.threadId}
         render={entry.render}
@@ -3753,6 +3768,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // Honey fits its panel inside the safe areas, but UIKit can still inset the indicator by the
   // window's side insets (see NativeColumnContent), and the composer floats over this feed.
   const conversationPanel = use(SpaceConversationContext) !== null;
+  const workPage = use(WorkPageContext);
   const indicatorBottomInset = conversationPanel ? bottomContentInset : 0;
 
   const theme = useUniwindTheme();
@@ -5108,6 +5124,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         : resolveThreadFeedFixedItemSize("run-fold");
     }
     if (entry.type === "html-render") {
+      if (workPage !== null) return WORK_RENDER_LINK_ROW_HEIGHT;
       return htmlRenderRowHeight(htmlRenderFrameHeight(entry.render, contentWidth));
     }
     if (workRowSizing.fixedRowHeight === undefined) {
@@ -5147,7 +5164,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // reads getFixedItemSize only when it renders, so its size cache is cleared
   // after the commit that hands it rows at the new geometry; clearing earlier
   // re-caches old sizes.
-  const { textSizeKey } = workRowSizing;
+  const textSizeKey = workRowSizing.textSizeKey + (workPage === null ? "" : ":beside-work");
   const hasHtmlRenders = presentedFeed.some((entry) => entry.type === "html-render");
   const previousRowGeometry = useRef({ textSizeKey, contentWidth, gapRowsKey });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears LegendList size caches after the commit that brings new row geometry

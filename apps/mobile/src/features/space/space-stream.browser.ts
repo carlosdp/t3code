@@ -60,6 +60,7 @@ const bubbleClass: Record<Pose | "sleep", string> = {
   walk: "bubble walk",
   run: "bubble run",
   talk: "bubble talk",
+  present: "bubble talk",
   ready: "bubble idle",
   pack: "bubble pack",
   sleep: "bubble sleep",
@@ -440,6 +441,7 @@ function makeScene() {
   const nextVisibleKeys: string[] = [];
   let dialogue: ReturnType<typeof enter> | null = null;
   const duration = 0.96;
+  const presentation = 2.6;
 
   function openMenu(row: Row) {
     const bounds = row.more.getBoundingClientRect();
@@ -1215,7 +1217,11 @@ function makeScene() {
       key,
       model,
       layout: box,
-      hire: null as { from: SpaceFocusLayout; start: number } | null,
+      walk: null as { from: number; focal: number; start: number; duration: number } | null,
+      feetX: box.x + box.width * 0.5,
+      focal: focalOf(box),
+      present: box.present ? NaN : null,
+      deskSince: 0,
       lift: null as { from: number; start: number; duration: number } | null,
       feetY: box.y + box.height * 0.76,
       originY: (appliedTop || 0) + feet - source.y,
@@ -1248,6 +1254,10 @@ function makeScene() {
     return view;
   }
 
+  function focalOf(box: SpaceFocusLayout) {
+    return Math.max(0.01, Math.min(box.width / 131, box.height / 125));
+  }
+
   function ramp(t: number) {
     return t <= 0 ? 0 : t < 0.105 ? (t * t) / 0.21 : t - 0.0525;
   }
@@ -1256,17 +1266,20 @@ function makeScene() {
     const { row, index, layout: box, originY, progress: p } = view;
     const source = row.slots[index]!;
     const y0 = originY + source.y;
-    const hire = view.hire;
-    const step = hire && !snapshot.reduced ? go(seconds() - hire.start, 0, 0.54) : 1;
-    if (step === 1) view.hire = null;
-    const from = hire?.from ?? box;
-    const targetX = mix(from.x + from.width * 0.5, box.x + box.width * 0.5, step);
+    const walk = view.walk;
+    const step = walk && !snapshot.reduced ? go(seconds() - walk.start, 0, walk.duration) : 1;
+    if (step === 1) view.walk = null;
+    const destination = box.x + box.width * 0.5;
+    const from = walk?.from ?? destination;
+    const targetX = mix(from, destination, step);
+    view.feetX = targetX;
     const lift = view.lift;
     const raised = lift && !snapshot.reduced ? go(seconds() - lift.start, 0, lift.duration) : 1;
     if (raised === 1) view.lift = null;
     const targetY = mix(lift?.from ?? view.feetY, box.y + box.height * 0.76, raised);
     view.feetY = targetY;
-    const focal = Math.max(0.01, Math.min(box.width / 131, box.height / 125));
+    const focal = mix(walk?.focal ?? view.focal, focalOf(box), step);
+    view.focal = focal;
     const compact = p === duration;
     const compactW = Math.ceil(focal * 158);
     const compactH = Math.ceil(focal * 130);
@@ -1430,13 +1443,20 @@ function makeScene() {
         path.style.transform =
           "translate3d(" + -camera + "px," + (y0 + dy - 27) + "px,0) scale(" + lens + ")";
       }
-      if (compact && !view.returning && !view.hire) {
+      if (compact && !view.returning && !view.walk) {
         view.arrived = true;
         post({ type: "arrived", key: view.key });
       }
     }
-    const running = (p > 0.02 && p < 0.765) || (hire && step < 0.94);
-    const direction = view.returning || hire ? -1 : 1;
+    const running = (p > 0.02 && p < 0.765) || (walk && step < 0.94);
+    const direction = view.returning || (walk && destination < from) ? -1 : 1;
+    // Something new is on the page: turn to it once standing still, then go back to work.
+    if (view.present !== null && !(view.present > 0) && compact && !running && !view.returning)
+      view.present = seconds();
+    if (view.present !== null && seconds() - view.present > presentation) view.present = null;
+    // Coming in to present, they leave the desk until the presentation is over.
+    if (view.deskSince === Infinity && view.present === null) view.deskSince = seconds();
+    const presenting = view.present !== null && view.present > 0 && !snapshot.reduced;
     const halfW = w * 0.5;
     const halfH = h * 0.5;
     const baseDesk = go(p, 0.155, 0.01);
@@ -1464,16 +1484,18 @@ function makeScene() {
       const facing = state === "attention" || state === "done" ? 0 : -0.45;
       actor.pose(
         time + view.model.dialogueTime,
-        running ? "run" : box.hiring ? "talk" : state,
-        running ? direction * 1.43 : box.hiring ? 0.12 : facing,
+        running ? "run" : box.hiring ? "talk" : selected && presenting ? "present" : state,
+        running ? direction * 1.43 : box.hiring ? 0.12 : selected && presenting ? 0.62 : facing,
         person.seed,
         person.reset || snapshot.reduced,
-        hire
-          ? (targetX - from.x - from.width / 2) / (size * actor.size)
+        walk
+          ? (targetX - from) / (size * actor.size)
           : (direction * distance) / (slot.size * actor.size),
       );
       person.reset = false;
-      const deskScale = baseDesk + (selected ? arriveDesk * go(step, 0.86, 1) : 0);
+      const deskScale =
+        baseDesk +
+        (selected ? arriveDesk * go(step, 0.86, 1) * go(seconds() - view.deskSince, 0, 0.24) : 0);
       desk.visible = state !== "idle" && deskScale > 0.001;
       if (desk.visible) {
         desk.position.copy(actor.site.position);
@@ -1534,7 +1556,7 @@ function makeScene() {
     const t = ms / 1000;
     const moving =
       dialogue &&
-      (dialogue.progress < duration || dialogue.returning || dialogue.hire || dialogue.lift);
+      (dialogue.progress < duration || dialogue.returning || dialogue.walk || dialogue.lift);
     let top = scroll.scrollTop;
     const recenter =
       !dialogue && (!Number.isFinite(renderTop) || Math.abs(renderTop + pad - top) > pad * 0.43);
@@ -1750,8 +1772,13 @@ function makeScene() {
         key.endsWith(":" + dialogue.layout.hiring)
       ) {
         // Submission promotes the existing draft. Keep its scientist and walk into the reading lane.
-        dialogue.hire = { from: dialogue.layout, start: seconds() };
-        dialogue.lift = { from: dialogue.feetY, start: dialogue.hire.start, duration: 0.54 };
+        dialogue.walk = {
+          from: dialogue.feetX,
+          focal: dialogue.focal,
+          start: seconds(),
+          duration: 0.54,
+        };
+        dialogue.lift = { from: dialogue.feetY, start: dialogue.walk.start, duration: 0.54 };
         dialogue.layout = box;
         dialogue.key = key;
         dialogue.state =
@@ -1760,13 +1787,27 @@ function makeScene() {
         dialogue.returning = false;
       } else if (dialogue?.key === key) {
         // The keyboard reports its final height in one update, sometimes halfway through hiring.
-        if (
-          dialogue.progress === duration &&
-          dialogue.layout.height !== box.height &&
-          !snapshot.reduced
-        ) {
+        const settled = dialogue.progress === duration && !snapshot.reduced;
+        const stride = Math.abs(box.x + box.width * 0.5 - dialogue.feetX);
+        if (settled && stride > 40 && (box.present || dialogue.layout.present)) {
+          // A page opened or closed beside the chat and moved the lane. Cross to it on foot.
+          const pace = Math.min(0.92, 0.42 + stride / 760);
+          dialogue.walk = {
+            from: dialogue.feetX,
+            focal: dialogue.focal,
+            start: seconds(),
+            duration: pace,
+          };
+          if (box.present) dialogue.deskSince = Infinity;
+          // Turning the phone moves the lane far up or down. They run in at the new height instead
+          // of climbing through the bubble.
+          const height = box.y + box.height * 0.76;
+          if (Math.abs(height - dialogue.feetY) > 160) dialogue.feetY = height;
+          dialogue.lift = { from: dialogue.feetY, start: dialogue.walk.start, duration: pace };
+        } else if (settled && dialogue.layout.height !== box.height) {
           dialogue.lift = { from: dialogue.feetY, start: seconds(), duration: 0.28 };
         }
+        if (box.present !== dialogue.layout.present) dialogue.present = box.present ? NaN : null;
         dialogue.layout = box;
         dialogue.returning = false;
       } else {

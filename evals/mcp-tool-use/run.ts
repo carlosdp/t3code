@@ -1939,6 +1939,11 @@ export const t3Default = (
         htmlRender: { attachmentId: "att-1", title: input.title ?? "Visual", height: 560 },
         message: HTML_RENDERED,
       };
+    case "show_result":
+      return {
+        shownResult: { kind: "file", title: input.title, path: input.target },
+        message: "Shown where there is room. Still link it in your reply.",
+      };
     case "preview_status":
       return {
         available: false,

@@ -106,6 +106,8 @@ export function ThreadMarkdownImageView(props: {
   readonly knownSize?: { readonly width: number; readonly height: number } | undefined;
   readonly format?: "svg";
   readonly actionsSource?: MediaActionsSource;
+  /** The image is on screen, or the text saying it is unavailable is. */
+  readonly onSettled?: () => void;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
@@ -170,7 +172,10 @@ export function ThreadMarkdownImageView(props: {
             style={frameStyle}
           >
             {failed ? (
-              <Text className="px-3 text-center text-xs text-foreground-muted">
+              <Text
+                className="px-3 text-center text-xs text-foreground-muted"
+                onLayout={props.onSettled}
+              >
                 {props.unavailableDetail
                   ? gt`Image unavailable. ${{ detail: props.unavailableDetail }}`
                   : gt`Image unavailable`}
@@ -209,12 +214,13 @@ export function ThreadMarkdownImageView(props: {
                   style={{ alignSelf: "flex-start", ...frameStyle }}
                 >
                   {props.format === "svg" ? (
-                    <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
+                    <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} onLayout={props.onSettled} />
                   ) : (
                     <ThreadMarkdownImageRequest
                       uri={props.uri}
                       cacheKey={props.cacheKey}
-                      onLoad={(size) =>
+                      onLoad={(size) => {
+                        props.onSettled?.();
                         // Only the first decode counts: later loads report the bitmap
                         // downsampled for the current frame (969 vs 970 wide), so keeping
                         // them resizes the frame, which reloads the image, and so on.
@@ -222,8 +228,8 @@ export function ThreadMarkdownImageView(props: {
                           current?.sourceKey === props.sourceKey
                             ? current
                             : { sourceKey: props.sourceKey, size },
-                        )
-                      }
+                        );
+                      }}
                       onError={() => setFailure({ uri: props.uri, failed: true })}
                     />
                   )}
@@ -322,11 +328,22 @@ function ThreadMarkdownImageLoading() {
   );
 }
 
-function ThreadMarkdownSvg(props: { readonly ast: JsxAST | null }) {
+function ThreadMarkdownSvg(props: {
+  readonly ast: JsxAST | null;
+  readonly onLayout: (() => void) | undefined;
+}) {
   return props.ast === null ? (
     <ThreadMarkdownImageLoading />
   ) : (
-    <SvgAst ast={props.ast} override={{ width: "100%", height: "100%", accessible: false }} />
+    <SvgAst
+      ast={props.ast}
+      override={{
+        width: "100%",
+        height: "100%",
+        accessible: false,
+        ...(props.onLayout && { onLayout: props.onLayout }),
+      }}
+    />
   );
 }
 
@@ -341,6 +358,7 @@ export function ThreadMarkdownImage(props: {
   readonly storedSize?: { readonly width: number; readonly height: number } | undefined;
   readonly srcFragment?: string;
   readonly actionsSource?: MediaActionsSource;
+  readonly onSettled?: () => void;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
@@ -395,6 +413,7 @@ export function ThreadMarkdownImage(props: {
       }
       alt={props.alt}
       actionsSource={props.actionsSource}
+      onSettled={props.onSettled}
       onPressPreview={(source) => {
         const { uri: _uri, ...rest } = source as FilePreviewSource & { uri?: string };
         props.onPressPreview(

@@ -36,6 +36,7 @@ import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import {
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
+  shownResultFromToolItem,
   toolOutputImages,
 } from "@t3tools/shared/toolOutput";
 import * as Cause from "effect/Cause";
@@ -2703,6 +2704,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         yield* Effect.forEach(msgs, (m) =>
           mcp.recordToolResult(threadId, "send_to_user", { message: m }, { sentMessage: m }),
         );
+        const shown = { target: "/acme/plan.pdf", title: "Plan" };
+        const shownResult = { kind: "file" as const, title: shown.title, path: shown.target };
+        yield* mcp.recordToolResult(threadId, "show_result", shown, { shownResult });
         const td = (content: string, status: string) => ({ content, status });
         const tc = (tool: string, input: Record<string, unknown>) => ({
           tool,
@@ -2789,7 +2793,10 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
               { type: "file", uri: "data:image/png;base64,iVBORw0KGgo=", mime: "image/png" },
             ],
             {
-              toolCalls: msgs.map((m) => tc(`${server}.send_to_user`, { message: m })),
+              toolCalls: [
+                ...msgs.map((m) => tc(`${server}.send_to_user`, { message: m })),
+                tc(`${server}.show_result`, shown),
+              ],
               truncated: false,
             },
             true,
@@ -2877,6 +2884,10 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             return m ? [m] : [];
           }),
           msgs,
+        );
+        assert.deepEqual(
+          dyn.flatMap((i) => shownResultFromToolItem(i) ?? []),
+          [shownResult],
         );
         const execSend = dyn.findLast((i) => i.toolName === "execute");
         assert.deepEqual(toolOutputImages(execSend?.output), [
