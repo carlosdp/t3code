@@ -1,9 +1,16 @@
-import { depth, go, mix, node } from "@t3tools/space/geometry";
+import { makeFrontDesk } from "@t3tools/space/front-desk";
+import { depth, go, mix, node, pulse } from "@t3tools/space/geometry";
 import { makeLab } from "@t3tools/space/lab";
 import { makeScientist } from "@t3tools/space/scientist";
 import { makeWorkstation } from "@t3tools/space/workstation";
 import { makeStage } from "@t3tools/space/space-stage";
-import type { SpaceAgent, SpaceFocusLayout, SpaceRoom, SpaceSnapshot } from "./space-document";
+import type {
+  SpaceAgent,
+  SpaceDesk,
+  SpaceFocusLayout,
+  SpaceRoom,
+  SpaceSnapshot,
+} from "./space-document";
 
 import { teams } from "@t3tools/space/teams";
 function post(event: object) {
@@ -15,6 +22,20 @@ type Group3D = ReturnType<typeof node>;
 type Slot = { x: number; y: number; size: number };
 type Row = ReturnType<typeof createRow>;
 type Pose = Parameters<ReturnType<typeof makeScientist>["pose"]>[1];
+type DeskVisitor = {
+  id: number;
+  pair: ReturnType<typeof createActor>;
+  seed: number;
+  place: number;
+  at: Slot;
+  from: Slot;
+  to: Slot;
+  start: number;
+  duration: number;
+  glide: boolean;
+  leaving: boolean;
+  reset: boolean;
+};
 const seconds = () => performance.now() / 1000;
 const entropy = (Math.random() * 0x100000000) >>> 0;
 
@@ -443,6 +464,12 @@ function makeScene() {
   let lastVisibleKeys: string[] = [];
   const nextVisibleKeys: string[] = [];
   let dialogue: ReturnType<typeof enter> | null = null;
+  let desk: ReturnType<typeof openDesk> | null = null;
+  let earlyDesk: SpaceDesk | null = null;
+  let deskExit: { key: string; at: number; box: SpaceFocusLayout } | null = null;
+  let counter: ReturnType<typeof makeFrontDesk> | undefined;
+  let fading = 0;
+  let settled = 0;
   const duration = 0.96;
   const presentation = 2.6;
   const popIn = 0.46;
@@ -1120,6 +1147,66 @@ function makeScene() {
     return row;
   }
 
+  function freezeFloor(top: number) {
+    const hidden: Group3D[] = [];
+    if (visits.size === 0) {
+      const minY = top - 120;
+      const maxY = top + height + 120;
+      for (const [r, m] of mounted) {
+        if (!m.root.visible) continue;
+        if (r.top + r.height < minY || r.top > maxY) {
+          m.root.visible = false;
+          hidden.push(m.root);
+        } else if (r.top < top + 120 || r.top + r.height > top + height - 120) {
+          const ey = r.top + r.rig.y;
+          if (m.equipment.visible && (ey < minY || ey > maxY)) {
+            m.equipment.visible = false;
+            hidden.push(m.equipment);
+          }
+          const tTeam = m.team;
+          const rSlots = r.slots;
+          for (let i = 0; i < tTeam.length; i++) {
+            const ay = r.top + rSlots[i]!.y;
+            if (ay < top - 50 || ay > maxY) {
+              const { actor, desk } = tTeam[i]!.pair;
+              if (actor.site.visible) {
+                actor.site.visible = false;
+                hidden.push(actor.site);
+              }
+              if (desk.visible) {
+                desk.visible = false;
+                hidden.push(desk);
+              }
+            }
+          }
+        }
+      }
+    }
+    stage.draw();
+    for (let i = 0; i < hidden.length; i++) hidden[i]!.visible = true;
+    const still = document.createElement("canvas");
+    // Match the WebGL backing store so the frozen scenery stays as sharp as the live floor.
+    const dprX = bufferWidth > 0 ? canvas.width / bufferWidth : 1;
+    const dprY = bufferHeight > 0 ? canvas.height / bufferHeight : 1;
+    still.width = Math.round(width * dprX);
+    still.height = Math.round(height * dprY);
+    still.style.width = width + "px";
+    still.style.height = height + "px";
+    still.style.transform = "translate3d(0," + top + "px,0)";
+    const ctx = still.getContext("2d");
+    if (ctx && bufferWidth > 0 && bufferHeight > 0) {
+      const sy = Math.max(0, top - renderTop);
+      const sh = Math.min(bufferHeight, top + height - renderTop) - sy;
+      const sw = Math.min(width, bufferWidth);
+      if (sh > 0 && sw > 0) {
+        ctx.scale(dprX, dprY);
+        ctx.drawImage(canvas, 0, sy * dprY, sw * dprX, sh * dprY, 0, sy + renderTop - top, sw, sh);
+      }
+    }
+    floor.insertBefore(still, people);
+    return still;
+  }
+
   function enter(
     row: Row,
     index: number,
@@ -1128,7 +1215,10 @@ function makeScene() {
     returning = false,
     // Someone who was just hired has not been at a desk yet.
     hired = false,
+    // Where they already stand, for someone walking on from the front desk.
+    from: SpaceFocusLayout | null = null,
   ) {
+    clearFade();
     const top = scroll.scrollTop;
     const detached = !rows.has(row.room.key);
     const model =
@@ -1154,74 +1244,10 @@ function makeScene() {
     let still: HTMLCanvasElement | undefined;
     // Measure in the scroll box, which starts below the header. Any visible part of the actor runs.
     const reach = source.size * (index ? 61 : 78);
-    const fromRow = !detached && Number.isFinite(renderTop) && feet > 0 && feet - reach < height;
+    const fromRow =
+      !from && !detached && Number.isFinite(renderTop) && feet > 0 && feet - reach < height;
     if (!snapshot.reduced && (fromRow || (box.hold && Number.isFinite(renderTop)))) {
-      const hidden: Group3D[] = [];
-      if (visits.size === 0) {
-        const minY = top - 120;
-        const maxY = top + height + 120;
-        for (const [r, m] of mounted) {
-          if (!m.root.visible) continue;
-          if (r.top + r.height < minY || r.top > maxY) {
-            m.root.visible = false;
-            hidden.push(m.root);
-          } else if (r.top < top + 120 || r.top + r.height > top + height - 120) {
-            const ey = r.top + r.rig.y;
-            if (m.equipment.visible && (ey < minY || ey > maxY)) {
-              m.equipment.visible = false;
-              hidden.push(m.equipment);
-            }
-            const tTeam = m.team;
-            const rSlots = r.slots;
-            for (let i = 0; i < tTeam.length; i++) {
-              const ay = r.top + rSlots[i]!.y;
-              if (ay < top - 50 || ay > maxY) {
-                const { actor, desk } = tTeam[i]!.pair;
-                if (actor.site.visible) {
-                  actor.site.visible = false;
-                  hidden.push(actor.site);
-                }
-                if (desk.visible) {
-                  desk.visible = false;
-                  hidden.push(desk);
-                }
-              }
-            }
-          }
-        }
-      }
-      stage.draw();
-      for (let i = 0; i < hidden.length; i++) hidden[i]!.visible = true;
-      still = document.createElement("canvas");
-      // Match the WebGL backing store so the frozen scenery stays as sharp as the live floor.
-      const dprX = bufferWidth > 0 ? canvas.width / bufferWidth : 1;
-      const dprY = bufferHeight > 0 ? canvas.height / bufferHeight : 1;
-      still.width = Math.round(width * dprX);
-      still.height = Math.round(height * dprY);
-      still.style.width = width + "px";
-      still.style.height = height + "px";
-      still.style.transform = "translate3d(0," + top + "px,0)";
-      const ctx = still.getContext("2d");
-      if (ctx && bufferWidth > 0 && bufferHeight > 0) {
-        const sy = Math.max(0, top - renderTop);
-        const sh = Math.min(bufferHeight, top + height - renderTop) - sy;
-        const sw = Math.min(width, bufferWidth);
-        if (sh > 0 && sw > 0) {
-          ctx.scale(dprX, dprY);
-          ctx.drawImage(
-            canvas,
-            0,
-            sy * dprY,
-            sw * dprX,
-            sh * dprY,
-            0,
-            sy + renderTop - top,
-            sw,
-            sh,
-          );
-        }
-      }
-      floor.insertBefore(still, people);
+      still = freezeFloor(top);
     }
     labs.visible = false;
     document.body.append(canvas);
@@ -1231,17 +1257,22 @@ function makeScene() {
       key,
       model,
       layout: box,
-      walk: null as { from: number; focal: number; start: number; duration: number } | null,
-      feetX: box.x + box.width * 0.5,
-      focal: focalOf(box),
+      walk: from && {
+        from: from.x + from.width * 0.5,
+        focal: focalOf(from),
+        start: seconds(),
+        duration: 0.54,
+      },
+      feetX: (from ?? box).x + (from ?? box).width * 0.5,
+      focal: focalOf(from ?? box),
       present: box.present ? NaN : null,
       deskSince: 0,
-      lift: null as { from: number; start: number; duration: number } | null,
+      lift: from && { from: from.y + from.height * 0.76, start: seconds(), duration: 0.54 },
       pop: box.hold && detached && !snapshot.reduced ? seconds() : null,
       back: null as { from: number; start: number } | null,
       exit: null as { start: number; side: number } | null,
       hired,
-      feetY: box.y + box.height * 0.76,
+      feetY: (from ?? box).y + (from ?? box).height * 0.76,
       originY: (appliedTop || 0) + feet - source.y,
       state: row.room.agents[index]!.state,
       detached,
@@ -1272,12 +1303,12 @@ function makeScene() {
     return view;
   }
 
-  function focalOf(box: SpaceFocusLayout) {
-    return Math.max(0.01, Math.min(box.width / 131, box.height / 125));
-  }
-
   function ramp(t: number) {
     return t <= 0 ? 0 : t < 0.105 ? (t * t) / 0.21 : t - 0.0525;
+  }
+
+  function focalOf(box: SpaceFocusLayout) {
+    return Math.max(0.01, Math.min(box.width / 131, box.height / 125));
   }
 
   function drawDialogue(view: ReturnType<typeof enter>) {
@@ -1314,9 +1345,10 @@ function makeScene() {
     const focal = mix(walk?.focal ?? view.focal, focalOf(box), step);
     view.focal = focal;
     const compact = p === duration;
+    const widest = Math.max(walk?.focal ?? 0, focalOf(box));
     // A pop overshoots, so it needs a little more canvas.
-    const compactW = Math.ceil(focal * (hold ? 196 : 158));
-    const compactH = Math.ceil(focal * (hold ? 148 : 130));
+    const compactW = Math.ceil(widest * (hold ? 196 : 158));
+    const compactH = Math.ceil(widest * (hold ? 148 : 130));
 
     // Run and camera share one floor distance. Reversing the clock retraces the same path.
     const distance = 199 * (ramp(p - 0.075) - ramp(p - 0.655));
@@ -1568,6 +1600,344 @@ function makeScene() {
     stage.draw();
   }
 
+  function takeActor(id: number) {
+    return (
+      actors.get(id)?.pop() ??
+      createActor(labs, Math.floor(id / 12), Math.floor(id / 2) % 6, id % 2 === 1)
+    );
+  }
+
+  function releaseActor(id: number, pair: ReturnType<typeof createActor>) {
+    pair.actor.site.removeFromParent();
+    pair.desk.removeFromParent();
+    pair.actor.site.visible = true;
+    const bucket = actors.get(id) ?? [];
+    if (bucket.length < 2) actors.set(id, [...bucket, pair]);
+  }
+
+  function clearFade() {
+    clearTimeout(fading);
+    scroll.style.transition = honey.style.transition = "";
+  }
+
+  // Both views share one canvas, so the outgoing one fades as a copy or as frozen scenery.
+  function crossfade(open: boolean) {
+    const ease = snapshot.reduced ? "" : "opacity .28s ease-in-out";
+    if (ease) void scroll.offsetWidth;
+    scroll.style.transition = honey.style.transition = ease;
+    scroll.style.opacity = open ? "0" : "1";
+    honey.style.opacity = open ? "1" : "0";
+    fading = window.setTimeout(
+      () => {
+        clearFade();
+        if (open) scroll.style.visibility = "hidden";
+        else scroll.style.opacity = honey.style.opacity = "";
+      },
+      ease ? 300 : 0,
+    );
+  }
+
+  /** The line trails off behind the counter, away from the edge people leave by. */
+  function deskSlot({ x, y, scale }: SpaceDesk, place: number): Slot {
+    if (place === 0) return { x, y, size: scale };
+    const size = scale * [0.76, 0.64, 0.55][place - 1]!;
+    return { x: x - scale * (66 + 21 * place), y: y - scale * (6 + 21 * place), size };
+  }
+
+  function walkTo(visitor: DeskVisitor, to: Slot, start: number, glide = false) {
+    const { at } = visitor;
+    const units = Math.hypot(to.x - at.x, to.y - at.y) / Math.max(at.size, to.size);
+    visitor.from = { ...at };
+    visitor.to = to;
+    visitor.start = start;
+    visitor.glide = glide;
+    visitor.duration = snapshot.reduced
+      ? 0
+      : glide
+        ? 0.28
+        : Math.min(0.96, Math.max(0.4, units / 205));
+    settled = Math.max(settled, start + visitor.duration + 0.1);
+  }
+
+  function openDesk(next: SpaceDesk) {
+    clearFade();
+    const top = scroll.scrollTop;
+    const visible = Number.isFinite(renderTop) && !snapshot.reduced;
+    const now = seconds();
+    const view = {
+      layout: next,
+      visitors: new Map<string, DeskVisitor>(),
+      // When the person in front reached the counter, and when they last changed their tune.
+      arrived: null as { key: string; at: number } | null,
+      moodAt: now,
+      start: now,
+      gathered: 0,
+      edge: false,
+    };
+    settled = 0;
+    const leaving: Group3D[] = [];
+    for (const [place, { key }] of next.people.slice(0, 4).entries()) {
+      const ref = agents.get(key);
+      const slot = ref?.row.slots[ref.index];
+      const seat = ref && mounted.get(ref.row)?.team[ref.index];
+      const y = ref && slot ? ref.row.top + slot.y - top : -1;
+      if (visible && seat && slot && y > 30 && y < height + 40) {
+        view.visitors.set(
+          key,
+          visit(next, place, { x: slot.x, y: appliedTop + y, size: slot.size }),
+        );
+        leaving.push(seat.pair.actor.site);
+      } else view.visitors.set(key, visit(next, place));
+    }
+    if (leaving.length > 0) view.gathered = settled;
+    for (const { pair } of view.visitors.values()) leaving.push(pair.actor.site);
+    // Those in view get up from their own lab, so they must not also be left sitting in it.
+    for (const site of leaving) site.visible = false;
+    const still = visible ? freezeFloor(top) : null;
+    for (const site of leaving) site.visible = true;
+    scroll.inert = true;
+    labs.visible = false;
+    counter ??= makeFrontDesk(stage.world);
+    counter.desk.visible = true;
+    document.body.append(canvas);
+    crossfade(true);
+    if (still) {
+      window.setTimeout(() => {
+        still.width = still.height = 0;
+        still.remove();
+      }, 320);
+    }
+    return view;
+  }
+
+  function visit(layout: SpaceDesk, place: number, from?: Slot): DeskVisitor {
+    const { key, avatar } = layout.people[place]!;
+    const ref = agents.get(key);
+    const lead = !ref || ref.index === 0;
+    const tint = lead ? Math.floor(avatar / 6) : ref.row.tint;
+    const face = lead ? avatar % 6 : (ref.row.room.avatar + ref.index) % 6;
+    const id = (6 * tint + face) * 2 + Number(lead);
+    const pair = takeActor(id);
+    stage.world.add(pair.actor.site);
+    pair.desk.visible = false;
+    const to = deskSlot(layout, place);
+    const at = snapshot.reduced
+      ? to
+      : (from ?? { x: layout.stage.left - 60 * to.size, y: to.y, size: to.size });
+    const visitor: DeskVisitor = {
+      id,
+      pair,
+      seed: identity(key),
+      place,
+      at,
+      from: at,
+      to,
+      start: 0,
+      duration: 0,
+      glide: false,
+      leaving: false,
+      reset: true,
+    };
+    walkTo(visitor, to, seconds() + 0.09 * place);
+    return visitor;
+  }
+
+  function arrangeDesk(view: ReturnType<typeof openDesk>, next: SpaceDesk) {
+    const { layout, visitors } = view;
+    const now = seconds();
+    const moved =
+      layout.x !== next.x ||
+      layout.y !== next.y ||
+      layout.scale !== next.scale ||
+      layout.stage.right !== next.stage.right;
+    if (layout.mood !== next.mood) {
+      view.moodAt = now;
+      // The same person has another question.
+      if (next.mood === "ask" && view.arrived) view.arrived.at = now;
+      settled = Math.max(settled, now + 0.8);
+    }
+    view.layout = next;
+    const people = next.people.slice(0, 4);
+    const front = layout.people[0]?.key;
+    const changed = front !== people[0]?.key;
+    if (changed) view.arrived = null;
+    for (const [key, visitor] of visitors) {
+      if (visitor.leaving || people.some((person) => person.key === key)) continue;
+      visitor.leaving = true;
+      const { right, left } = next.stage;
+      const size = visitor.at.size;
+      // Answered people carry on to the right. Anyone the line has no room for backs out of it.
+      const answered = visitor.place === 0 && layout.mood !== "ask";
+      const x = answered ? right + 70 * size : left - 70 * size;
+      walkTo(visitor, { x, y: visitor.at.y, size }, now);
+    }
+    for (const [place, { key }] of people.entries()) {
+      const visitor = visitors.get(key);
+      if (!visitor || visitor.leaving) {
+        // Someone who just left can be back with another request before they are out of sight.
+        if (visitor) releaseVisitor(view, key, visitor);
+        visitors.set(key, visit(next, place));
+        continue;
+      }
+      if (visitor.place === place && !moved) continue;
+      // Give the last person room to clear the counter before the next one steps up.
+      walkTo(
+        visitor,
+        deskSlot(next, place),
+        now + (changed && !moved ? 0.16 + 0.07 * place : 0),
+        moved && visitor.place === place,
+      );
+      visitor.place = place;
+    }
+  }
+
+  function releaseVisitor(
+    view: ReturnType<typeof openDesk>,
+    key: string,
+    { id, pair }: DeskVisitor,
+  ) {
+    view.visitors.delete(key);
+    releaseActor(id, pair);
+  }
+
+  function drawDesk(view: ReturnType<typeof openDesk>, t: number) {
+    const { layout, visitors } = view;
+    // People run over from their labs, which can be anywhere on the screen.
+    const { left, top, right, bottom, edge } =
+      t < view.gathered
+        ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight, edge: false }
+        : layout.stage;
+    const w = Math.ceil(right - left);
+    const h = Math.ceil(bottom - top);
+    sizeCanvas(w, h, 1);
+    canvas.style.transform = "translate3d(" + left + "px," + top + "px,0)";
+    if (edge !== view.edge) {
+      view.edge = edge;
+      canvas.style.maskImage = edge
+        ? "linear-gradient(90deg,black calc(100% - 38px),transparent)"
+        : "";
+    }
+    const set = (group: Group3D, { x, y, size }: Slot) => {
+      group.position.set(x - left - w / 2, 0, (y - top - h / 2) / depth);
+      group.scale.setScalar(size);
+    };
+    const front = layout.people[0]?.key;
+    for (const [key, visitor] of visitors) {
+      const { pair, from, to, place, start, duration: length } = visitor;
+      const p = length === 0 ? 1 : go(t, start, start + length);
+      if (p === 1 && visitor.leaving) {
+        releaseVisitor(view, key, visitor);
+        continue;
+      }
+      // Joining the back of the line means going around behind everyone else.
+      const around = place > 0 && to.x < from.x ? 26 * from.size * Math.sin(Math.PI * p) : 0;
+      visitor.at = {
+        x: mix(from.x, to.x, p),
+        y: mix(from.y, to.y, p) - around,
+        size: mix(from.size, to.size, p),
+      };
+      const { actor } = pair;
+      const size = (visitor.at.size * 0.915) / actor.size;
+      set(actor.site, { ...visitor.at, size });
+      const side = to.x < from.x ? -1 : 1;
+      const distance = Math.abs(visitor.at.x - from.x) / visitor.at.size;
+      const running = Math.abs(to.x - from.x) / visitor.at.size > 105;
+      let pose: Pose = "ready";
+      let facing = place === 0 ? 0 : 0.34;
+      if (p > 0.015 && p < 0.93 && !visitor.glide) {
+        pose = running ? "run" : "walk";
+        facing = side * (running ? 1.43 : 1.05);
+      } else if (visitor.leaving) {
+        facing = side * 1.05;
+      } else if (key === front) {
+        if (view.arrived?.key !== key && p > 0.9) {
+          view.arrived = { key, at: t };
+          settled = t + 1;
+          post({ type: "desk", key });
+        }
+        const age = view.arrived ? t - view.arrived.at : 0;
+        if (layout.mood === "yes") pose = "done";
+        else if (layout.mood === "no") pose = t - view.moodAt < 0.8 ? "talk" : "ready";
+        else if (age < 0.7) pose = "attention";
+        else if (age < 1.7) pose = "talk";
+      }
+      actor.pose(
+        time,
+        pose,
+        facing,
+        visitor.seed,
+        visitor.reset || snapshot.reduced,
+        pose === "run" ? side * distance : undefined,
+      );
+      visitor.reset = false;
+    }
+    if (counter) {
+      const raised = snapshot.reduced ? 1 : go(t, view.start, view.start + 0.34);
+      set(counter.desk, { x: layout.x, y: layout.y, size: layout.scale * raised });
+      const ring = view.arrived && !snapshot.reduced ? t - view.arrived.at : 9;
+      counter.bell.scale.y = 1 - 0.34 * pulse(ring, 0.05, 0.3, 0.1);
+      counter.bell.position.y = 37.5 + 4 * pulse(ring, 0.2, 0.52, 0.15);
+    }
+    stage.draw();
+  }
+
+  /** Puts the floor back. `follow` walks on into their conversation instead of fading here. */
+  function closeDesk(view: ReturnType<typeof openDesk>, follow: string | null) {
+    clearFade();
+    const { visitors } = view;
+    const hero = follow ? visitors.get(follow) : undefined;
+    if (hero) {
+      hero.pair.actor.site.visible = false;
+      const { x, y, size } = hero.at;
+      deskExit = {
+        key: follow!,
+        at: seconds(),
+        box: { x: x - 65.5 * size, y: y - 95 * size, width: 131 * size, height: 125 * size },
+      };
+    }
+    if (!snapshot.reduced) {
+      stage.draw();
+      const ghost = document.createElement("canvas");
+      ghost.width = canvas.width;
+      ghost.height = canvas.height;
+      ghost.style.cssText = canvas.style.cssText;
+      ghost.getContext("2d")?.drawImage(canvas, 0, 0);
+      document.body.append(ghost);
+      ghost.animate({ opacity: [1, 0] }, { duration: 240, fill: "forwards" }).onfinish = () => {
+        ghost.width = ghost.height = 0;
+        ghost.remove();
+      };
+    }
+    for (const [key, visitor] of visitors) releaseVisitor(view, key, visitor);
+    if (counter) counter.desk.visible = false;
+    canvas.style.maskImage = "";
+    labs.visible = true;
+    floor.insertBefore(canvas, people);
+    scroll.inert = false;
+    scroll.style.visibility = "";
+    desk = null;
+    renderTop = NaN;
+    sync();
+    drawFloor();
+    crossfade(false);
+  }
+
+  function showDesk(next: SpaceDesk | null, follow: string | null) {
+    if (!snapshot) {
+      // A replaced WebView hears about the desk before its first floor.
+      earlyDesk = next;
+      return;
+    }
+    if (next) {
+      if (desk) arrangeDesk(desk, next);
+      else {
+        hideHero();
+        desk = openDesk(next);
+      }
+    } else if (desk) closeDesk(desk, follow);
+    refresh();
+  }
+
   function hideHero() {
     if (!dialogue) return;
     const view = dialogue;
@@ -1615,16 +1985,19 @@ function makeScene() {
     frame = 0;
     if (!active || document.hidden || !snapshot) return;
     const t = ms / 1000;
-    const moving =
-      dialogue &&
-      (dialogue.progress < duration ||
-        dialogue.returning ||
-        dialogue.walk ||
-        dialogue.lift ||
-        dialogue.layout.hold);
+    const moving = desk
+      ? t < settled
+      : dialogue &&
+        (dialogue.progress < duration ||
+          dialogue.returning ||
+          dialogue.walk ||
+          dialogue.lift ||
+          dialogue.layout.hold);
     let top = scroll.scrollTop;
     const recenter =
-      !dialogue && (!Number.isFinite(renderTop) || Math.abs(renderTop + pad - top) > pad * 0.43);
+      !dialogue &&
+      !desk &&
+      (!Number.isFinite(renderTop) || Math.abs(renderTop + pad - top) > pad * 0.43);
     if (!dirty && !moving && !recenter && last >= 0 && t - last < 1 / 30 - 0.002) {
       requestTick();
       return;
@@ -1632,6 +2005,13 @@ function makeScene() {
     const step = snapshot.reduced ? 0 : Math.min(0.1, Math.max(0, t - last));
     dirty = false;
     last = t;
+    if (desk) {
+      time += step;
+      lastCanvasTop = NaN;
+      drawDesk(desk, t);
+      if (!snapshot.reduced) requestTick();
+      return;
+    }
     if (dialogue) {
       const delta = Math.max(0, t - dialogue.last);
       dialogue.last = t;
@@ -1740,7 +2120,7 @@ function makeScene() {
   scroll.addEventListener("scroll", requestTick, { passive: true });
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("resize", () => {
-    if (dialogue) {
+    if (dialogue || desk) {
       refresh();
       return;
     }
@@ -1785,6 +2165,10 @@ function makeScene() {
       } else if (Number.isNaN(publishedTop)) {
         requestTick();
       }
+      if (earlyDesk) {
+        showDesk(earlyDesk, null);
+        earlyDesk = null;
+      }
     },
     pause() {
       active = false;
@@ -1815,7 +2199,9 @@ function makeScene() {
       }
       if (redraw) refresh();
     },
+    desk: showDesk,
     focus(key: string | null, box?: SpaceFocusLayout, avatar = 0) {
+      if (key && desk) closeDesk(desk, key);
       if (!key || !box) {
         const view = dialogue;
         if (!view || view.returning || view.exit) return;
@@ -1908,7 +2294,19 @@ function makeScene() {
         // An update in this task can leave its layout undrawn. Draw it so the actor can leave its row.
         if (!switching && !Number.isFinite(renderTop)) drawFloor();
         const ref = agents.get(key);
-        dialogue = enter(ref?.row ?? detachedRow(key, avatar), ref?.index ?? 0, key, box);
+        const from =
+          !snapshot.reduced && deskExit?.key === key && seconds() - deskExit.at < 0.5
+            ? deskExit.box
+            : null;
+        dialogue = enter(
+          ref?.row ?? detachedRow(key, avatar),
+          ref?.index ?? 0,
+          key,
+          box,
+          false,
+          false,
+          from,
+        );
       }
       refresh();
     },
@@ -1942,6 +2340,9 @@ export function depart(key: string) {
 }
 export function pause() {
   scene.pause();
+}
+export function desk(next: SpaceDesk | null, follow: string | null = null) {
+  scene.desk(next, follow);
 }
 export function focus(key: string | null, layout?: SpaceFocusLayout, avatar?: number) {
   scene.focus(key, layout, avatar);

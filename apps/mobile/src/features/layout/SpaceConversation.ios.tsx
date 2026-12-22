@@ -37,7 +37,7 @@ import { pickResult, pickWork, useThreadWork, useWorkPick } from "../work/thread
 import { WorkPage } from "../work/WorkPage";
 import { WorkPageContext } from "../work/work-page-context";
 import { workPageColors } from "../work/work-page-colors";
-import { SpaceConversationContext } from "./space-conversation";
+import { SpaceConversationContext, SpaceRailBackContext } from "./space-conversation";
 
 const noDraft = Atom.make(null);
 const stepAside = LinearTransition.duration(540)
@@ -116,6 +116,7 @@ export function SpaceConversation({
   const m = useMessages();
   const activity = use(NativeWorkspaceTabActivityContext);
   const rail = activity?.railCompose != null;
+  const sceneBack = use(SpaceRailBackContext)?.back;
   const gt = useGT();
   const label = fromChats ? m(WORKSPACE_TAB_LABELS.threads) : gt`Back`;
   const insets = useSafeAreaInsets();
@@ -240,7 +241,9 @@ export function SpaceConversation({
                 conversationRole: "backdrop",
                 ...(focus.visible ? { railBack: { label, onPress: onBack } } : {}),
               }
-            : activity
+            : activity && sceneBack
+              ? { ...activity, railCompose: null, railBack: sceneBack }
+              : activity
         }
       >
         <SpaceConversationContext value={fromChats ? focus : null}>

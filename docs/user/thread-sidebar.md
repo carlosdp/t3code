@@ -118,6 +118,15 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
 - **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu (or **Copy thread** on mobile) to force a thread link, or **Copy other → Thread ID** for scripts and the `t3` CLI.
 
+## Answer waiting agents in one go on iPhone
+
+When agents need an approval or an answer, **Chats** shows how many are **waiting for you**. Tap it to answer them one after another, longest wait first, without opening each thread.
+
+- **Not now**: **Later** sends the current one to the back. The arrow back to Chats leaves everyone else waiting.
+- **Decline with a reason**: Tap **Reply** on an approval to say what to do instead, for agents that accept feedback.
+- **Needs the thread**: Secrets, sign-in links, option previews, and attached files are only available in the thread. **Open chat** takes you there, with anything you typed.
+- **Who is counted**: Only requests you can answer now. Threads on a machine that is offline, or where you have view-only access, stay in the list with their usual mark.
+
 ## Usage limits, subagents, and thread details
 
 - **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).

@@ -16,6 +16,7 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { environmentThreadDetails } from "../../state/threads";
+import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadUndoNotice } from "../home/thread-undo-notice";
@@ -23,6 +24,9 @@ import { SpaceConversationContext, SpaceHireContext } from "../layout/space-conv
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { recentConversation } from "./conversation";
+import { deskRail } from "./desk-layout";
+import { deskLine, deskVisitors } from "./front-desk";
+import { DeskPill, DeskPrefetch, FrontDesk, useDeskEnvironments } from "./FrontDesk";
 import {
   parseSpaceEvent,
   spaceDocument,
@@ -86,6 +90,7 @@ function findMember(groups: readonly SpaceGroup[], key: string) {
 const appear = FadeInDown.duration(190).reduceMotion(ReduceMotion.System);
 // In portrait the filters occupy the scientist's lane until the camera pulls back.
 const restoreFilters = FadeIn.delay(495).duration(165).reduceMotion(ReduceMotion.System);
+const showFilters = FadeIn.duration(240).reduceMotion(ReduceMotion.System);
 const hideFilters = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
 function ActivityCallout({
@@ -185,6 +190,10 @@ export function SpaceScreen({
   const top = header ? measuredTop : 0;
   const shown = showList || conversation !== null;
   if (conversation && menu) setMenu(null);
+  const [desk, setDesk] = useState<"open" | "closed" | null>(null);
+  const [deskArrival, setDeskArrival] = useState<{ readonly key: string } | null>(null);
+  const deskOpen = desk === "open" && shown && !conversation;
+  if (desk === "open" && !deskOpen) setDesk(null);
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const active = shown && (focused || conversation?.visible === true) && foreground && tabActive;
   const speaker = conversation && findMember(groups, conversation.key);
@@ -199,6 +208,7 @@ export function SpaceScreen({
         : "#f2f5f9";
   const notice = useThreadUndoNotice();
   const [clearance, setClearance] = useState(0);
+  const bottomClearance = useWorkspaceTabControls()?.bottomClearance ?? 0;
   const untitled = gt`Untitled thread`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A failed WebView must leave the native list and its thread actions reachable.
   useEffect(() => {
@@ -207,6 +217,9 @@ export function SpaceScreen({
   const presenting = active && !menu && status === "ready";
   const [arrived, setArrived] = useState<string | null>(null);
   const [visible, setVisible] = useState<readonly string[]>([]);
+  const deskEnvironments = useDeskEnvironments();
+  const visitors = header ? deskLine(deskVisitors(groups), deskEnvironments) : [];
+  const deskBottom = deskRail(useNativeLayoutMetrics()) ? 22 : bottomClearance + 8;
   const summaries = useSpaceSummaries(groups, visible, conversation?.key ?? null, presenting);
   const summary = speaker ? summaries.get(speaker.key) : undefined;
   const summaryPayload = conversation ? null : JSON.stringify([...summaries]);
@@ -224,7 +237,11 @@ export function SpaceScreen({
     top: top + headerHeight,
     left,
     right,
-    bottom: Math.max(notice ? clearance : 0, useWorkspaceTabControls()?.bottomClearance ?? 0),
+    bottom: Math.max(
+      notice ? clearance : 0,
+      bottomClearance,
+      visitors.length > 0 ? deskBottom + 58 : 0,
+    ),
   } satisfies Omit<SpaceSnapshot, "rooms" | "conversations">;
   // In close-up only the speaker's pose is visible. Back publishes the latest floor in one update.
   const revision = conversation ? `${conversation.key}:${speaker?.state ?? "missing"}` : groups;
@@ -323,8 +340,8 @@ export function SpaceScreen({
       {shown && focused ? <StatusBar barStyle={dark ? "light-content" : "dark-content"} /> : null}
       {starting || status === "ready" ? (
         <WebView<object>
-          accessibilityElementsHidden={!!conversation}
-          pointerEvents={conversation ? "none" : "auto"}
+          accessibilityElementsHidden={!!conversation || deskOpen}
+          pointerEvents={conversation || deskOpen ? "none" : "auto"}
           key={attempt}
           ref={web}
           source={source}
@@ -357,7 +374,11 @@ export function SpaceScreen({
               if (message.key === conversation?.key) setArrived(message.key);
               return;
             }
-            if (menu || !active || conversation) return;
+            if (message.type === "desk") {
+              setDeskArrival({ key: message.key });
+              return;
+            }
+            if (menu || !active || conversation || deskOpen) return;
             if (message.type === "menu") {
               const group = groups.find((g) => g.key === message.key);
               if (group)
@@ -373,9 +394,9 @@ export function SpaceScreen({
           }}
         />
       ) : null}
-      {shown && !conversation ? (
+      {shown && !conversation && !deskOpen ? (
         <Animated.View
-          entering={arrived ? restoreFilters : undefined}
+          entering={arrived ? restoreFilters : desk === "closed" ? showFilters : undefined}
           exiting={hideFilters}
           style={{ position: "absolute", top, left: 0, right: 0, overflow: "hidden" }}
           onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
@@ -398,7 +419,7 @@ export function SpaceScreen({
           layout={conversation.layout}
         />
       ) : null}
-      {status === "loading" && !conversation ? (
+      {status === "loading" && !conversation && !deskOpen ? (
         <View pointerEvents="none" style={styles.center}>
           <AppActivityIndicator />
         </View>
@@ -418,7 +439,37 @@ export function SpaceScreen({
           }}
         />
       ) : null}
-      {shown && !conversation && notice ? (
+      {showList && !conversation && !deskOpen && !menu && status === "ready" && visitors[0] ? (
+        <>
+          <DeskPrefetch key={visitors[0].key} visitor={visitors[0]} />
+          <DeskPill
+            count={visitors.length}
+            left={left + 10}
+            right={right + 10}
+            bottom={notice ? Math.max(deskBottom, clearance) : deskBottom}
+            onPress={() => {
+              setArrived(null);
+              setDesk("open");
+            }}
+          />
+        </>
+      ) : null}
+      {deskOpen ? (
+        <FrontDesk
+          groups={groups}
+          environments={deskEnvironments}
+          arrival={deskArrival}
+          ready={presenting}
+          onScene={(next, follow) => {
+            web.current?.injectJavaScript(
+              `T3SpaceStream.desk(${JSON.stringify(next)},${JSON.stringify(follow ?? null)});true;`,
+            );
+          }}
+          onOpen={openMember}
+          onClose={() => setDesk("closed")}
+        />
+      ) : null}
+      {shown && !conversation && !deskOpen && notice ? (
         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { left, right }]}>
           <ThreadUndoNotice
             visible={focused && active}

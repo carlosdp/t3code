@@ -20,6 +20,22 @@ export interface SpaceFocusLayout {
   readonly width: number;
   readonly height: number;
 }
+/** Who stands at the front desk, first in line first, and where the stage puts them. */
+export interface SpaceDesk {
+  readonly people: readonly { readonly key: string; readonly avatar: number }[];
+  readonly mood: "ask" | "yes" | "no";
+  readonly stage: {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    /** Leaving scientists dissolve here instead of running across the fold. */
+    readonly edge: boolean;
+  };
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
 export interface SpaceRoom {
   readonly avatar: number;
   readonly projectKey: string;
@@ -61,7 +77,7 @@ export function parseSpaceEvent(data: string) {
       return { type: event.type, keys: event.keys } as const;
     }
     if (!("key" in event) || typeof event.key !== "string") return null;
-    if (event.type === "arrived" || event.type === "open")
+    if (event.type === "arrived" || event.type === "open" || event.type === "desk")
       return { type: event.type, key: event.key } as const;
     if (
       event.type === "menu" &&

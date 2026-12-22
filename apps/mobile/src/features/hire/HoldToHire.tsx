@@ -1,7 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { voiceInputBlocksSubmission } from "@t3tools/client-runtime/voice-input";
 import { useMessages } from "gt-react-native";
-import { use, useEffect, useEffectEvent, useSyncExternalStore, type ReactNode } from "react";
+import {
+  use,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -10,9 +17,16 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { useScreenReaderEnabled } from "../../lib/appState";
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
-import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import {
+  NativeWorkspaceTabActivityContext,
+  type WorkspaceBarAction,
+} from "../../native/v5-workspace-context";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
-import { SpaceHireContext, SpaceListContext } from "../layout/space-conversation";
+import {
+  SpaceHireContext,
+  SpaceListContext,
+  SpaceRailBackContext,
+} from "../layout/space-conversation";
 import { StandaloneScene } from "../layout/SpaceConversation.ios";
 import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
 import { hireOfferedAtom } from "./hire-destinations";
@@ -41,7 +55,9 @@ export function HoldToHire(props: {
   const activity = use(NativeWorkspaceTabActivityContext);
   const { selectDetail } = useAdaptiveWorkspaceLayout();
   const layout = props.shown && activity?.active !== false ? hireLayout(metrics) : null;
-  const compose = activity?.railCompose?.onPress;
+  // The front desk puts Back where New chat was, so there is nothing to hold.
+  const [sceneBack, setSceneBack] = useState<WorkspaceBarAction | null>(null);
+  const compose = sceneBack ? undefined : activity?.railCompose?.onPress;
   const hire = useAtomValue(hireAtom);
   const offered = useAtomValue(hireOfferedAtom);
   const { session } = useAtomValue(voiceInputAtom);
@@ -131,7 +147,9 @@ export function HoldToHire(props: {
   return (
     <GestureDetector gesture={gesture}>
       <View collapsable={false} style={styles.root}>
-        <SpaceHireContext value={labs ? hiring : null}>{props.children}</SpaceHireContext>
+        <SpaceRailBackContext value={{ back: sceneBack, setBack: setSceneBack }}>
+          <SpaceHireContext value={labs ? hiring : null}>{props.children}</SpaceHireContext>
+        </SpaceRailBackContext>
         {hiring && !labs ? (
           <SpaceHireContext value={hiring}>
             <StandaloneScene />

@@ -99,6 +99,7 @@ async function prepareStreamScripts() {
       [
         "packages/space/src",
         [
+          "front-desk.ts",
           "geometry.ts",
           "lab.ts",
           "teams.ts",

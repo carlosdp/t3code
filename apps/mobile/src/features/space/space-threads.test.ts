@@ -1,10 +1,13 @@
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
+import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { mSource } from "gt-react-native";
 import { expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
+import { deskLine, deskRequest, deskVisitors } from "./front-desk";
 import { createSpaceTimeLabel, reconcileSpaceGroups, selectSpaceGroups } from "./space-threads";
 
 const local = EnvironmentId.make("local");
@@ -124,4 +127,74 @@ it("updates pinned chat order and the menu even when no agent changes state", ()
   expect(moved.map((room) => room.key)).toEqual(["local:other", "local:root"]);
   expect(moved[0]).toBe(initial[1]);
   expect(reconcileSpaceGroups(moved, list(null))[1]?.lead.thread.pinnedAt).toBeNull();
+});
+
+it("lines up only requests this device can answer, longest wait first", () => {
+  const waiting = (environmentId: EnvironmentId, id: string, second: number) =>
+    presentThreadShell(
+      environmentId,
+      makeRawThreadShell({
+        id: ThreadId.make(id),
+        pendingRuntimeRequest: {
+          id: RuntimeRequestId.make(`ask-${id}`),
+          kind: "command",
+          createdAt: DateTime.makeUnsafe(second * 1000),
+        },
+      }),
+    );
+  const threads = [
+    waiting(local, "newer", 2),
+    waiting(local, "older", 1),
+    waiting(remote, "away", 0),
+    root,
+  ];
+  const visitors = deskVisitors(selectSpaceGroups({ ...options, threads }));
+  const line = (...rest: [answered?: string, later?: string]) =>
+    deskLine(
+      visitors,
+      new Set([local]),
+      (id) => id === rest[0],
+      rest[1] ? [RuntimeRequestId.make(rest[1])] : [],
+    ).map(({ thread }) => thread.id);
+  expect(line()).toEqual(["older", "newer"]);
+  expect(line("ask-older")).toEqual(["newer"]);
+  expect(line(undefined, "ask-older")).toEqual(["newer", "older"]);
+});
+
+it("takes a request as settled only once an up-to-date conversation no longer has it", () => {
+  const ask = RuntimeRequestId.make("ask");
+  const other = RuntimeRequestId.make("other");
+  const pending = (...ids: RuntimeRequestId[]): PendingThreadRequests => ({
+    approvals: ids.map((requestId) => ({
+      requestId,
+      requestKind: "command",
+      createdAt: options.now,
+      responseCapability: "live",
+    })),
+    userInputs: [],
+  });
+  const state: Parameters<typeof deskRequest>[0] = {
+    requestId: ask,
+    userOnly: false,
+    shown: true,
+    closed: false,
+    listedRequestId: ask,
+    pending: pending(ask, other),
+    live: true,
+    answered: () => false,
+  };
+  const cases: readonly [Partial<typeof state>, string][] = [
+    [{}, ask],
+    // The list can already name another request, and a cached conversation can lag behind.
+    [{ listedRequestId: other }, ask],
+    [{ pending: pending(), live: false }, ask],
+    [{ pending: null }, ask],
+    [{ pending: pending(other) }, "resolved"],
+    [{ closed: true }, "closed"],
+    [{ shown: false, pending: null }, "loading"],
+    [{ shown: false, pending: pending(other) }, other],
+    [{ userOnly: true, pending: pending() }, ask],
+  ];
+  for (const [change, expected] of cases)
+    expect(deskRequest({ ...state, ...change }), JSON.stringify(change)).toBe(expected);
 });

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./front-desk": "./src/front-desk.ts",
     "./geometry": "./src/geometry.ts",
     "./lab": "./src/lab.ts",
     "./scientist": "./src/scientist.ts",

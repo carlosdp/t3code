@@ -22,6 +22,7 @@ import {
 } from "../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import type { QueuedRunEdit } from "./queued-run-edit";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import { sendApprovalFeedback } from "@t3tools/client-runtime/state/thread-requests";
 import { DateTime } from "effect";
@@ -257,7 +258,7 @@ vi.mock("./use-remote-environment-registry", () => ({ setPendingConnectionError:
 
 import { Alert } from "react-native";
 import { useThreadComposerState } from "./use-thread-composer-state";
-import { useSelectedThreadRequests } from "./use-selected-thread-requests";
+import { useSelectedThreadRequests, useThreadRequests } from "./use-selected-thread-requests";
 import { appAtomRegistry } from "./atom-registry";
 import {
   questionAttachmentDraftKey,
@@ -784,6 +785,29 @@ describe("mobile task permissions", () => {
       expect(threadDraftWrites).not.toEqual([]);
     },
   );
+
+  it("sends an option in the tap that chose it, to the question it was asked for", async () => {
+    state.grantedEnvironments.add("secondary");
+    const question = (id: string) => ({
+      requestId: RuntimeRequestId.make(id),
+      createdAt: "2026-09-05T00:00:00.000Z",
+      responseCapability: "live" as const,
+      dismissible: false,
+      questions: [state.question],
+    });
+    const second = question("second");
+    const { onSelectUserInputOption, onSubmitUserInput } = useThreadRequests(
+      state.thread as unknown as EnvironmentThreadShell,
+      { approvals: [], userInputs: [question("first"), second] },
+      second.requestId,
+    );
+    onSelectUserInputOption(second.requestId, state.question, "TypeScript");
+    await onSubmitUserInput();
+    expect(state.answer).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "secondary",
+      input: { threadId: "thread", requestId: "second", answers: { language: "TypeScript" } },
+    });
+  });
 
   it("keeps answer drafts editable after revocation while blocking their submission", async () => {
     state.pendingRequests = {
