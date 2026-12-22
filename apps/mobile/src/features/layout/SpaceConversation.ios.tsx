@@ -370,7 +370,8 @@ export function SpaceConversation({
               <Animated.View
                 key={agent.key}
                 exiting={leave}
-                pointerEvents="box-none"
+                // Takes taps while the page opens, which would otherwise land on Back behind it.
+                pointerEvents="auto"
                 style={{
                   position: "absolute",
                   left: spine.right + GUTTER,

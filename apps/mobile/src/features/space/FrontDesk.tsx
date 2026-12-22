@@ -549,7 +549,8 @@ export function FrontDesk({
 
   function openChat() {
     if (!visitor) return;
-    feedback.moveToComposer();
+    // A reason that is on its way, or has arrived, is not a draft any more.
+    if (!done && !(requestId && inFlight.current.has(requestId))) feedback.moveToComposer();
     follow.current = visitor.key;
     onOpen(visitor);
   }

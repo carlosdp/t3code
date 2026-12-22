@@ -1266,7 +1266,8 @@ function makeScene() {
       feetX: (from ?? box).x + (from ?? box).width * 0.5,
       focal: focalOf(from ?? box),
       present: box.present ? NaN : null,
-      deskSince: 0,
+      // Coming in to present, they sit down once that is over.
+      deskSince: box.present && !returning && !snapshot.reduced ? Infinity : 0,
       lift: from && { from: from.y + from.height * 0.76, start: seconds(), duration: 0.54 },
       pop: box.hold && detached && !snapshot.reduced ? seconds() : null,
       back: null as { from: number; start: number } | null,
@@ -1917,6 +1918,8 @@ function makeScene() {
     scroll.style.visibility = "";
     desk = null;
     renderTop = NaN;
+    // The floor sat out any fold or turn while the desk was open.
+    if (scroll.clientWidth !== width || scroll.clientHeight !== height) width = 0;
     sync();
     drawFloor();
     crossfade(false);

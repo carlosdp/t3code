@@ -270,7 +270,8 @@ function observeLabs(canvas: HTMLCanvasElement, registry: LabRegistry) {
       if (!element) continue;
       if (entry.isIntersecting) {
         if (!visibleRows.has(element)) {
-          const cluster = element.parentElement ?? box;
+          // The lab fills a fixed box of its own, and the badges are beside that box.
+          const cluster = element.parentElement?.parentElement ?? box;
           visibleRows.set(element, cluster);
           observeSize(cluster);
           observeSize(box);

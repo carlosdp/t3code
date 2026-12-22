@@ -441,7 +441,7 @@ export function SpaceScreen({
       ) : null}
       {showList && !conversation && !deskOpen && !menu && status === "ready" && visitors[0] ? (
         <>
-          <DeskPrefetch key={visitors[0].key} visitor={visitors[0]} />
+          {active ? <DeskPrefetch key={visitors[0].key} visitor={visitors[0]} /> : null}
           <DeskPill
             count={visitors.length}
             left={left + 10}
