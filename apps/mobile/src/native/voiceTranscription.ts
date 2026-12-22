@@ -1,5 +1,5 @@
-import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
+import type { PreviewableVoiceTranscriber } from "./voicePreview";
 
-export async function getLocalVoiceTranscriber(): Promise<VoiceTranscriber | null> {
+export async function getLocalVoiceTranscriber(): Promise<PreviewableVoiceTranscriber | null> {
   return null;
 }

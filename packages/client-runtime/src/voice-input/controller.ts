@@ -681,8 +681,9 @@ export class VoiceInputController {
       const signal = this.transcriptionAbortController.signal;
       const capturedDraft = this.capturedDraft;
       let transcript: string;
+      let live: Awaited<typeof this.liveTranscription> = null;
       try {
-        const live = this.liveTranscription ? await this.liveTranscription : null;
+        live = await this.liveTranscription;
         if (live && "error" in live) throw live.error;
         transcript =
           live?.text ??
@@ -696,7 +697,7 @@ export class VoiceInputController {
           if (
             this.dependencies.retryFailedRecording &&
             errorCode(error) !== "preparation-failed" &&
-            !this.liveTranscription &&
+            !(live && "error" in live) &&
             !transcription.streaming &&
             recordingUri
           ) {

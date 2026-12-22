@@ -8,10 +8,13 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 
+import type { PreviewableVoiceTranscriber } from "../../native/voicePreview";
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
 
 const VOICE_METERING_INTERVAL_MS = 80;
+/** Meter readings missed in a row before a recording counts as paused by the system. */
+const PAUSED_SAMPLES = 4;
 const NO_SPEECH_NOTE_MS = 2_500;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
@@ -27,6 +30,12 @@ export type VoiceInputTarget = {
   readonly readResetGeneration?: (() => number) | undefined;
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
   readonly recordingHandler?: VoiceRecordingHandler | null;
+  /** The words so far while they are being spoken, where the transcriber can offer them. */
+  readonly onPreview?: (text: string) => void;
+  /** The system took the microphone, as a phone call does. The recording so far is still good. */
+  readonly onPaused?: () => void;
+  /** Keep a recording whose transcription failed, so that dictating again retries it. */
+  readonly keepFailedRecording?: boolean;
 };
 
 export type VoiceInputSnapshot = {
@@ -55,8 +64,11 @@ export type VoiceInputSessionDependencies = Omit<
   | "onDraftCommitted"
   | "onStateChange"
   | "getRecordingHandler"
+  | "getTranscriber"
+  | "retryFailedRecording"
   | "canStart"
 > & {
+  readonly getTranscriber: () => PreviewableVoiceTranscriber | null;
   readonly canStart: (rawAudio: boolean) => boolean;
   /** Reads the live recorder, or null when it is not capturing. */
   readonly sampleRecording: () => VoiceRecordingSample | null;
@@ -102,6 +114,10 @@ export class VoiceInputSession {
     rebase: NonNullable<Parameters<VoiceInputTarget["commitDraft"]>[2]>;
   } | null = null;
   private startRevision: string | number | null = null;
+  private previewAbort: AbortController | null = null;
+  /** The draft whose failed recording is kept, also once its composer takes over the retry. */
+  private keptRecordingOwnerKey: string | null = null;
+  private missedSamples = 0;
   private pendingSend: {
     readonly ownerKey: string;
     readonly send: () => void;
@@ -125,8 +141,22 @@ export class VoiceInputSession {
 
   constructor(dependencies: VoiceInputSessionDependencies) {
     this.dependencies = dependencies;
+    const keepsFailedRecording = () =>
+      this.keptRecordingOwnerKey !== null && this.keptRecordingOwnerKey === this.ownerKey;
     this.controller = new VoiceInputController({
       ...dependencies,
+      get retryFailedRecording() {
+        return keepsFailedRecording();
+      },
+      getTranscriber: () => {
+        const transcriber = dependencies.getTranscriber();
+        const onText = this.target?.onPreview;
+        const signal = this.previewAbort?.signal;
+        if (!transcriber || !onText || !signal) return transcriber;
+        return {
+          prepare: (options) => transcriber.prepare({ ...options, preview: { signal, onText } }),
+        };
+      },
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
       onStateChange: (state) => this.handleStateChange(state),
@@ -189,6 +219,10 @@ export class VoiceInputSession {
 
   get ownerKey(): string | null {
     return this.target?.ownerKey ?? null;
+  }
+
+  get wantsPreview(): boolean {
+    return this.target?.onPreview !== undefined;
   }
 
   get label(): string | null {
@@ -266,6 +300,8 @@ export class VoiceInputSession {
     this.pendingSend = null;
     this.transcript = null;
     this.target = target;
+    this.previewAbort = new AbortController();
+    if (target.keepFailedRecording) this.keptRecordingOwnerKey = target.ownerKey;
     const draft = target.readDraft();
     this.startRevision = target.readResetGeneration?.() ?? draft?.text ?? null;
     this.publish({
@@ -291,6 +327,7 @@ export class VoiceInputSession {
     }
     const previousPhase = this.snapshot.state.phase;
     let elapsedSeconds = this.snapshot.elapsedSeconds;
+    if (!capturesAudio(state.phase)) this.previewAbort?.abort();
     if (state.phase !== previousPhase) {
       if (previousPhase === "recording") this.stopRecordingActivity();
       if (capturesAudio(state.phase)) {
@@ -324,6 +361,8 @@ export class VoiceInputSession {
   }
 
   private startRecordingActivity(): void {
+    // Until a first reading the recorder may still be starting.
+    this.missedSamples = Number.NEGATIVE_INFINITY;
     this.releaseKeepAwake = this.dependencies.keepAwake();
     this.sampleRecording();
     this.meteringInterval = setInterval(() => this.sampleRecording(), VOICE_METERING_INTERVAL_MS);
@@ -339,7 +378,11 @@ export class VoiceInputSession {
   private sampleRecording(): void {
     if (this.controller.currentState.phase !== "recording") return;
     const sample = this.dependencies.sampleRecording();
-    if (!sample) return;
+    if (!sample) {
+      if (++this.missedSamples === PAUSED_SAMPLES) this.target?.onPaused?.();
+      return;
+    }
+    this.missedSamples = 0;
 
     const level = normalizeVoiceInputDecibels(sample.metering);
     if (level !== 0 || this.audioLevels.some((sample) => sample !== 0)) {

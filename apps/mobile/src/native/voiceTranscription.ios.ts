@@ -7,9 +7,9 @@ import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
   type PreparedVoiceTranscription,
-  type VoiceTranscriber,
   type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
+import { previewRecording, type PreviewableVoiceTranscriber } from "./voicePreview";
 
 interface AppleSpeechModule {
   isAppleSpeechAvailable?: () => boolean;
@@ -32,7 +32,7 @@ function wrapError(
   return new VoiceTranscriptionError({ code, ...translatableMessage(message), cause });
 }
 
-export async function getLocalVoiceTranscriber(): Promise<VoiceTranscriber | null> {
+export async function getLocalVoiceTranscriber(): Promise<PreviewableVoiceTranscriber | null> {
   // Availability is a device and OS check; which languages have a model only `prepare` knows.
   if (!native?.isAppleSpeechAvailable?.()) return null;
   const locales = [
@@ -44,7 +44,7 @@ export async function getLocalVoiceTranscriber(): Promise<VoiceTranscriber | nul
 async function prepareVoiceTranscription(
   native: AppleSpeechModule,
   locales: readonly string[],
-  { signal }: VoiceTranscriptionOptions,
+  { signal, preview }: Parameters<PreviewableVoiceTranscriber["prepare"]>[0],
 ): Promise<PreparedVoiceTranscription> {
   throwIfVoiceTranscriptionAborted(signal);
   if (!native?.isAppleSpeechAvailable?.()) {
@@ -80,8 +80,13 @@ async function prepareVoiceTranscription(
     get locale() {
       return locale;
     },
-    start: async (_uri, { signal }) => {
-      await ready(signal);
+    start: async (uri, options) => {
+      const locale = await ready(options.signal);
+      if (preview) {
+        const transcribe = (part: string) =>
+          transcribeVoiceRecording(native, part, locale, options);
+        await previewRecording(uri, transcribe, preview);
+      }
       return null;
     },
     transcribe: async (uri, options) =>

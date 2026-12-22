@@ -7,7 +7,8 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 
 type Subscription = { remove(): void };
-type RecordingDestination = "local" | "environment";
+/** "preview" is also local, in a format that can be read while it is still being written. */
+type RecordingDestination = "local" | "preview" | "environment";
 
 export interface VoiceRecordingInput {
   readonly uid: string;

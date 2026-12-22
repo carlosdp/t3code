@@ -1,7 +1,13 @@
 import { useMessages } from "gt-react-native";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
+import {
+  AudioModule,
+  AudioQuality,
+  IOSOutputFormat,
+  RecordingPresets,
+  type RecordingStatus,
+} from "expo-audio";
 import { File } from "expo-file-system";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
@@ -17,13 +23,13 @@ import {
   rememberMicrophones,
 } from "../../lib/microphonePriority";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
+import type { PreviewableVoiceTranscriber } from "../../native/voicePreview";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
   resolveVoiceInputState,
   voiceInputBlocksSubmission,
-  type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
@@ -56,6 +62,22 @@ const VOICE_RECORDING_OPTIONS = {
   ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
 };
 
+// AAC in an MPEG-4 file has no index until it is closed; plain samples can be read as they arrive.
+const PREVIEW_RECORDING_OPTIONS = {
+  ...VOICE_RECORDING_OPTIONS,
+  extension: ".wav",
+  sampleRate: 16_000,
+  numberOfChannels: 1,
+  bitRate: 256_000,
+  ...(Platform.OS === "ios" && {
+    outputFormat: IOSOutputFormat.LINEARPCM,
+    audioQuality: AudioQuality.HIGH,
+    linearPCMBitDepth: 16,
+    linearPCMIsBigEndian: false,
+    linearPCMIsFloat: false,
+  }),
+};
+
 function keepScreenAwake(tag: string): () => void {
   const activation = activateKeepAwakeAsync(tag);
   void activation.catch(() => {});
@@ -71,7 +93,7 @@ export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>) =>
  * probe binds Google's speech service, so it waits until the launch splash is gone.
  */
 export const localVoiceTranscriberAtom = makePermissionStatusAtom<
-  VoiceTranscriber | null | "checking"
+  PreviewableVoiceTranscriber | null | "checking"
 >({
   label: "mobile:voice-input:transcriber",
   initial: "checking",
@@ -139,11 +161,15 @@ export const voiceInputAtom = Atom.make((get) => {
     getDestination: () =>
       session.getSnapshot().rawAudio || registry.get(voiceRouteAtom) !== null
         ? "environment"
-        : "local",
+        : session.wantsPreview && Platform.OS === "ios"
+          ? "preview"
+          : "local",
     create: (destination) =>
-      destination === "local"
-        ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
-        : new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS),
+      destination === "environment"
+        ? new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS)
+        : createVoiceRecorder(
+            destination === "preview" ? PREVIEW_RECORDING_OPTIONS : VOICE_RECORDING_OPTIONS,
+          ),
     onStatus: (status: RecordingStatus) => {
       session.controller.handleRecorderStatus({
         isFinished: status.isFinished,

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { VoiceInputController } from "@t3tools/client-runtime/voice-input";
 import { resetVoiceInputGlobalsForTests } from "../../../../packages/client-runtime/src/voice-input/controller";
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   prepare: vi.fn<(locale: string) => Promise<string | null>>(),
   transcribe: vi.fn<(uri: string, locale: string) => Promise<string>>(),
   preferredLanguages: [] as ReadonlyArray<string>,
+  files: new Map<string, Uint8Array>(),
 }));
 
 vi.mock("gt-react-native", async (importOriginal) => ({
@@ -21,6 +22,36 @@ vi.mock("expo", () => ({
     prepareAppleSpeech: mocks.prepare,
     transcribeWithAppleSpeech: mocks.transcribe,
   }),
+}));
+
+vi.mock("expo-file-system", () => ({
+  FileMode: { ReadOnly: "r" },
+  Paths: { cache: "file:///cache" },
+  File: class {
+    readonly uri: string;
+    constructor(...path: string[]) {
+      this.uri = path.join("/");
+    }
+    get size() {
+      return mocks.files.get(this.uri)!.byteLength;
+    }
+    open() {
+      const bytes = mocks.files.get(this.uri)!;
+      return {
+        offset: 0,
+        async readBytes(length: number) {
+          return bytes.slice(this.offset, this.offset + length);
+        },
+        close() {},
+      };
+    }
+    write(bytes: Uint8Array) {
+      mocks.files.set(this.uri, bytes);
+    }
+    delete() {
+      mocks.files.delete(this.uri);
+    }
+  },
 }));
 
 import { getLocalVoiceTranscriber } from "./voiceTranscription.ios";
@@ -182,4 +213,63 @@ describe("getLocalVoiceTranscriber", () => {
       );
     },
   );
+
+  it("previews a long recording in short passes, without losing or repeating a word", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const uri = "file:///voice.wav";
+    const rate = 16_000;
+    // What iOS has on disk mid-recording: a padded header whose lengths are still zero.
+    const header = new Uint8Array(4_096);
+    const view = new DataView(header.buffer);
+    header.set(new TextEncoder().encode("RIFF\0\0\0\0WAVEfmt "));
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint16(34, 16, true);
+    header.set(new TextEncoder().encode("FLLR"), 36);
+    view.setUint32(40, 4_096 - 52, true);
+    header.set(new TextEncoder().encode("data"), 4_088);
+    mocks.files.set(uri, header);
+    /** Each second is one word, spoken as its own number, and then a breath. */
+    const speak = (word: number) => {
+      const samples = new Int16Array(rate).fill(word * 100, 0, rate * 0.7);
+      const written = mocks.files.get(uri)!;
+      const next = new Uint8Array(written.byteLength + samples.byteLength);
+      next.set(written);
+      next.set(new Uint8Array(samples.buffer), written.byteLength);
+      mocks.files.set(uri, next);
+    };
+    const passes: number[] = [];
+    mocks.transcribe.mockImplementation(async (part) => {
+      const samples = new Int16Array(mocks.files.get(part)!.slice(44).buffer);
+      passes.push(samples.length / rate);
+      return [...new Set(samples)]
+        .filter(Boolean)
+        .map((level) => level / 100)
+        .join(" ");
+    });
+
+    const signal = new AbortController().signal;
+    const recording = new AbortController();
+    const shown: string[] = [];
+    const prepared = await (await getLocalVoiceTranscriber())!.prepare({
+      signal,
+      preview: { signal: recording.signal, onText: (text) => shown.push(text) },
+    });
+    const previewing = prepared.start!(uri, { signal });
+    const spoken = Array.from({ length: 60 }, (_, index) => index + 1);
+    for (const word of spoken) {
+      speak(word);
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    recording.abort();
+    await previewing;
+
+    expect(shown.at(-1)).toBe(spoken.join(" "));
+    expect(shown.filter((text) => !spoken.join(" ").startsWith(text))).toEqual([]);
+    expect(Math.max(...passes)).toBeLessThan(20);
+    expect([...mocks.files.keys()]).toEqual([uri]);
+  });
 });

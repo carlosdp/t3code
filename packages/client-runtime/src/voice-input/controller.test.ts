@@ -119,30 +119,41 @@ describe("environment voice input", () => {
     });
   });
 
-  it("retries failed batch audio without recording again, then deletes it", async () => {
-    const transcribe = vi
-      .fn<PreparedVoiceTranscription["transcribe"]>()
-      .mockRejectedValueOnce(new Error("inference failed"))
-      .mockResolvedValueOnce("recovered text");
-    const harness = createHarness({
-      retryFailedRecording: true,
-      getTranscriber: () => ({ prepare: async () => preparedTranscription(transcribe) }),
-    });
-    await harness.controller.start();
-    await harness.controller.stop();
-    expect(harness.controller.currentState.phase).toBe("error");
-    expect(harness.deleted).toEqual([]);
+  it.each([
+    { capture: "a plain recording", start: undefined },
+    { capture: "work alongside capture that left the text to the file", start: async () => null },
+  ])(
+    "retries failed audio from $capture without recording again, then deletes it",
+    async ({ start }) => {
+      const transcribe = vi
+        .fn<PreparedVoiceTranscription["transcribe"]>()
+        .mockRejectedValueOnce(new Error("inference failed"))
+        .mockResolvedValueOnce("recovered text");
+      const harness = createHarness({
+        retryFailedRecording: true,
+        getTranscriber: () => ({
+          prepare: async () => ({
+            ...preparedTranscription(transcribe),
+            ...(start ? { start } : {}),
+          }),
+        }),
+      });
+      await harness.controller.start();
+      await harness.controller.stop();
+      expect(harness.controller.currentState.phase).toBe("error");
+      expect(harness.deleted).toEqual([]);
 
-    harness.setDraft(draft({ text: "updated ", selection: { start: 8, end: 8 } }));
-    await harness.controller.start();
-    expect(transcribe.mock.calls.map(([uri]) => uri)).toEqual([
-      "file:///voice.m4a",
-      "file:///voice.m4a",
-    ]);
-    expect(harness.recorder.record).toHaveBeenCalledOnce();
-    expect(harness.commits[0]?.text).toBe("updated recovered text");
-    expect(harness.deleted).toEqual(["file:///voice.m4a"]);
-  });
+      harness.setDraft(draft({ text: "updated ", selection: { start: 8, end: 8 } }));
+      await harness.controller.start();
+      expect(transcribe.mock.calls.map(([uri]) => uri)).toEqual([
+        "file:///voice.m4a",
+        "file:///voice.m4a",
+      ]);
+      expect(harness.recorder.record).toHaveBeenCalledOnce();
+      expect(harness.commits[0]?.text).toBe("updated recovered text");
+      expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+    },
+  );
 
   it("deletes retained failed audio when the user cancels instead of retrying", async () => {
     const harness = createHarness({
