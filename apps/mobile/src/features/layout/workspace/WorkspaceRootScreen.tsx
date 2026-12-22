@@ -103,7 +103,6 @@ function WorkspaceRootContent() {
   const { state } = workspace;
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
-  const conversation = use(SpaceConversationContext) !== null;
   const activity = use(NativeWorkspaceTabActivityContext);
   const labList = use(SpaceListContext)?.shown && activity?.active;
   const safeArea = columnMetrics?.safeArea ?? insets;
@@ -111,6 +110,10 @@ function WorkspaceRootContent() {
     (columnMetrics?.width ?? windowWidth) - (labList ? safeArea.left + safeArea.right : 0);
   const headerOnly = activity?.headerOnly === true;
   const tab = state.tabs[settingsOpen ? "settings" : state.selectedTab];
+  const conversationOpen = use(SpaceConversationContext) !== null;
+  // UIKit drops a push made while search closes, which would leave a new conversation's stack
+  // empty. Search stays until that stack has its screen; the workspace navigator then ends it.
+  const conversation = conversationOpen && tab.searchMode === "resting";
   const chats = !settingsOpen && enabled.length > 0 && state.selectedTab === "threads";
   const headerShown = !conversation && (!chats || tab.searchMode !== "resting");
   const title =
@@ -169,6 +172,7 @@ function WorkspaceRootContent() {
             width,
             sidebarNavigation,
             enabled.length,
+            conversationOpen,
             conversation,
             labList,
             headerShown,
@@ -177,7 +181,7 @@ function WorkspaceRootContent() {
             title,
             headerShown,
             // The lab WebView insets its rows and keeps one full-width canvas through the walk.
-            nativeContentInsetHorizontally: !conversation && !labList,
+            nativeContentInsetHorizontally: !conversationOpen && !labList,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED
               ? { backgroundColor: "transparent" }

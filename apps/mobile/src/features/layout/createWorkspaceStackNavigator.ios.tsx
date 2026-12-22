@@ -420,6 +420,10 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
   const conversation = projectThreadConversation(projection.detail);
   const labList = labsShown && !workspace.settingsOpen && workspace.state.selectedTab === "threads";
+  const endChatsSearch = (conversationShown: boolean) => {
+    if (conversationShown && workspace.state.tabs.threads.searchMode !== "resting")
+      workspace.cancelSearch("threads");
+  };
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -483,6 +487,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
                 setPrimaryVisible,
               );
             },
+            endChatsSearch,
           );
           return tab === "threads" ? (
             <SpaceListContext value={{ shown: labList, setShown: setLabsShown }}>
@@ -523,6 +528,7 @@ function renderCards(
   agent: ReturnType<typeof projectThreadConversation>,
   chats: boolean,
   renderBackground: (routes: Route[]) => ReactNode,
+  onConversationVisibilityChange?: (visible: boolean) => void,
 ) {
   const background = renderBackground(agent ? detail.slice(0, agent.start) : detail);
   if (!agent && !chats) return background;
@@ -537,7 +543,7 @@ function renderCards(
         if (props.navigation.canGoBack()) props.navigation.goBack();
         else props.navigation.dispatch(StackActions.replace("Home"));
       }}
-      thread={cardStack(props, panel)}
+      thread={cardStack(props, panel, onConversationVisibilityChange)}
     >
       {background}
     </SpaceConversation>
