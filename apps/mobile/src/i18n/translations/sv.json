@@ -11394,6 +11394,13 @@
       ]
     }
   ],
+  "af6cea80696df2fd": "Jag uppfattade inte det.",
+  "766ad4aa34708d10": "Nu hör jag dig. Håll in igen och berätta.",
+  "7d8c1f9c1ae33318": "Jag kan inte höra just nu.",
+  "bd0d597373c5253a": "Jag hör dig inte än. Låt mig använda mikrofonen.",
+  "ab5fd02617f3bf23": ["Jag börjar när ", ["machine"], " är tillbaka."],
+  "58a3f0d13e8d5515": "Jag börjar när din dator är tillbaka.",
+  "d83928aceb1bf231": "Strunt i det?",
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
   "c4664e872a13bbbb": "Filtrera trådar efter miljö",
   "52df2c66071357de": "Filtrera trådar efter projekt",
@@ -12192,6 +12199,7 @@
   ],
   "8555dc2bbbcff497": "Diktering på den här enheten kräver Android 12 eller senare och Googles taltjänster med stöd för ditt språk. Tangentbordets röstinmatning är separat.",
   "f643b88554b29310": "Diktering på den här enheten kräver iOS 26 eller senare, en enhet som stöds och ett språk som stöds. Tangentbordets diktering är separat.",
+  "f6227b663db01c30": "I Chattar håller du in Ny chatt i sidoraden och säger vad du behöver.",
   "e24e7413a7f190ff": "Röstinmatning använder den första anslutna mikrofonen i listan. En trådbunden mikrofon eller Bluetooth-mikrofon läggs till med namn första gången du dikterar med den ansluten; fram till dess hamnar den under Annan. Svep åt vänster på en namngiven mikrofon för att glömma den. Android kan ändå använda en annan mikrofon om den föredragna inte kan dirigeras.",
   "a8d3f1c412a28aa6": "Röstinmatning använder den första anslutna mikrofonen i listan. En trådbunden mikrofon eller Bluetooth-mikrofon läggs till med namn första gången du dikterar med den ansluten; fram till dess hamnar den under Annan. Svep åt vänster på en namngiven mikrofon för att glömma den.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " av ", ["count"]],

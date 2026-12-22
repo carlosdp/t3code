@@ -11538,6 +11538,13 @@
       ]
     }
   ],
+  "af6cea80696df2fd": "Je n’ai pas compris.",
+  "766ad4aa34708d10": "Je vous entends maintenant. Maintenez à nouveau et dites-moi.",
+  "7d8c1f9c1ae33318": "Je n’entends rien pour le moment.",
+  "bd0d597373c5253a": "Je ne vous entends pas encore. Laissez-moi utiliser le micro.",
+  "ab5fd02617f3bf23": ["Je commencerai dès que ", ["machine"], " sera de retour."],
+  "58a3f0d13e8d5515": "Je commencerai dès que votre ordinateur sera de retour.",
+  "d83928aceb1bf231": "Finalement, non ?",
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
   "c4664e872a13bbbb": "Filtrer les fils par environnement",
   "52df2c66071357de": "Filtrer les fils par projet",
@@ -12344,6 +12351,7 @@
   ],
   "8555dc2bbbcff497": "La dictée sur cet appareil nécessite Android 12 ou une version ultérieure et des services vocaux Google compatibles avec votre langue. La saisie vocale de votre clavier est distincte.",
   "f643b88554b29310": "La dictée sur cet appareil nécessite iOS 26 ou une version ultérieure, un appareil compatible et une langue prise en charge. La dictée de votre clavier est distincte.",
+  "f6227b663db01c30": "Dans Discussions, maintenez Nouvelle discussion dans la barre latérale et dites ce qu’il vous faut.",
   "e24e7413a7f190ff": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire ou Bluetooth est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier. Android peut quand même utiliser un autre microphone si le microphone préféré ne peut pas être sélectionné.",
   "a8d3f1c412a28aa6": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire ou Bluetooth est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " sur ", ["count"]],

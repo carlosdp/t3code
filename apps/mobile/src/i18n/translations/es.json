@@ -11484,6 +11484,13 @@
       ]
     }
   ],
+  "af6cea80696df2fd": "No lo he entendido.",
+  "766ad4aa34708d10": "Ahora sí te oigo. Mantén pulsado otra vez y dímelo.",
+  "7d8c1f9c1ae33318": "Ahora mismo no puedo oír.",
+  "bd0d597373c5253a": "Todavía no te oigo. Déjame usar el micrófono.",
+  "ab5fd02617f3bf23": ["Empezaré cuando ", ["machine"], " vuelva."],
+  "58a3f0d13e8d5515": "Empezaré cuando tu ordenador vuelva.",
+  "d83928aceb1bf231": "¿Mejor no?",
   "da26d922c7e1895b": ["Forzar detención de ", ["name"]],
   "c4664e872a13bbbb": "Filtrar hilos por entorno",
   "52df2c66071357de": "Filtrar hilos por proyecto",
@@ -12290,6 +12297,7 @@
   ],
   "8555dc2bbbcff497": "El dictado en este dispositivo requiere Android 12 o posterior y servicios de voz de Google compatibles con tu idioma. El dictado por voz de tu teclado es independiente.",
   "f643b88554b29310": "El dictado en este dispositivo requiere iOS 26 o posterior, un dispositivo compatible y un idioma compatible. El dictado de tu teclado es independiente.",
+  "f6227b663db01c30": "En Chats, mantén pulsado Nuevo chat en la barra lateral y di lo que necesitas.",
   "e24e7413a7f190ff": "La entrada de voz usa el primer micrófono conectado de esta lista. Un micrófono con cable o Bluetooth se añade por su nombre la primera vez que dictas con él conectado; hasta entonces aparece en Otros. Desliza hacia la izquierda sobre un micrófono con nombre para olvidarlo. Android puede usar otro micrófono si no puede enrutar el preferido.",
   "a8d3f1c412a28aa6": "La entrada de voz usa el primer micrófono conectado de esta lista. Un micrófono con cable o Bluetooth se añade por su nombre la primera vez que dictas con él conectado; hasta entonces aparece en Otros. Desliza hacia la izquierda sobre un micrófono con nombre para olvidarlo.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " de ", ["count"]],

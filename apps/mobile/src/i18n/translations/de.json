@@ -11510,6 +11510,13 @@
       ]
     }
   ],
+  "af6cea80696df2fd": "Das habe ich nicht verstanden.",
+  "766ad4aa34708d10": "Jetzt kann ich dich hören. Halte noch einmal und sag es mir.",
+  "7d8c1f9c1ae33318": "Ich kann gerade nichts hören.",
+  "bd0d597373c5253a": "Ich kann dich noch nicht hören. Lass mich das Mikrofon verwenden.",
+  "ab5fd02617f3bf23": ["Ich fange an, sobald ", ["machine"], " wieder da ist."],
+  "58a3f0d13e8d5515": "Ich fange an, sobald dein Computer wieder da ist.",
+  "d83928aceb1bf231": "Doch nicht?",
   "da26d922c7e1895b": ["Stopp für ", ["name"], " erzwingen"],
   "c4664e872a13bbbb": "Threads nach Umgebung filtern",
   "52df2c66071357de": "Threads nach Projekt filtern",
@@ -12313,6 +12320,7 @@
   ],
   "8555dc2bbbcff497": "Diktieren auf diesem Gerät erfordert Android 12 oder neuer und Google-Sprachdienste, die deine Sprache unterstützen. Die Spracheingabe deiner Tastatur ist davon unabhängig.",
   "f643b88554b29310": "Diktieren auf diesem Gerät erfordert iOS 26 oder neuer, ein unterstütztes Gerät und eine unterstützte Sprache. Das Diktieren deiner Tastatur ist davon unabhängig.",
+  "f6227b663db01c30": "Halte in „Chats“ den Button „Neuer Chat“ in der Seitenleiste gedrückt und sag, was du brauchst.",
   "e24e7413a7f190ff": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen. Android verwendet eventuell trotzdem ein anderes Mikrofon, wenn das bevorzugte nicht geroutet werden kann.",
   "a8d3f1c412a28aa6": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " von ", ["count"]],

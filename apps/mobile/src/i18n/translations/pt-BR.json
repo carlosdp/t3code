@@ -11475,6 +11475,13 @@
       ]
     }
   ],
+  "af6cea80696df2fd": "Não entendi.",
+  "766ad4aa34708d10": "Agora consigo ouvir você. Segure de novo e me diga.",
+  "7d8c1f9c1ae33318": "Não consigo ouvir agora.",
+  "bd0d597373c5253a": "Ainda não consigo ouvir você. Me deixe usar o microfone.",
+  "ab5fd02617f3bf23": ["Vou começar quando ", ["machine"], " voltar."],
+  "58a3f0d13e8d5515": "Vou começar quando seu computador voltar.",
+  "d83928aceb1bf231": "Deixa pra lá?",
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
   "c4664e872a13bbbb": "Filtrar threads por ambiente",
   "52df2c66071357de": "Filtrar threads por projeto",
@@ -12277,6 +12284,7 @@
   ],
   "8555dc2bbbcff497": "O ditado neste dispositivo exige Android 12 ou posterior e serviços de fala do Google que suportem seu idioma. A digitação por voz do seu teclado é separada.",
   "f643b88554b29310": "O ditado neste dispositivo exige iOS 26 ou posterior, um dispositivo compatível e um idioma compatível. O ditado do seu teclado é separado.",
+  "f6227b663db01c30": "Em Chats, segure Novo chat na barra lateral e diga do que você precisa.",
   "e24e7413a7f190ff": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo. O Android ainda pode usar outro microfone se o preferido não puder ser roteado.",
   "a8d3f1c412a28aa6": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " de ", ["count"]],

@@ -11286,6 +11286,13 @@
       ]
     }
   ],
+  "af6cea80696df2fd": "I didn’t catch that.",
+  "766ad4aa34708d10": "Now I can hear you. Hold again and tell me.",
+  "7d8c1f9c1ae33318": "I can’t hear right now.",
+  "bd0d597373c5253a": "I can’t hear you yet. Let me use the microphone.",
+  "ab5fd02617f3bf23": ["I’ll start when ", ["machine"], " is back."],
+  "58a3f0d13e8d5515": "I’ll start when your computer is back.",
+  "d83928aceb1bf231": "Never mind?",
   "da26d922c7e1895b": ["Force stop ", ["name"]],
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
@@ -12094,6 +12101,7 @@
   ],
   "8555dc2bbbcff497": "Dictation on this device needs Android 12 or later and Google speech services that support your language. Your keyboard’s voice typing is separate.",
   "f643b88554b29310": "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.",
+  "f6227b663db01c30": "In Chats, hold New chat on the side rail and say what you need.",
   "e24e7413a7f190ff": "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.",
   "a8d3f1c412a28aa6": "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " of ", ["count"]],
