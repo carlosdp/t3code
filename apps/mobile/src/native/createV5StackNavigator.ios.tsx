@@ -279,6 +279,7 @@ export function V5CardStackView(
                       insetHorizontally={
                         (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
                       }
+                      headerHidden={options.headerShown === false}
                     >
                       <NativeScrollEdgeEffectsContext value={options.scrollEdgeEffects}>
                         {descriptor.render()}

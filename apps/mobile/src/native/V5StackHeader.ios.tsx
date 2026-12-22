@@ -247,10 +247,16 @@ export function V5StackHeader(props: {
   const activity = use(NativeWorkspaceTabActivityContext);
   const embedded = activity?.conversationRole === "panel";
   const railCompose = activity?.railCompose;
-  // Honey hides the navigation bar, so its rail actions use the independent toolbar.
-  const railActions = options.headerShown === false ? bottom : trailing;
+  // The tab bar draws over the toolbar's end of the vertical bar, so rail actions are navigation
+  // items. A screen that hides its header still shows the bar, with only those actions in it.
+  const railOnly =
+    options.headerShown === false &&
+    !embedded &&
+    props.column !== "primary" &&
+    Boolean(railCompose || activity?.railBack);
+  if (railOnly) leading.length = trailing.length = 0;
   if (railCompose && props.column !== "primary") {
-    railActions.unshift({
+    trailing.unshift({
       type: "item",
       id: "workspace-compose",
       title: railCompose.label,
@@ -261,7 +267,7 @@ export function V5StackHeader(props: {
     });
   }
   if (activity?.railBack && props.column !== "primary") {
-    bottom.unshift({
+    trailing.unshift({
       type: "item",
       id: "workspace-chat-back",
       title: activity.railBack.label,
@@ -281,15 +287,12 @@ export function V5StackHeader(props: {
     nativeMetrics.verticalBarEdge !== "none" &&
     (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact")
   ) {
-    const backdrop = activity?.conversationRole === "backdrop";
-    const keyboardActions = backdrop ? bottom : trailing;
-    keyboardActions.unshift(
+    trailing.unshift(
       {
         type: "item",
         id: "dismiss-keyboard",
         title: gt`Dismiss keyboard`,
         icon: { type: "sfSymbol", name: "keyboard.chevron.compact.down" },
-        ...(backdrop ? { axisBehavior: "verticalPreferred" as const } : {}),
         onPress: () => void KeyboardController.dismiss(),
         // The folded bar is short; keep this out of the overflow menu.
         visibilityPriority: "high",
@@ -363,7 +366,7 @@ export function V5StackHeader(props: {
   return (
     <HeaderItemsWidthContext value={itemsWidth}>
       <Stack.HeaderConfig
-        hidden={options.headerShown === false}
+        hidden={options.headerShown === false && !railOnly}
         transparent={transparent}
         title={title}
         subtitle={options.unstable_headerSubtitle ?? options.headerSubtitle}

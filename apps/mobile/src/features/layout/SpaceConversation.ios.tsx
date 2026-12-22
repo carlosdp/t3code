@@ -188,8 +188,9 @@ export function SpaceConversation({
           <View
             collapsable={false}
             style={styles.root}
-            accessibilityElementsHidden={!!focus}
-            pointerEvents={focus ? "none" : "auto"}
+            // The rail's bar belongs to this stack, so there the column content goes inert instead.
+            accessibilityElementsHidden={!!focus && !rail}
+            pointerEvents={focus && !rail ? "none" : "auto"}
           >
             {children}
           </View>
@@ -200,7 +201,14 @@ export function SpaceConversation({
           <>
             {!fromChats && <StandaloneScene />}
             {visible && (
-              <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onBack} />
+              <Pressable
+                accessible={false}
+                style={[
+                  StyleSheet.absoluteFill,
+                  rail && { left: insets.left, right: insets.right },
+                ]}
+                onPress={onBack}
+              />
             )}
             {!rail && (
               <Animated.View

@@ -18,9 +18,11 @@ export function NativeColumnContent(props: {
   readonly backgroundColor?: ColorValue;
   /** Shares this column's metrics across workspace tabs; see `WorkspaceColumnMetricsContext`. */
   readonly column?: string;
+  readonly headerHidden?: boolean;
 }) {
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const embedded = tabActivity?.conversationRole === "panel";
+  const backdrop = tabActivity?.conversationRole === "backdrop";
   const inlineHeader = use(PanelThreadComposeContext) !== null;
   const shared = use(WorkspaceColumnMetricsContext);
   const [measured, setMeasured] = useState<NativeLayoutMetrics | null>(null);
@@ -32,13 +34,26 @@ export function NativeColumnContent(props: {
   };
   const columnMetrics =
     measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
+  // A hidden header's bar can still be up to hold rail actions, and UIKit insets the column for it.
+  const emptyBar =
+    props.headerHidden && tabActivity !== null && columnMetrics?.verticalBarEdge !== "none";
   // Honey already places the embedded stack inside the rail. Keep its local header and fold geometry.
   const metrics =
-    embedded && columnMetrics
-      ? { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, left: 0, right: 0 } }
+    columnMetrics && (embedded || emptyBar)
+      ? {
+          ...columnMetrics,
+          safeArea: {
+            ...columnMetrics.safeArea,
+            ...(embedded ? { left: 0, right: 0 } : { top: 0 }),
+          },
+        }
       : columnMetrics;
   return (
+    // Going inert unflattens this view, and flattening again would reparent the list and its glass.
     <View
+      collapsable={false}
+      accessibilityElementsHidden={backdrop}
+      pointerEvents={backdrop ? "none" : "auto"}
       className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
       style={
         props.backgroundColor === undefined ? undefined : { backgroundColor: props.backgroundColor }

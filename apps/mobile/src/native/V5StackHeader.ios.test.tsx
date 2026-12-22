@@ -4,7 +4,10 @@ import { createRoot } from "react-dom/client";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
 
-const bridge = vi.hoisted(() => ({ ios: undefined as StackHeaderConfigProps["ios"] }));
+const bridge = vi.hoisted(() => ({
+  hidden: undefined as StackHeaderConfigProps["hidden"],
+  ios: undefined as StackHeaderConfigProps["ios"],
+}));
 
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
 vi.mock("react-native-keyboard-controller", () => ({
@@ -20,7 +23,8 @@ vi.mock("./native-layout-metrics", () => ({
 }));
 vi.mock("react-native-screens", () => ({
   Stack: {
-    HeaderConfig: ({ ios }: StackHeaderConfigProps) => {
+    HeaderConfig: ({ hidden, ios }: StackHeaderConfigProps) => {
+      bridge.hidden = hidden;
       bridge.ios = ios;
       return null;
     },
@@ -43,7 +47,7 @@ it("keeps one New chat action on the Duo rail when switching between columns and
     for (const [column, headerShown, placement] of [
       ["primary", true, null],
       ["detail", true, "trailingItems"],
-      [undefined, false, "toolbarItems"],
+      [undefined, false, "trailingItems"],
       [undefined, true, "trailingItems"],
     ] as const) {
       act(() =>
@@ -52,11 +56,17 @@ it("keeps one New chat action on the Duo rail when switching between columns and
             <V5StackHeader
               canGoBack={false}
               {...(column && { column })}
-              options={{ headerShown }}
+              options={{
+                headerShown,
+                ...(!headerShown && {
+                  unstable_headerRightItems: () => [{ type: "button", label: "Search", onPress }],
+                }),
+              }}
             />
           </NativeWorkspaceTabActivityContext>,
         ),
       );
+      expect(bridge.hidden).toBe(false);
       for (const slot of ["trailingItems", "toolbarItems"] as const) {
         const items = bridge.ios?.[slot] ?? [];
         expect(items).toHaveLength(slot === placement ? 1 : 0);
@@ -74,7 +84,8 @@ it("keeps one New chat action on the Duo rail when switching between columns and
         </NativeWorkspaceTabActivityContext>,
       ),
     );
-    expect(bridge.ios?.toolbarItems).toMatchObject([
+    expect(bridge.hidden).toBe(false);
+    expect(bridge.ios?.trailingItems).toMatchObject([
       { axisBehavior: "verticalPreferred", onPress: back, icon: { name: "chevron.backward" } },
       { axisBehavior: "verticalPreferred", onPress },
     ]);
