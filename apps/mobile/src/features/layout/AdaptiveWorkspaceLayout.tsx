@@ -15,7 +15,6 @@ import {
   type AdaptiveWorkspaceActions,
 } from "./adaptive-workspace-context";
 import { threadSelectionDeferral } from "./deferred-navigation";
-import { uuidv4 } from "../../lib/uuid";
 import { EnvironmentId, ThreadId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -67,7 +66,6 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { useProjects } from "../../state/entities";
 import { environmentThreadShells } from "../../state/threads";
 import { mobilePreferencesAtom } from "../../state/preferences";
-import { workspaceConnections } from "../../state/workspace";
 import {
   DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
   resolveMobileProjectGroupingSettings,
@@ -95,12 +93,7 @@ import {
   useWorkspaceTabsSelector,
 } from "./workspace/WorkspaceTabsContext";
 import { HomeListOptionsProvider } from "../home/home-list-options";
-import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
-import {
-  newTaskDestination,
-  newTaskFilteredProject,
-  newTaskListEnvironmentId,
-} from "../threads/new-task-project-selection";
+import { readNewTaskDestination } from "../threads/read-new-task-destination";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import { PaneContext } from "../../components/ui/Pane";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
@@ -660,35 +653,10 @@ function AdaptiveWorkspaceLayoutContent(
             )
             .get(ThreadId.make(threadId))?.projectId
         : undefined;
-    const preferences = appAtomRegistry.get(mobilePreferencesAtom);
-    const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
-    const listFilters = saved?.threadListFilters;
-    const environments = appAtomRegistry.get(workspaceConnections.environmentsAtom);
-    const listEnvironmentId = newTaskListEnvironmentId(listFilters?.environmentId, environments);
-    const filteredScope = resolveHomeProjectFilterScope(
-      buildHomeProjectScopes({ projects, environmentId: listEnvironmentId, projectGroupingMode }),
+    const destination = readNewTaskDestination({
       projects,
-      { selectedProjectKey: listFilters?.projectKey ?? null, projectGroupingMode },
-    );
-    const connectedEnvironmentIds = new Set(
-      environments
-        .filter((environment) => environment.connectionState === "connected")
-        .map((environment) => environment.environmentId),
-    );
-    const destination = newTaskDestination({
-      projects,
-      requestId: uuidv4(),
-      useLastProject: saved?.useLastProjectForNewThreads,
+      projectGroupingMode,
       currentProject: environmentId && projectId ? { environmentId, projectId } : undefined,
-      filteredProject: filteredScope
-        ? newTaskFilteredProject(
-            filteredScope,
-            listEnvironmentId,
-            connectedEnvironmentIds,
-            saved?.lastThreadProject,
-          )
-        : undefined,
-      lastProject: saved?.lastThreadProject,
     });
     // Without a project the draft would only push the picker over itself a frame later; open it directly.
     if (destination.draft.projectId === undefined) {

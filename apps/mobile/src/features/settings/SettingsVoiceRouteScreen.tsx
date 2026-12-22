@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
+import { isDuoDevice } from "../../lib/device-type";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
   isMicrophoneDevice,
@@ -38,6 +39,8 @@ import { EnvironmentVoiceStatus, LocalModelChoice, VoiceStatusRow } from "./Voic
 import { CloudVoiceChoice, CloudVoiceSheet, CloudVoiceStatus } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { useDeviceType } from "../../native/native-layout-metrics";
+import { hireOfferedAtom } from "../hire/hire-destinations";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -238,6 +241,8 @@ export function SettingsVoiceRouteScreen() {
   const m = useMessages();
   const navigation = useNavigation();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
+  const holdOffered = useAtomValue(hireOfferedAtom);
+  const deviceType = useDeviceType();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const { grant, environments, isReady, grantEnvironment } = useGrantEnvironment();
@@ -282,7 +287,13 @@ export function SettingsVoiceRouteScreen() {
         contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection>
+        <SettingsSection
+          footer={
+            holdOffered && isDuoDevice(deviceType)
+              ? gt`In Chats, hold New chat on the side rail and say what you need.`
+              : undefined
+          }
+        >
           <SettingsSwitchRow
             label={gt`Enable dictation`}
             value={

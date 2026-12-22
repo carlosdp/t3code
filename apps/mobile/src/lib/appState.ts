@@ -37,36 +37,53 @@ export function useAppForeground(): boolean {
   return useSyncExternalStore(subscribeAppState, isAppForeground);
 }
 
-// Null until the native seed resolves; read as reduced so animated consumers
-// never start motion a reduce-motion user has turned off.
-let reduceMotionEnabled: boolean | null = null;
-const reduceMotionListeners = new Set<Listener>();
-let observingReduceMotion = false;
-
-function setReduceMotionEnabled(next: boolean) {
-  if (next === reduceMotionEnabled) return;
-  reduceMotionEnabled = next;
-  for (const listener of reduceMotionListeners) listener();
-}
-
-export function subscribeReduceMotion(onChange: Listener): () => void {
-  reduceMotionListeners.add(onChange);
-  // The native listener outlives its subscribers so the value stays current between them. Dropping
-  // it made every thread open start from unknown and re-render each feed row when the seed landed.
-  if (!observingReduceMotion) {
-    observingReduceMotion = true;
-    AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotionEnabled);
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotionEnabled, () => undefined);
-  }
-  return () => {
-    reduceMotionListeners.delete(onChange);
+function accessibilitySetting(
+  event: "reduceMotionChanged" | "screenReaderChanged",
+  seed: () => Promise<boolean>,
+) {
+  // Null until the native seed resolves; read as on so animated consumers never start motion a
+  // reduce-motion user has turned off.
+  let enabled: boolean | null = null;
+  const listeners = new Set<Listener>();
+  let observing = false;
+  const set = (next: boolean) => {
+    if (next === enabled) return;
+    enabled = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    read: () => enabled ?? true,
+    subscribe(onChange: Listener): () => void {
+      listeners.add(onChange);
+      // The native listener outlives its subscribers so the value stays current between them. Dropping
+      // it made every thread open start from unknown and re-render each feed row when the seed landed.
+      if (!observing) {
+        observing = true;
+        AccessibilityInfo.addEventListener(event, set);
+        void seed().then(set, () => undefined);
+      }
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
   };
 }
 
-export function readReduceMotionEnabled(): boolean {
-  return reduceMotionEnabled ?? true;
-}
+const reduceMotion = accessibilitySetting("reduceMotionChanged", () =>
+  AccessibilityInfo.isReduceMotionEnabled(),
+);
+const screenReader = accessibilitySetting("screenReaderChanged", () =>
+  AccessibilityInfo.isScreenReaderEnabled(),
+);
+
+export const subscribeReduceMotion = reduceMotion.subscribe;
+export const readReduceMotionEnabled = reduceMotion.read;
 
 export function useReduceMotionEnabled(): boolean {
-  return useSyncExternalStore(subscribeReduceMotion, readReduceMotionEnabled);
+  return useSyncExternalStore(reduceMotion.subscribe, reduceMotion.read);
+}
+
+/** True while VoiceOver or TalkBack is on, and until that is known. */
+export function useScreenReaderEnabled(): boolean {
+  return useSyncExternalStore(screenReader.subscribe, screenReader.read);
 }

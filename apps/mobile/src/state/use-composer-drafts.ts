@@ -146,6 +146,11 @@ function markComposerDraftReset(draftKey: string): void {
   appAtomRegistry.set(composerDraftResetAtom(draftKey), nextComposerDraftReset());
 }
 
+/** The same stamp for work on a draft that no editor shows. */
+export function readComposerDraftResetGeneration(draftKey: string): number {
+  return appAtomRegistry.get(composerDraftResetAtom(draftKey));
+}
+
 /**
  * Raised when a draft's text is replaced outright (sent, discarded), or when the editor switches
  * drafts. iOS editor events read it synchronously, so an edit the editor made before applying the

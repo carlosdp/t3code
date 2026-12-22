@@ -1,6 +1,6 @@
 # Voice input
 
-Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
+Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit. The one exception is [holding New chat on iPhone Duo](#speak-a-new-thread-on-iphone-duo), which starts a thread when you let go.
 
 ## Send a recording
 
@@ -41,6 +41,16 @@ The **Model** line downloads the selected model. To pick another, open **Advance
 - Press the microphone button or `mod+shift+d` to start (`Esc` discards; max recording length: **5 minutes**). While you record, the microphone becomes **Stop**: press it or the shortcut again to put the transcript in your draft without sending.
 - Configure tap vs. hold behavior in **Settings → Voice → Advanced → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
+
+## Speak a new thread on iPhone Duo
+
+In **Chats**, hold **New chat** on the side rail and say what you need, then let go. A thread starts with the same model, access, and workspace defaults as a new chat in that project. A tap still opens a new chat.
+
+- **Choose the project**: Say its name ("…in Garden Planner"), or slide your thumb down the list. The highlighted project is where the thread starts.
+- **Check it first**: When the project is only a guess, it has an outline instead of a solid highlight. Letting go then opens your words in a new chat, ready to edit and send. The same happens if a call interrupts you or the thread can't start.
+- **Cancel**: Slide your thumb away from the rail and let go. The recording and the words are discarded.
+
+Words appear as you speak when **Transcribe on** is **This device**. With other destinations they appear after you let go. When VoiceOver is on, **New chat** works only as a button.
 
 ## Improve recognition and cleanup
 

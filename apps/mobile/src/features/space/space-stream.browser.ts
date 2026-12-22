@@ -63,6 +63,9 @@ const bubbleClass: Record<Pose | "sleep", string> = {
   present: "bubble talk",
   ready: "bubble idle",
   pack: "bubble pack",
+  listen: "bubble idle",
+  nod: "bubble idle",
+  shrug: "bubble idle",
   sleep: "bubble sleep",
 };
 
@@ -442,6 +445,9 @@ function makeScene() {
   let dialogue: ReturnType<typeof enter> | null = null;
   const duration = 0.96;
   const presentation = 2.6;
+  const popIn = 0.46;
+  const walkOff = 0.62;
+  const stepBack = 0.34;
 
   function openMenu(row: Row) {
     const bounds = row.more.getBoundingClientRect();
@@ -1114,7 +1120,15 @@ function makeScene() {
     return row;
   }
 
-  function enter(row: Row, index: number, key: string, box: SpaceFocusLayout, returning = false) {
+  function enter(
+    row: Row,
+    index: number,
+    key: string,
+    box: SpaceFocusLayout,
+    returning = false,
+    // Someone who was just hired has not been at a desk yet.
+    hired = false,
+  ) {
     const top = scroll.scrollTop;
     const detached = !rows.has(row.room.key);
     const model =
@@ -1141,7 +1155,7 @@ function makeScene() {
     // Measure in the scroll box, which starts below the header. Any visible part of the actor runs.
     const reach = source.size * (index ? 61 : 78);
     const fromRow = !detached && Number.isFinite(renderTop) && feet > 0 && feet - reach < height;
-    if (!snapshot.reduced && fromRow) {
+    if (!snapshot.reduced && (fromRow || (box.hold && Number.isFinite(renderTop)))) {
       const hidden: Group3D[] = [];
       if (visits.size === 0) {
         const minY = top - 120;
@@ -1223,6 +1237,10 @@ function makeScene() {
       present: box.present ? NaN : null,
       deskSince: 0,
       lift: null as { from: number; start: number; duration: number } | null,
+      pop: box.hold && detached && !snapshot.reduced ? seconds() : null,
+      back: null as { from: number; start: number } | null,
+      exit: null as { start: number; side: number } | null,
+      hired,
       feetY: box.y + box.height * 0.76,
       originY: (appliedTop || 0) + feet - source.y,
       state: row.room.agents[index]!.state,
@@ -1266,13 +1284,28 @@ function makeScene() {
     const { row, index, layout: box, originY, progress: p } = view;
     const source = row.slots[index]!;
     const y0 = originY + source.y;
+    const now = seconds();
+    const { hold } = box;
     const walk = view.walk;
-    const step = walk && !snapshot.reduced ? go(seconds() - walk.start, 0, walk.duration) : 1;
+    const step = walk && !snapshot.reduced ? go(now - walk.start, 0, walk.duration) : 1;
     if (step === 1) view.walk = null;
     const destination = box.x + box.width * 0.5;
     const from = walk?.from ?? destination;
-    const targetX = mix(from, destination, step);
-    view.feetX = targetX;
+    const back = view.back && !snapshot.reduced ? go(now - view.back.start, 0, stepBack) : 1;
+    const backing = view.back && back < 0.9 ? Math.sign(destination - view.back.from) : 0;
+    const restX = hold
+      ? mix(view.back?.from ?? 0, destination, back)
+      : mix(from, destination, step);
+    if (back === 1) view.back = null;
+    view.feetX = restX;
+    const popAge = view.pop === null ? popIn : now - view.pop;
+    if (popAge >= popIn) view.pop = null;
+    const grown = popAge >= popIn ? 1 : 1 - Math.exp(-12 * popAge) * Math.cos(14 * popAge);
+    const exit = view.exit;
+    const gone = exit ? go(now - exit.start, 0.02, walkOff) : 0;
+    const targetX = exit
+      ? restX + gone * exit.side * ((exit.side < 0 ? restX : innerWidth - restX) + box.width)
+      : restX;
     const lift = view.lift;
     const raised = lift && !snapshot.reduced ? go(seconds() - lift.start, 0, lift.duration) : 1;
     if (raised === 1) view.lift = null;
@@ -1281,8 +1314,9 @@ function makeScene() {
     const focal = mix(walk?.focal ?? view.focal, focalOf(box), step);
     view.focal = focal;
     const compact = p === duration;
-    const compactW = Math.ceil(focal * 158);
-    const compactH = Math.ceil(focal * 130);
+    // A pop overshoots, so it needs a little more canvas.
+    const compactW = Math.ceil(focal * (hold ? 196 : 158));
+    const compactH = Math.ceil(focal * (hold ? 148 : 130));
 
     // Run and camera share one floor distance. Reversing the clock retraces the same path.
     const distance = 199 * (ramp(p - 0.075) - ramp(p - 0.655));
@@ -1401,8 +1435,9 @@ function makeScene() {
       canvas.style.transform = transform;
     }
 
-    if (!compact || !view.arrived) {
-      const scrollAlpha = 1 - go(p, 0.38, 0.735);
+    if (!compact || !view.arrived || view.exit) {
+      const veil = view.exit ? 1 - go(now - view.exit.start, 0.16, 0.54) : go(popAge, 0, 0.2);
+      const scrollAlpha = compact ? 1 - veil : 1 - go(p, 0.38, 0.735);
       const scrollHidden = scrollAlpha === 0;
       if (scrollHidden !== view.scrollHidden) {
         view.scrollHidden = scrollHidden;
@@ -1414,10 +1449,12 @@ function makeScene() {
         scroll.style.opacity = scrollOp;
       }
       if (!scrollHidden) {
-        scroll.style.transform =
-          "translate3d(" + -camera + "px," + dy + "px,0) scale(" + lens + ")";
+        // They pop up in front of the list, which stays where it is.
+        scroll.style.transform = hold
+          ? "none"
+          : "translate3d(" + -camera + "px," + dy + "px,0) scale(" + lens + ")";
       }
-      const honeyAlpha = go(p, 0.29, 0.76);
+      const honeyAlpha = compact ? veil : go(p, 0.29, 0.76);
       const honeyHidden = honeyAlpha === 0;
       if (honeyHidden !== view.honeyHidden) {
         view.honeyHidden = honeyHidden;
@@ -1443,13 +1480,13 @@ function makeScene() {
         path.style.transform =
           "translate3d(" + -camera + "px," + (y0 + dy - 27) + "px,0) scale(" + lens + ")";
       }
-      if (compact && !view.returning && !view.walk) {
+      if (compact && !view.returning && !view.walk && !view.exit && view.pop === null) {
         view.arrived = true;
         post({ type: "arrived", key: view.key });
       }
     }
     const running = (p > 0.02 && p < 0.765) || (walk && step < 0.94);
-    const direction = view.returning || (walk && destination < from) ? -1 : 1;
+    const direction = (walk ? destination > from : !view.returning) ? 1 : -1;
     // Something new is on the page: turn to it once standing still, then go back to work.
     if (view.present !== null && !(view.present > 0) && compact && !running && !view.returning)
       view.present = seconds();
@@ -1460,7 +1497,7 @@ function makeScene() {
     const halfW = w * 0.5;
     const halfH = h * 0.5;
     const baseDesk = go(p, 0.155, 0.01);
-    const arriveDesk = go(p, 0.745, 0.9);
+    const arriveDesk = view.hired || hold ? 0 : go(p, 0.745, 0.9);
     const deskShift = p < 0.155 ? distance * lens : 0;
     for (let i = 0; i < team.length; i++) {
       const person = team[i]!;
@@ -1470,7 +1507,7 @@ function makeScene() {
       const slot = slots[i]!;
       const state = selected ? view.state : row.room.agents[i]!.state;
       const size = selected
-        ? mix(slot.size * lens, (focal * 0.915) / actor.size, zoom)
+        ? mix(slot.size * lens, (focal * 0.915) / actor.size, zoom) * Math.max(0.02, grown)
         : slot.size * lens * otherFade;
       actor.site.visible = size > 0.001;
       if (!actor.site.visible) {
@@ -1482,15 +1519,39 @@ function makeScene() {
       actor.site.position.set(x - left - halfW, 0, (y - up - halfH) / depth);
       actor.site.scale.setScalar(size);
       const facing = state === "attention" || state === "done" ? 0 : -0.45;
+      const mood: Pose | undefined = view.exit
+        ? "run"
+        : hold && (backing ? "walk" : hold.mood === "wait" ? "ready" : hold.mood);
       actor.pose(
         time + view.model.dialogueTime,
-        running ? "run" : box.hiring ? "talk" : selected && presenting ? "present" : state,
-        running ? direction * 1.43 : box.hiring ? 0.12 : selected && presenting ? 0.62 : facing,
+        running
+          ? "run"
+          : (mood ??
+              (box.hiring
+                ? "talk"
+                : selected && presenting
+                  ? "present"
+                  : view.hired && p > 0.7
+                    ? "ready"
+                    : state)),
+        running
+          ? direction * 1.43
+          : view.exit
+            ? view.exit.side * 1.43
+            : hold
+              ? hold.side * (hold.mood === "shrug" ? 0.2 : hold.mood === "nod" ? 0.3 : 0.38)
+              : box.hiring
+                ? 0.12
+                : selected && presenting
+                  ? 0.62
+                  : facing,
         person.seed,
         person.reset || snapshot.reduced,
         walk
           ? (targetX - from) / (size * actor.size)
-          : (direction * distance) / (slot.size * actor.size),
+          : view.exit
+            ? (targetX - restX) / (size * actor.size)
+            : (direction * distance) / (slot.size * actor.size),
       );
       person.reset = false;
       const deskScale =
@@ -1556,7 +1617,11 @@ function makeScene() {
     const t = ms / 1000;
     const moving =
       dialogue &&
-      (dialogue.progress < duration || dialogue.returning || dialogue.walk || dialogue.lift);
+      (dialogue.progress < duration ||
+        dialogue.returning ||
+        dialogue.walk ||
+        dialogue.lift ||
+        dialogue.layout.hold);
     let top = scroll.scrollTop;
     const recenter =
       !dialogue && (!Number.isFinite(renderTop) || Math.abs(renderTop + pad - top) > pad * 0.43);
@@ -1579,7 +1644,10 @@ function makeScene() {
               duration,
               Math.max(0, dialogue.progress + delta * (dialogue.returning ? -1 : 1)),
             );
-      if (dialogue.returning && dialogue.progress === 0) {
+      if (
+        (dialogue.returning && dialogue.progress === 0) ||
+        (dialogue.exit && seconds() - dialogue.exit.start >= walkOff)
+      ) {
         hideHero();
         top = scroll.scrollTop;
       }
@@ -1750,7 +1818,8 @@ function makeScene() {
     focus(key: string | null, box?: SpaceFocusLayout, avatar = 0) {
       if (!key || !box) {
         const view = dialogue;
-        if (!view || view.returning) return;
+        if (!view || view.returning || view.exit) return;
+        const { hold, hiring: _hiring, ...lane } = view.layout;
         // Honey hides the whole floor, so rebuild it unseen and run back to the list as it is now.
         if (
           view.arrived &&
@@ -1758,18 +1827,39 @@ function makeScene() {
           snapshot.rooms.some((room) => room.agents.some((a) => a.key === view.key))
         ) {
           hideHero();
-          drawFloor();
           const ref = agents.get(view.key);
-          if (ref) dialogue = enter(ref.row, ref.index, view.key, view.layout, true);
+          if (hold && ref) {
+            const { top, height: tall } = ref.row;
+            const from = scroll.scrollTop;
+            if (top < from || top + tall > from + height - snapshot.bottom)
+              scroll.scrollTop = Math.max(0, top - 8);
+          }
+          drawFloor();
+          if (ref) dialogue = enter(ref.row, ref.index, view.key, lane, true, hold !== undefined);
+        } else if (hold && !snapshot.reduced) {
+          view.exit = { start: seconds(), side: -hold.side };
         } else {
           view.returning = true;
           view.arrived = false;
           view.last = seconds();
         }
       } else if (
+        dialogue &&
+        box.hold &&
+        dialogue.layout.hiring === box.hiring &&
+        dialogue.key !== key &&
+        !dialogue.exit
+      ) {
+        // The job is taken: the same scientist now goes by the new thread's key.
+        dialogue.key = key;
+        dialogue.layout = box;
+      } else if (
         dialogue?.layout.hiring &&
-        !box.hiring &&
-        key.endsWith(":" + dialogue.layout.hiring)
+        !dialogue.exit &&
+        (box.hiring
+          ? // A held request that opens in the composer brings its scientist along.
+            dialogue.layout.hold && !box.hold
+          : key.endsWith(":" + dialogue.layout.hiring))
       ) {
         // Submission promotes the existing draft. Keep its scientist and walk into the reading lane.
         dialogue.walk = {
@@ -1807,6 +1897,8 @@ function makeScene() {
         } else if (settled && dialogue.layout.height !== box.height) {
           dialogue.lift = { from: dialogue.feetY, start: seconds(), duration: 0.28 };
         }
+        if (box.hold && box.x !== dialogue.layout.x)
+          dialogue.back = { from: dialogue.feetX, start: seconds() };
         if (box.present !== dialogue.layout.present) dialogue.present = box.present ? NaN : null;
         dialogue.layout = box;
         dialogue.returning = false;

@@ -4,10 +4,17 @@ export interface SpaceAgent {
   readonly state: "working" | "idle" | "attention" | "done";
   readonly activity?: string;
 }
+export interface SpaceHold {
+  readonly mood: "listen" | "wait" | "nod" | "shrug";
+  /** Which side of the scientist the speaker's thumb is on. */
+  readonly side: 1 | -1;
+}
 export interface SpaceFocusLayout {
   readonly hiring?: string;
   /** Names what is on the page to the scientist's right. They present it each time it changes. */
   readonly present?: string;
+  /** A hire spoken while holding New chat: they pop in beside the thumb instead of walking on. */
+  readonly hold?: SpaceHold;
   readonly x: number;
   readonly y: number;
   readonly width: number;

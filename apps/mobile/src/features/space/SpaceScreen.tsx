@@ -19,7 +19,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadUndoNotice } from "../home/thread-undo-notice";
-import { SpaceConversationContext } from "../layout/space-conversation";
+import { SpaceConversationContext, SpaceHireContext } from "../layout/space-conversation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { recentConversation } from "./conversation";
@@ -180,7 +180,8 @@ export function SpaceScreen({
   const { groups, icons } = useSpaceThreads();
   const focused = useIsFocused();
   const foreground = useAppActive();
-  const conversation = use(SpaceConversationContext);
+  const hire = use(SpaceHireContext);
+  const conversation = use(SpaceConversationContext) ?? hire;
   const top = header ? measuredTop : 0;
   const shown = showList || conversation !== null;
   if (conversation && menu) setMenu(null);

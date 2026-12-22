@@ -56,6 +56,7 @@ import {
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
 import { DisplaceWorkspaceDrawer } from "./DisplaceWorkspaceDrawer.ios";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
+import { HoldToHire } from "../hire/HoldToHire";
 import { SpaceConversation } from "./SpaceConversation.ios";
 import { SpaceListContext } from "./space-conversation";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
@@ -535,7 +536,7 @@ function renderCards(
   const top = props.state.routes[props.state.index];
   const panel = agent ? detail.slice(agent.start) : [];
   const screen = panel[0] && props.descriptors[panel[0].key];
-  return (
+  const cards = (
     <SpaceConversation
       agent={agent}
       fromChats={chats && agent?.start === 0}
@@ -556,6 +557,7 @@ function renderCards(
       {background}
     </SpaceConversation>
   );
+  return chats ? <HoldToHire shown={!agent}>{cards}</HoldToHire> : cards;
 }
 
 function renderPresentations(

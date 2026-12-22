@@ -77,7 +77,7 @@ function ConversationSurface({ children }: { readonly children: ReactNode }) {
   );
 }
 
-function StandaloneScene() {
+export function StandaloneScene() {
   const { SpaceScreen } = require("../space/SpaceScreen") as typeof import("../space/SpaceScreen");
   return (
     <Animated.View

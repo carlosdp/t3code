@@ -32,7 +32,10 @@ type Pose =
   | "talk"
   | "present"
   | "pack"
-  | "ready";
+  | "ready"
+  | "listen"
+  | "nod"
+  | "shrug";
 
 const { sin, cos, abs, max } = Math;
 const sides = [-1, 1] as const;
@@ -369,6 +372,10 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let run = 0;
   let toss = 0;
   let wave = 0;
+  let listen = 0;
+  let nod = 0;
+  let shrug = 0;
+  let toward = 1;
   let lastIdentity: number | undefined;
 
   function pose(
@@ -423,6 +430,10 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
       folder.rotation.x = -0.28;
       folder.scale.setScalar(carry);
     } else if (folder) folder.visible = false;
+    if (state === "listen") toward = facing < 0 ? -1 : 1;
+    listen = mix(listen, state === "listen" ? 1 : 0, blend);
+    nod = mix(nod, state === "nod" ? 1 : 0, blend);
+    shrug = mix(shrug, state === "shrug" ? 1 : 0, blend);
     // Keep the wake-up stages in order, but get to our feet before the row slides away.
     const motion = idle(t, identity, state === "idle", reset, running ? dt * 9 : dt);
     const { squat, sit, brace, curl, sleep, stretch, sip, phase } = motion;
@@ -457,10 +468,15 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     body.rotation.set(
       0.27 * (squat - sit) + 0.26 * sprint,
       0.14 * pump,
-      standing * (sway + motion.lean) + sleepSide * roll + 0.06 * pump,
+      standing * (sway + motion.lean) +
+        sleepSide * roll +
+        0.06 * pump -
+        toward * listen * (0.25 + 0.012 * sin(time * 2.1)),
       "ZXY",
     );
-    head.position.y = 48 + sleep * 0.6 * sin(time * 2.3);
+    const nodding = nod * (pulse(age, 0.02, 0.32, 0.15) + 0.8 * pulse(age, 0.32, 0.62, 0.15));
+    const shoulders = shrug * (1 + 0.35 * pulse(age, 0, 0.46, 0.2));
+    head.position.y = 48 + sleep * 0.6 * sin(time * 2.3) - 2.2 * shoulders - 1.6 * nodding;
     head.rotation.set(
       -0.2 -
         0.19 * ready +
@@ -472,15 +488,23 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         motion.pitch -
         0.55 * stretch +
         0.38 * toss -
-        0.2 * sprint,
+        0.2 * sprint +
+        0.46 * nodding +
+        0.05 * listen +
+        0.08 * shrug,
       (0.22 * energy * sin(2.57 * time) + walk * 0.18) *
         (1 - look - done - sprint) *
-        (1 - motion.hold) +
+        (1 - motion.hold) *
+        (1 - 0.82 * max(listen, nod, shrug)) +
         motion.yaw -
         0.18 * run * standing +
         // Look where the arm points, then back to the reader.
         present * (0.34 - 0.92 * go(age, 0.95, 1.3)),
-      0.052 * energy * cos(time * 2.3) + 0.075 * look - sleepSide * 0.13 * curl,
+      0.052 * energy * cos(time * 2.3) +
+        0.075 * look -
+        sleepSide * 0.13 * curl -
+        toward * 0.14 * listen +
+        toward * 0.17 * shrug,
     );
     shadow.scale.set(91 + curl * 41, 62 + sit * 14, 1);
     contact.scale.set(47 + sit * 22 + curl * 33, 29 + sit * 27, 1);
@@ -553,6 +577,17 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         else target.copy(key);
       }
       let length = 1;
+      // Cup the ear on the speaker's side; the buddy swings round behind to stay out of the way.
+      const cupping = sign === toward ? listen * standing : 0;
+      if (cupping > 0.001) {
+        const ear = Math.sqrt(cupping);
+        if (weight) target.multiplyScalar(1 - ear);
+        else target.set(0, 0, 0);
+        target.x += sign * 31.5 * ear;
+        target.y += 43 * ear;
+        target.z += 2 * ear;
+        weight = max(weight, cupping);
+      }
       if (weight) {
         target.sub(arm.position);
         const yz = Math.hypot(target.y, target.z);
@@ -580,6 +615,11 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         reach = mix(reach, -1.72 - 0.2 * beat, present);
         length = mix(length, 1.12 + 0.06 * beat, present);
       }
+      if (shrug > 0.001) {
+        twist = mix(twist, sign * (1.06 + 0.1 * (shoulders - shrug)), shrug);
+        reach = mix(reach, -0.74, shrug);
+      }
+      arm.position.y = 19 + 3.4 * shoulders;
       arm.rotation.set(reach, 0, twist);
       arm.scale.y = length;
       hand.scale.y = 5.7 / length;
@@ -600,13 +640,13 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
       eye.visible = sleep < 0.28 && stretch < 0.6 && sip < 0.8;
       eye.scale.y = blink * (1 + 0.1 * look);
       closed.visible = !eye.visible;
-      brow.position.y = 5.8 + 2 * look + talk * 1.1;
-      brow.rotation.z = sign * (0.08 - 0.28 * look);
+      brow.position.y = 5.8 + 2 * look + talk * 1.1 + 1.5 * listen + 2.1 * shrug;
+      brow.rotation.z = sign * (0.08 - 0.28 * look - 0.3 * shrug);
     }
     smile.visible = sleep < 0.35 && stretch < 0.4 && talk < 0.35 && look < 0.4;
     mouth.visible = !smile.visible;
     if (mouth.visible) mouth.scale.y = 1.2 + 1.5 * stretch + talk * (2 + 1.5 * sin(t * 22));
-    buddy?.(time, look + wave, talk, walk, hop, run, present);
+    buddy?.(time, look + wave, talk, walk, hop, run || toward * 0.94 * listen, present);
     return sleep;
   }
 

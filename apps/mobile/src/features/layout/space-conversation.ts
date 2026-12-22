@@ -7,7 +7,7 @@ export const SpaceListContext = createContext<{
   readonly setShown: (shown: boolean) => void;
 } | null>(null);
 
-export const SpaceConversationContext = createContext<{
+interface SpaceConversationFocus {
   readonly key: string;
   readonly threadId: string;
   readonly visible: boolean;
@@ -16,4 +16,9 @@ export const SpaceConversationContext = createContext<{
   readonly calloutBefore: boolean;
   readonly keyboardInset: number;
   readonly layout: SpaceFocusLayout;
-} | null>(null);
+}
+
+export const SpaceConversationContext = createContext<SpaceConversationFocus | null>(null);
+
+/** A hire being spoken over Chats. Only the scene turns to it; the list keeps its bars and rail. */
+export const SpaceHireContext = createContext<SpaceConversationFocus | null>(null);
