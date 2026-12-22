@@ -99,7 +99,8 @@ import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
-import { desktopLabsEnabled, LabAnchor } from "~/components/labs/DesktopLab";
+import { desktopLabsEnabled } from "~/components/labs/DesktopLab";
+import { LabRow } from "~/components/labs/LabCrew";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
   AlarmClockFilledIcon,
@@ -1161,10 +1162,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isWokeStatus = topStatus?.icon === "woke";
   const hasLab = desktopLabsEnabled && !props.preview && variantAction === "settle";
   const lab = hasLab ? (
-    <LabAnchor
-      role="row"
+    <LabRow
       threadRef={threadRef}
       state={topStatus ? LAB_STATES[topStatus.icon] : "idle"}
+      hasCrew={variant === "card" && (thread.runningSubagentCount ?? 0) > 0}
+      isActive={props.isActive}
+      isOpen={props.isRouteThread}
       className={
         variant === "card"
           ? "-my-1.75 w-[clamp(3rem,29cqw,7rem)] min-w-8 self-stretch"

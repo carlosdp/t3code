@@ -653,10 +653,11 @@ const reopenedRemoteTasksAtomFamily = Atom.family((key: string) => {
 });
 
 /** Remote tasks that finished but whose thread on a connected environment is at work again. */
+export const reopenedRemoteTasksAtom = (ref: ScopedThreadRef) =>
+  reopenedRemoteTasksAtomFamily(threadKey(ref));
+
 export function useReopenedRemoteTasks(ref: ScopedThreadRef | null): ReadonlySet<NodeId> {
-  return useAtomValue(
-    ref === null ? EMPTY_NODE_ID_SET_ATOM : reopenedRemoteTasksAtomFamily(threadKey(ref)),
-  );
+  return useAtomValue(ref === null ? EMPTY_NODE_ID_SET_ATOM : reopenedRemoteTasksAtom(ref));
 }
 
 interface SubagentChild {

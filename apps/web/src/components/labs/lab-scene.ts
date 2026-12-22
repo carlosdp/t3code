@@ -1,6 +1,6 @@
-import { depth, go, mix, node } from "@t3tools/space/geometry";
+import { depth, go, mix, node, pi } from "@t3tools/space/geometry";
 import { makeLab } from "@t3tools/space/lab";
-import { makeScientist } from "@t3tools/space/scientist";
+import { makeFolder, makeScientist } from "@t3tools/space/scientist";
 import { makeStage } from "@t3tools/space/space-stage";
 import { teams } from "@t3tools/space/teams";
 import { makeWorkstation } from "@t3tools/space/workstation";
@@ -8,8 +8,21 @@ import { makeWorkstation } from "@t3tools/space/workstation";
 export type LabSlot = {
   key: string;
   avatar: number;
-  role: "row" | "hero";
+  /** A white-coat helper. `avatar` then counts twelve people per team instead of six. */
+  helper: boolean;
+  /** `row` is a sidebar lab, `hero` the agent you talk to, `crew` the others in its room. */
+  role: "row" | "hero" | "crew";
   state: "working" | "attention" | "done" | "idle" | "ready";
+  /** Where in the room a crew member stands. It walks when this changes and only shifts on a resize. */
+  spot: string;
+  /** Which way a crew member faces while it works. */
+  turn: number;
+  /** Whether a sidebar lab has its machine out. A lead with a crew has people there instead. */
+  rig: boolean;
+  /** Holds a folder of results. Letting go hands it to the hero. */
+  carrying: boolean;
+  /** The edge of the room that crew members come and go through. */
+  door: number;
   x: number;
   y: number;
   width: number;
@@ -26,12 +39,19 @@ type ActorEntry = {
 };
 type SlotSnap = {
   present: boolean;
+  role: LabSlot["role"];
   state: LabSlot["state"];
+  spot: string;
+  turn: number;
+  rig: boolean;
+  carrying: boolean;
+  door: number;
   x: number;
   y: number;
   width: number;
   height: number;
 };
+type Gift = { folder: Group; from: { x: number; y: number; z: number }; start: number };
 type Walk = {
   lastFrame: number;
   elapsed: number;
@@ -46,8 +66,25 @@ const MAX_POOL_SIZE = 48;
 const SHRINK_DELAY_SECONDS = 2;
 const IDLE_INTERVAL_MS = 32;
 
-function setFeet(box: Pick<LabSlot, "x" | "y" | "width" | "height">, hero: boolean, out: Spot) {
-  const { x, y, width, height } = box;
+/** With the sidebar away the crew's door is the window's edge, so they walk clean out of view. */
+const WINDOW_EDGE_PX = 8;
+const GIFT_SECONDS = 0.55;
+const GIFT_REST_SECONDS = 0.7;
+
+function setFeet(
+  box: Pick<LabSlot, "role" | "x" | "y" | "width" | "height">,
+  helper: boolean,
+  out: Spot,
+) {
+  const { role, x, y, width, height } = box;
+  if (role === "crew" || (helper && role === "row")) {
+    // The lead is taller than its helpers. Fit both under the same label.
+    out.x = x + width * 0.5;
+    out.y = y + height * 0.78;
+    out.scale = (height / 83) * (helper ? 1 : 0.84);
+    return;
+  }
+  const hero = role === "hero";
   const scale = hero ? Math.min(width / 131, height / 125) : Math.min(width / 194, height / 125);
   out.x = x + width * (hero ? 0.5 : 0.665);
   out.y = y + height * 0.5 + 32 * scale;
@@ -61,14 +98,33 @@ function copySpot(dst: Spot, src: Spot) {
 }
 
 function emptySnap(): SlotSnap {
-  return { present: false, state: "idle", x: 0, y: 0, width: 0, height: 0 };
+  return {
+    present: false,
+    role: "row",
+    state: "idle",
+    spot: "",
+    turn: 0,
+    rig: false,
+    carrying: false,
+    door: 0,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
 }
 
 function matchesSnap(snap: SlotSnap, slot: LabSlot | undefined) {
   if (!slot) return !snap.present;
   return (
     snap.present &&
+    snap.role === slot.role &&
     snap.state === slot.state &&
+    snap.spot === slot.spot &&
+    snap.turn === slot.turn &&
+    snap.rig === slot.rig &&
+    snap.carrying === slot.carrying &&
+    snap.door === slot.door &&
     snap.x === slot.x &&
     snap.y === slot.y &&
     snap.width === slot.width &&
@@ -82,7 +138,13 @@ function writeSnap(snap: SlotSnap, slot: LabSlot | undefined) {
     return;
   }
   snap.present = true;
+  snap.role = slot.role;
   snap.state = slot.state;
+  snap.spot = slot.spot;
+  snap.turn = slot.turn;
+  snap.rig = slot.rig;
+  snap.carrying = slot.carrying;
+  snap.door = slot.door;
   snap.x = slot.x;
   snap.y = slot.y;
   snap.width = slot.width;
@@ -153,6 +215,7 @@ type Lab = {
   actorEntry: ActorEntry;
   seed: number;
   avatar: number;
+  helper: boolean;
   teamIndex: number;
   face: number;
   actorKey: number;
@@ -162,6 +225,12 @@ type Lab = {
   nextRow: LabSlot | undefined;
   nextHero: LabSlot | undefined;
   role: LabSlot["role"] | null;
+  spot: string;
+  door: number;
+  carrying: boolean;
+  gift: Gift | null;
+  /** When a helper last put a folder in this scientist's hands, and from which side. */
+  thanks: { start: number; facing: number } | null;
   fresh: boolean;
   poseReset: boolean;
   position: Spot;
@@ -175,10 +244,11 @@ function place(
   now: number,
   reduced: boolean,
   acquireRig: (teamIndex: number, variant: number, root: Group) => Rig,
+  entrance: number,
 ) {
   const row = lab.row.present ? lab.row : undefined;
   const hero = lab.hero.present ? lab.hero : undefined;
-  if (row) {
+  if (row?.rig) {
     const rig = lab.rig ?? (lab.rig = acquireRig(lab.teamIndex, lab.seed & 3, lab.root));
     const scale = Math.min(row.width / 455, row.height / 248);
     rig.equipment.visible = true;
@@ -197,20 +267,39 @@ function place(
     hero && lab.role === "hero" && (lab.state === "ready") !== (hero.state === "ready");
   if (slot) {
     lab.state = slot.state;
-    setFeet(slot, !!hero, lab.target);
+    setFeet(slot, lab.helper, lab.target);
   } else if (lab.role) {
     // The row scrolled out of view. Let its scientist recede at the divider.
-    lab.target.x = lab.position.x - lab.position.scale * 90;
-    lab.target.y = lab.position.y;
-    lab.target.scale = 0.02;
+    const { x, y, scale } = lab.position;
+    const outside = lab.role === "crew" && lab.door <= WINDOW_EDGE_PX;
+    lab.target.x = outside ? scale * -45 : lab.role === "crew" ? lab.door : x - scale * 90;
+    lab.target.y = y;
+    lab.target.scale = outside ? scale : 0.02;
   }
-  if (lab.fresh && row) setFeet(row, false, lab.position);
+  const crew = hero?.role === "crew" ? hero : undefined;
+  const entering = lab.fresh && !row && crew !== undefined && entrance >= 0;
+  if (lab.fresh && row) setFeet(row, lab.helper, lab.position);
+  if (entering) {
+    const outside = crew.door <= WINDOW_EDGE_PX;
+    lab.position.x = outside ? lab.target.scale * -45 : crew.door;
+    lab.position.scale = outside ? lab.target.scale : 0.02;
+  }
+  const changingSpot = crew !== undefined && lab.role === "crew" && lab.spot !== crew.spot;
+  const nextRole = hero?.role ?? (row ? "row" : null);
   const target = lab.target;
   if (reduced) {
     lab.walk = null;
-  } else if (changingDraft || ((lab.role === "hero") !== !!hero && (!lab.fresh || row))) {
+  } else if (
+    changingDraft ||
+    changingSpot ||
+    entering ||
+    (lab.role !== nextRole && (!lab.fresh || row))
+  ) {
     const distance = Math.hypot(target.x - lab.position.x, target.y - lab.position.y);
-    const duration = Math.min(0.88, 0.28 + distance / 840);
+    const duration =
+      crew || (lab.role === "crew" && !hero)
+        ? Math.min(1.1, 0.5 + distance / 560)
+        : Math.min(0.88, 0.28 + distance / 840);
     if (lab.walk) {
       copySpot(lab.walk.from, lab.position);
       lab.walk.lastFrame = now;
@@ -221,15 +310,18 @@ function place(
     } else {
       lab.walk = {
         lastFrame: now,
-        elapsed: 0,
+        // Several helpers arrive one after another, not as a clump.
+        elapsed: entering ? -0.16 * entrance : 0,
         duration,
         from: { x: lab.position.x, y: lab.position.y, scale: lab.position.scale },
         previous: 0,
-        leaveDesk: !changingDraft,
+        leaveDesk: !changingDraft && !entering,
       };
     }
   }
-  lab.role = hero ? "hero" : row ? "row" : null;
+  lab.role = nextRole;
+  lab.spot = crew?.spot ?? "";
+  if (crew) lab.door = crew.door;
   lab.fresh = false;
   if (!lab.walk) copySpot(lab.position, target);
 }
@@ -240,7 +332,16 @@ function animate(lab: Lab, now: number, reduced: boolean) {
   const time = reduced ? 0 : now;
   if (row.present && lab.rig) lab.rig.lab.update(time + (seed % 317) / 17);
   let run = false;
-  let facing = state === "ready" ? 0.055 : state === "attention" || state === "done" ? 0 : -0.45;
+  const crew = hero.present && hero.role === "crew";
+  const turn = crew ? hero.turn : -0.45;
+  let facing =
+    crew && state === "ready"
+      ? turn
+      : state === "ready"
+        ? 0.055
+        : state === "attention" || state === "done"
+          ? 0
+          : turn;
   let deskScale = state === "working" ? 1 : 0;
   if (walk) {
     // The first message can mount the whole timeline between two frames. Don't skip the walk.
@@ -285,18 +386,28 @@ function animate(lab: Lab, now: number, reduced: boolean) {
   }
   actor.site.position.set(position.x, 0, position.y / depth);
   actor.site.scale.setScalar(position.scale);
-  actor.pose(time, run ? "run" : state, facing, seed, lab.poseReset || reduced, lab.stride);
+  let pose: Parameters<typeof actor.pose>[1] = run ? "run" : state;
+  if (lab.thanks && !run) {
+    const since = now - lab.thanks.start;
+    if (since > GIFT_SECONDS + 0.9) lab.thanks = null;
+    else {
+      facing = lab.thanks.facing;
+      if (since > GIFT_SECONDS * 0.6) pose = "talk";
+    }
+  }
+  const carrying = crew && hero.carrying;
+  actor.pose(time, pose, facing, seed, lab.poseReset || reduced, lab.stride, carrying);
   lab.poseReset = false;
   if (deskScale > 0.001) {
     let desk = actorEntry.desk;
     if (!desk) {
       desk = makeWorkstation(lab.root, teams[lab.teamIndex]!, lab.face);
-      desk.rotation.y = -0.45;
       actorEntry.desk = desk;
     } else if (desk.parent !== lab.root) {
       lab.root.add(desk);
     }
     desk.visible = true;
+    desk.rotation.y = turn;
     const anchor = walk && run ? walk.from : position;
     desk.position.set(anchor.x, 0, anchor.y / depth);
     desk.scale.setScalar(anchor.scale * actor.size * deskScale);
@@ -323,6 +434,7 @@ export function createLabScene(canvas: HTMLCanvasElement) {
   let dirty = false;
   let hasDrawnContent = false;
   let disposed = false;
+  let started = false;
   let frame = 0;
   let timer = 0;
 
@@ -338,10 +450,12 @@ export function createLabScene(canvas: HTMLCanvasElement) {
 
   function createLab(slot: LabSlot): Lab {
     const seed = hashKey(slot.key);
-    const rawTeam = Math.floor(slot.avatar / 6);
+    const { helper } = slot;
+    const people = helper ? 12 : 6;
+    const rawTeam = Math.floor(slot.avatar / people);
     const teamIndex = rawTeam >= 0 && rawTeam < teams.length ? rawTeam : 0;
-    const face = slot.avatar % 6;
-    const actorKey = teamIndex * 6 + (Math.abs(Math.trunc(face)) % 6 || 0);
+    const face = slot.avatar % people;
+    const actorKey = (teamIndex * 12 + (Math.abs(Math.trunc(face)) % 12 || 0)) * 2 + Number(helper);
     const root = node(stage.world);
     // Prefer the previous entry for this key so a briefly dropped row keeps its pose continuity.
     const cached = actorPool.take(actorKey, (entry) => entry.key === slot.key);
@@ -354,20 +468,21 @@ export function createLabScene(canvas: HTMLCanvasElement) {
       actorEntry = cached;
     } else {
       actorEntry = {
-        actor: makeScientist(root, teams[teamIndex]!, face, true),
+        actor: makeScientist(root, teams[teamIndex]!, face, !helper),
         desk: undefined,
         key: slot.key,
       };
       poseReset = true;
     }
     const position: Spot = { x: 0, y: 0, scale: 0 };
-    setFeet(slot, slot.role === "hero", position);
+    setFeet(slot, helper, position);
     return {
       root,
       rig: undefined,
       actorEntry,
       seed,
       avatar: slot.avatar,
+      helper,
       teamIndex,
       face,
       actorKey,
@@ -377,6 +492,11 @@ export function createLabScene(canvas: HTMLCanvasElement) {
       nextRow: undefined,
       nextHero: undefined,
       role: "row",
+      spot: "",
+      door: slot.door,
+      carrying: false,
+      gift: null,
+      thanks: null,
       fresh: true,
       poseReset,
       position,
@@ -390,10 +510,61 @@ export function createLabScene(canvas: HTMLCanvasElement) {
     labs.delete(key);
     lab.root.removeFromParent();
     lab.root.clear();
+    lab.gift = null;
     if (lab.rig) rigPool.put(lab.teamIndex * 4 + (lab.seed & 3), lab.rig);
     if (lab.actorEntry.desk) lab.actorEntry.desk.visible = false;
     if (forgetOwner || lab.poseReset) lab.actorEntry.key = undefined;
     actorPool.put(lab.actorKey, lab.actorEntry);
+  }
+
+  /** The helper's folder leaves its hands and lands on the desk of the agent it works for. */
+  function give(lab: Lab, now: number) {
+    const hero = [...labs.values()].find((other) => other.role === "hero");
+    if (!hero) return;
+    const { position } = lab;
+    const reach = 21 * position.scale * lab.actorEntry.actor.size;
+    const facing = lab.actorEntry.actor.facing();
+    const folder = makeFolder(lab.root);
+    folder.scale.setScalar(position.scale * lab.actorEntry.actor.size);
+    lab.gift = {
+      folder,
+      from: {
+        x: position.x + Math.sin(facing) * reach,
+        y: 32 * position.scale * lab.actorEntry.actor.size,
+        z: position.y / depth + Math.cos(facing) * reach,
+      },
+      start: now,
+    };
+    hero.thanks = { start: now, facing: hero.position.x > position.x ? -0.95 : 0.95 };
+  }
+
+  function carryGift(lab: Lab, now: number) {
+    const { gift } = lab;
+    if (!gift) return;
+    const hero = [...labs.values()].find((other) => other.role === "hero");
+    const age = now - gift.start;
+    if (!hero || age > GIFT_SECONDS + GIFT_REST_SECONDS + 0.3) {
+      gift.folder.removeFromParent();
+      lab.gift = null;
+      return;
+    }
+    const p = go(age, 0, GIFT_SECONDS);
+    const size = hero.position.scale * hero.actorEntry.actor.size;
+    // Down on the open side of the desk, clear of the keyboard and the monitor.
+    const x = hero.position.x + size * -4;
+    const y = 27.5 * size;
+    const z = hero.position.y / depth + size * 25;
+    gift.folder.position.set(
+      mix(gift.from.x, x, p),
+      mix(gift.from.y, y, p) + Math.sin(pi * p) * 20 * size,
+      mix(gift.from.z, z, p),
+    );
+    gift.folder.rotation.set(mix(-0.28, -pi / 2, p), 0, 0.3 * p);
+    gift.folder.scale.setScalar(
+      size *
+        mix(0.9, 1, p) *
+        (1 - go(age, GIFT_SECONDS + GIFT_REST_SECONDS, GIFT_SECONDS + GIFT_REST_SECONDS + 0.3)),
+    );
   }
 
   function applySize(now: number, moving: boolean) {
@@ -456,7 +627,8 @@ export function createLabScene(canvas: HTMLCanvasElement) {
     let moving = false;
     for (const [key, lab] of labs) {
       animate(lab, now, reduced);
-      if (lab.walk) moving = true;
+      carryGift(lab, now);
+      if (lab.walk || lab.gift) moving = true;
       else if (!lab.hero.present && !lab.row.present) {
         releaseLab(key, lab, false);
       }
@@ -493,13 +665,15 @@ export function createLabScene(canvas: HTMLCanvasElement) {
     pending.length = 0;
     let right = 0;
     let hasHero = false;
+    // A shrinking window drops the crew's back rows. They have no floor left to walk out on.
+    const resizing = view.innerHeight !== height || view.innerWidth < width;
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i]!;
       if (slot.width <= 0 || slot.height <= 0) continue;
-      if (slot.role === "hero") hasHero = true;
+      if (slot.role !== "row") hasHero = true;
       right = Math.max(right, slot.x + slot.width);
       const lab = labs.get(slot.key);
-      if (lab && lab.avatar === slot.avatar) {
+      if (lab && lab.avatar === slot.avatar && lab.helper === slot.helper) {
         if (slot.role === "row") lab.nextRow = slot;
         else lab.nextHero = slot;
       } else {
@@ -528,7 +702,14 @@ export function createLabScene(canvas: HTMLCanvasElement) {
       const nextHero = lab.nextHero;
       lab.nextRow = undefined;
       lab.nextHero = undefined;
-      if (!nextRow && !nextHero && (reduced || !hasHero || (lab.role !== "hero" && !lab.walk))) {
+      if (
+        !nextRow &&
+        !nextHero &&
+        (reduced ||
+          !hasHero ||
+          (lab.role === "crew" && resizing) ||
+          (lab.role !== "hero" && lab.role !== "crew" && !lab.walk))
+      ) {
         releaseLab(key, lab, false);
         changed = true;
         continue;
@@ -536,17 +717,21 @@ export function createLabScene(canvas: HTMLCanvasElement) {
       if (!matchesSnap(lab.row, nextRow) || !matchesSnap(lab.hero, nextHero) || motionChanged) {
         writeSnap(lab.row, nextRow);
         writeSnap(lab.hero, nextHero);
-        place(lab, now, reduced, acquireRig);
+        place(lab, now, reduced, acquireRig, -1);
+        const carrying = lab.hero.present && lab.hero.carrying;
+        if (lab.carrying && !carrying && lab.hero.present && !reduced) give(lab, now);
+        lab.carrying = carrying;
         changed = true;
       }
       includeBounds(lab);
     }
     if (pending.length) {
       changed = true;
+      let entrance = 0;
       for (let i = 0; i < pending.length; i++) {
         const slot = pending[i]!;
         let lab = labs.get(slot.key);
-        if (!lab || lab.avatar !== slot.avatar) {
+        if (!lab || lab.avatar !== slot.avatar || lab.helper !== slot.helper) {
           if (lab) releaseLab(slot.key, lab, true);
           lab = createLab(slot);
           labs.set(slot.key, lab);
@@ -561,11 +746,14 @@ export function createLabScene(canvas: HTMLCanvasElement) {
         writeSnap(lab.hero, lab.nextHero);
         lab.nextRow = undefined;
         lab.nextHero = undefined;
-        place(lab, now, reduced, acquireRig);
+        // Nobody walks in on the first frame: the room was already full when the window opened.
+        const enters = started && lab.hero.role === "crew" && lab.hero.present && !lab.row.present;
+        place(lab, now, reduced, acquireRig, enters ? entrance++ : -1);
         includeBounds(lab);
       }
       pending.length = 0;
     }
+    started ||= hasHero;
     staticRight = nextStaticRight;
     walkRight = nextWalkRight;
     const resized = labs.size > 0 || width > 0 ? applySize(now, hasWalk) : false;

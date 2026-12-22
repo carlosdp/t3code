@@ -41,12 +41,9 @@ const LAYOUT_TRANSITIONS = new Set([
   "translate",
 ]);
 
-type Anchor = {
-  key: string;
-  avatar: number;
-  role: LabSlot["role"];
-  state: LabSlot["state"];
-};
+type Anchor = Omit<LabSlot, "door" | "x" | "y" | "width" | "height">;
+/** Who stands in a lab, when it is not the lead its thread id picks. */
+export type LabCast = Pick<LabSlot, "avatar" | "helper">;
 
 type RowEntry = {
   viewport: HTMLElement | null;
@@ -75,8 +72,14 @@ function sameSlots(previous: readonly LabSlot[] | null, next: readonly LabSlot[]
     if (
       a.key !== b.key ||
       a.avatar !== b.avatar ||
+      a.helper !== b.helper ||
       a.role !== b.role ||
       a.state !== b.state ||
+      a.spot !== b.spot ||
+      a.turn !== b.turn ||
+      a.rig !== b.rig ||
+      a.carrying !== b.carrying ||
+      a.door !== b.door ||
       a.x !== b.x ||
       a.y !== b.y ||
       a.width !== b.width ||
@@ -116,17 +119,28 @@ export function LabAnchor({
   threadRef,
   role,
   state = "idle",
+  cast,
+  spot = "",
+  turn = 0,
+  rig = true,
+  carrying = false,
   className,
 }: {
   threadRef: ScopedThreadRef;
   role: LabSlot["role"];
   state?: LabSlot["state"];
+  cast?: LabCast | null;
+  spot?: string;
+  turn?: number;
+  rig?: boolean;
+  carrying?: boolean;
   className?: string;
 }) {
   const registry = use(LabContext);
   const elementRef = useRef<HTMLSpanElement>(null);
   const key = scopedThreadKey(threadRef);
-  const avatar = leadAvatar(threadRef.threadId);
+  const avatar = cast?.avatar ?? leadAvatar(threadRef.threadId);
+  const helper = cast?.helper ?? false;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep observation tied to the DOM node through identity and status changes.
   useLayoutEffect(() => {
     const element = elementRef.current;
@@ -141,11 +155,11 @@ export function LabAnchor({
     const element = elementRef.current;
     if (!registry || !element) return;
     const existing = registry.anchors.has(element);
-    const anchor = { key, avatar, role, state };
+    const anchor = { key, avatar, helper, role, state, spot, turn, rig, carrying };
     registry.anchors.set(element, anchor);
     if (existing) registry.listener?.update(element, anchor);
     else registry.listener?.add(element, anchor);
-  }, [registry, key, avatar, role, state]);
+  }, [registry, key, avatar, helper, role, state, spot, turn, rig, carrying]);
   return (
     <span
       ref={elementRef}
@@ -456,16 +470,30 @@ function observeLabs(canvas: HTMLCanvasElement, registry: LabRegistry) {
         }
         const rect = element.getBoundingClientRect();
         if (!intersects(rect, clipLeft, clipTop, clipRight, clipBottom)) continue;
-        slots.push({ ...anchor, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+        slots.push({
+          ...anchor,
+          door: 0,
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+        });
       }
     }
 
-    for (const element of heroes.keys()) {
+    for (const [element, container] of heroes) {
       const anchor = anchors.get(element);
       if (!anchor) continue;
       const rect = element.getBoundingClientRect();
       if (!intersects(rect, 0, 0, viewWidth, viewHeight)) continue;
-      slots.push({ ...anchor, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+      slots.push({
+        ...anchor,
+        door: anchor.role === "crew" && container ? container.getBoundingClientRect().left : 0,
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+      });
     }
 
     // Clip scrolled rows beneath the sidebar header and footer, leaving the walk across the divider open.
@@ -525,7 +553,7 @@ function observeLabs(canvas: HTMLCanvasElement, registry: LabRegistry) {
   }
 
   function add(element: HTMLElement, anchor: Anchor) {
-    if (anchor.role === "hero") {
+    if (anchor.role !== "row") {
       const container =
         element.closest<HTMLElement>("[data-honey-conversation]") ?? element.parentElement;
       heroes.set(element, container);
@@ -561,11 +589,11 @@ function observeLabs(canvas: HTMLCanvasElement, registry: LabRegistry) {
   }
 
   function update(element: HTMLElement, anchor: Anchor) {
-    if (anchor.role === "hero" || visibleRows.has(element)) schedule();
+    if (anchor.role !== "row" || visibleRows.has(element)) schedule();
   }
 
   function remove(element: HTMLElement, role: LabSlot["role"]) {
-    if (role === "hero") {
+    if (role !== "row") {
       const container = heroes.get(element);
       if (!heroes.delete(element)) return;
       unobserveSize(element);

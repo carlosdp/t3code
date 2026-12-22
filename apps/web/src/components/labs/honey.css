@@ -10,6 +10,7 @@
 [data-honey-conversation] {
   --honey-thought: #fffdf6;
   --honey-ink: #50321f;
+  --honey-label: light-dark(#58351e, #fff2de);
   --honey-alert: #bc5726;
   --honey-check: #278466;
   --honey-working: #ae7123;
@@ -49,6 +50,31 @@
   [data-honey-thought] {
     transform-origin: 50% 100%;
     animation: honey-thought-arrive 230ms cubic-bezier(0.18, 0.9, 0.3, 1.24) 640ms backwards;
+  }
+
+  /* With a crew, two people first walk past each other where the bubble goes. */
+  [data-honey-thought][data-honey-crew] {
+    animation-delay: 1150ms;
+  }
+
+  /* The helper beside the lead is already there when it speaks. */
+  [data-honey-result] {
+    transform-origin: 14% 100%;
+    animation: honey-thought-arrive 230ms cubic-bezier(0.18, 0.9, 0.3, 1.24) backwards;
+  }
+
+  [data-honey-result="right"] {
+    transform-origin: 86% 100%;
+  }
+
+  [data-honey-label] {
+    animation: honey-label-arrive 240ms ease-out backwards;
+  }
+}
+
+@keyframes honey-label-arrive {
+  from {
+    opacity: 0;
   }
 }
 

@@ -1,13 +1,24 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { useNavigate } from "@tanstack/react-router";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { T } from "gt-react";
 import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { BackgroundThreadContext, HiddenThreadContext } from "../chat/backgroundThread";
 import { LabAnchor } from "./DesktopLab";
-import { LabThought, labPose, useLabStatus } from "./LabThought";
+import {
+  LabCrewLane,
+  LabCrewStrip,
+  resolveLaneRoom,
+  resolveStripRoom,
+  useHandOvers,
+} from "./LabCrew";
+import { crewRoomAtom, labCrewAtom } from "./crew";
+import { LabResult, LabThought, labPose, useLabStatus } from "./LabThought";
 import "./honey.css";
 
 type PaneLayout = "collapsed" | "compact" | "stacked" | "hero" | "full";
@@ -16,8 +27,16 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const HERO_MIN_WIDTH = 640;
 const HERO_MIN_HEIGHT = 200;
 const THOUGHT_MIN_HEIGHT = 360;
+const STRIP_MIN_HEIGHT = 420;
 const INITIAL_PANE_LAYOUT: PaneLayout =
   typeof ResizeObserver === "undefined" ? "full" : "collapsed";
+
+function resolveCrewRoom(width: number, height: number) {
+  if (width >= HERO_MIN_WIDTH && height >= THOUGHT_MIN_HEIGHT) {
+    return resolveLaneRoom(width, height);
+  }
+  return width < HERO_MIN_WIDTH && height >= STRIP_MIN_HEIGHT ? resolveStripRoom(width) : "0x0x0";
+}
 
 function resolvePaneLayout(width: number, height: number): PaneLayout {
   if (width <= 0 || height <= 0) return "collapsed";
@@ -41,6 +60,12 @@ export function HoneyConversation({
   const panel = useRef<HTMLDivElement>(null);
   const displayedKey = useRef<string | null>(null);
   const [layout, setLayout] = useState<PaneLayout>(INITIAL_PANE_LAYOUT);
+  const setCrewRoom = useAtomSet(crewRoomAtom);
+  const navigate = useNavigate();
+  // The open conversation changes places with its helper, so this never opens a side panel.
+  const openThread = (ref: ScopedThreadRef) => {
+    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+  };
 
   const threadKey = threadRef ? scopedThreadKey(threadRef) : null;
   const active = threadKey !== null && !background && !hidden;
@@ -58,8 +83,9 @@ export function HoneyConversation({
       const width = box ? box.inlineSize : entry.contentRect.width;
       const height = box ? box.blockSize : entry.contentRect.height;
       setLayout(resolvePaneLayout(width, height));
+      setCrewRoom(resolveCrewRoom(width, height));
     });
-  }, [active]);
+  }, [active, setCrewRoom]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Animate the existing panel once per visible thread switch without remounting its editor or scroll container.
   useLayoutEffect(() => {
@@ -97,6 +123,7 @@ export function HoneyConversation({
         threadKey !== null && "[container:honey_/_size]",
         hiring && "justify-center",
         stacked && "flex-col",
+        "has-data-lab-crew-strip:flex-col",
       )}
     >
       {threadKey !== null && (
@@ -142,9 +169,13 @@ export function HoneyConversation({
                 threadRef={threadRef}
                 threadKey={threadKey}
                 showThought={paneLayout === "full"}
+                onOpenThread={openThread}
               />
             ))}
         </div>
+      )}
+      {visible && !hiring && threadRef && !showHero && (
+        <ConversationStrip threadRef={threadRef} onOpenThread={openThread} />
       )}
       <div
         ref={panel}
@@ -187,29 +218,68 @@ function ConversationAgent({
   threadRef,
   threadKey,
   showThought,
+  onOpenThread,
 }: {
   threadRef: ScopedThreadRef;
   threadKey: string;
   showThought: boolean;
+  onOpenThread: (ref: ScopedThreadRef) => void;
 }) {
   const status = useLabStatus(threadRef);
+  const crew = useAtomValue(labCrewAtom(threadRef));
+  const crewRoom = useAtomValue(crewRoomAtom);
+  const handOver = useHandOvers(crew);
+  const { helper, phase } = handOver;
   return (
     <>
       {showThought && (
-        <div
-          key={threadKey}
-          data-honey-thought=""
-          className="mx-2 w-[calc(100%-1.25rem)] max-w-44 [@container_honey_(height<360px)]:hidden"
-        >
-          {status !== "idle" && <LabThought threadRef={threadRef} status={status} />}
+        <LabCrewLane crew={crew} room={crewRoom} handOver={handOver} onOpenThread={onOpenThread} />
+      )}
+      {showThought && (
+        <div className="mx-2 grid w-[calc(100%-1.25rem)] max-w-44 items-end *:[grid-area:1/1] [@container_honey_(height<360px)]:hidden">
+          <div
+            key={threadKey}
+            data-honey-thought=""
+            data-honey-crew={
+              crew.wayBack !== null ||
+              crew.members.some((member) => member.state !== "done") ||
+              undefined
+            }
+            className={cn(
+              "transition-opacity duration-200 ease-out",
+              helper !== null && phase !== "pack" && "opacity-0",
+            )}
+          >
+            {status !== "idle" && <LabThought threadRef={threadRef} status={status} />}
+          </div>
+          {helper && phase === "give" && (
+            <div key={helper.key} data-honey-result={crew.openSide}>
+              <LabResult helper={helper} others={handOver.others} side={crew.openSide} />
+            </div>
+          )}
         </div>
       )}
       <LabAnchor
         threadRef={threadRef}
         role="hero"
+        cast={crew.heroCast}
         state={labPose(status)}
         className="relative block size-(--honey-size) shrink-0"
       />
     </>
+  );
+}
+
+function ConversationStrip({
+  threadRef,
+  onOpenThread,
+}: {
+  threadRef: ScopedThreadRef;
+  onOpenThread: (ref: ScopedThreadRef) => void;
+}) {
+  const crew = useAtomValue(labCrewAtom(threadRef));
+  const room = useAtomValue(crewRoomAtom);
+  return room === "0x0x0" ? null : (
+    <LabCrewStrip crew={crew} room={room} onOpenThread={onOpenThread} />
   );
 }

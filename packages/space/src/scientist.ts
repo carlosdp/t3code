@@ -45,7 +45,18 @@ const faces = [
   { skin: 0xffbd87, hair: 0x402633, style: "headset" },
   { skin: 0x9e583c, hair: 0x281d33, style: "curls" },
 ] as const;
-type Face = (typeof faces)[number];
+type Face = { skin: number; hair: number; style: (typeof faces)[number]["style"] };
+
+// Whose coloring each hairstyle takes on a second person, so the two never pass for twins.
+const recasts = [5, 0, 1, 2, 0, 2] as const;
+
+/** The first six people are the leads' faces. The next six wear their hair in other colors. */
+function person(variant: number): Face {
+  const face = faces[variant % faces.length] ?? faces[0];
+  if (variant % (2 * faces.length) < faces.length) return face;
+  const { skin, hair } = faces[recasts[variant % faces.length] ?? 0];
+  return { skin, hair, style: face.style };
+}
 
 function addHair(head: T.Group, { style, hair }: Face, color: number) {
   orb(head, 0, 5, -7, 26.3, 24.2, 20.6, hair);
@@ -234,6 +245,17 @@ function segment(mesh: T.Mesh, start: T.Vector3, end: T.Vector3) {
   mesh.quaternion.setFromUnitVectors(up, direction.normalize());
 }
 
+/** A manila folder with a sheet of results showing, held upright. */
+export function makeFolder(parent: T.Object3D) {
+  const folder = node(parent);
+  box(folder, 0, 1.4, -0.9, 22, 17, 1.2, 0xe99a2c, 0.8);
+  box(folder, -5.5, 10.4, -0.9, 9, 3, 1.2, 0xe99a2c, 0.6);
+  box(folder, 0.8, 2.6, 0.1, 19, 15.6, 0.8, paper, 0.4);
+  box(folder, 0, -0.6, 1.2, 22, 14, 1.2, 0xffc45c, 0.8);
+  box(folder, 0, 0.4, 2, 10, 4, 0.6, paper, 0.3);
+  return folder;
+}
+
 function makeThumbsUp(body: T.Group, skin: number, side: number) {
   const fist = node(body);
   orb(fist, 0, 0, 0, 6, 6, 5.5, skin);
@@ -246,7 +268,7 @@ function makeThumbsUp(body: T.Group, skin: number, side: number) {
 
 export function makeScientist(parent: T.Group, team: Team, seed: number, lead: boolean) {
   const variant = abs(Math.trunc(seed));
-  const face = faces[variant % faces.length] ?? faces[0];
+  const face = person(variant);
   const { skin, hair, style } = face;
   const side = variant % 2 === 0 ? 1 : -1;
   const site = node(parent);
@@ -333,6 +355,8 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
   let lastTime = 0;
   let entered = 0;
   let thumbsUp: T.Group | undefined;
+  let folder: T.Group | undefined;
+  let carry = 0;
   let done = 0;
   let work = 0;
   let look = 0;
@@ -354,6 +378,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     identity = seed,
     recycled = false,
     distance?: number,
+    carrying = false,
   ) {
     const reset = recycled || identity !== lastIdentity || t < lastTime;
     const dt = reset ? 0 : t - lastTime;
@@ -390,6 +415,14 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     if (abs(run) < 0.001) run = 0;
     toss = mix(toss, packing ? pulse(age, 0.35, 1.29, 0.31) : 0, blend);
     wave = mix(wave, packing ? pulse(age, 1.28, 2, 0.26) : 0, blend);
+    carry = mix(carry, carrying ? 1 : 0, blend);
+    if (carry > 0.02) {
+      folder ??= makeFolder(body);
+      folder.visible = true;
+      folder.position.set(0, 14 + 0.5 * sin(t * 3.7), 21);
+      folder.rotation.x = -0.28;
+      folder.scale.setScalar(carry);
+    } else if (folder) folder.visible = false;
     // Keep the wake-up stages in order, but get to our feet before the row slides away.
     const motion = idle(t, identity, state === "idle", reset, running ? dt * 9 : dt);
     const { squat, sit, brace, curl, sleep, stretch, sip, phase } = motion;
@@ -512,6 +545,13 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         if (motion.hold) target.lerp(key, amount / weight);
         else target.copy(key);
       }
+      if (carry > 0.02) {
+        key.set(sign * 11.5, 12, 21);
+        const amount = carry * (1 - weight);
+        weight += amount;
+        if (weight > amount) target.lerp(key, amount / weight);
+        else target.copy(key);
+      }
       let length = 1;
       if (weight) {
         target.sub(arm.position);
@@ -523,7 +563,7 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
         length = mix(1, Math.hypot(target.x, yz) / 19, weight) - 0.53 * fold;
       }
       // Lift the hand opposite the buddy. Keep the thumb upright as the wrist turns.
-      const approval = sign === -buddySide ? done * standing : 0;
+      const approval = sign === -buddySide ? done * standing * (1 - carry) : 0;
       if (approval > 0.001) {
         twist = mix(twist, sign * 0.83, approval);
         reach = mix(
@@ -570,5 +610,5 @@ export function makeScientist(parent: T.Group, team: Team, seed: number, lead: b
     return sleep;
   }
 
-  return { site, head, pose, size };
+  return { site, head, pose, size, facing: () => turn.rotation.y };
 }

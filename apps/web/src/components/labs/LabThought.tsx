@@ -5,13 +5,16 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ReactNode } from "react";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { AlertCircleIcon, CheckIcon, EllipsisIcon } from "lucide-react";
-import { useLabCaption } from "./useLabCaption";
 
 import { cn } from "~/lib/utils";
 import { environmentThreadDetails, environmentThreadShells } from "~/state/threads";
+import { textDirection } from "~/textDirection";
+import type { CrewMember } from "./crew.logic";
+import { useLabCaption } from "./useLabCaption";
 
 type LabStatus = "working" | "attention" | "approval" | "limited" | "failed" | "done" | "idle";
 type ThreadMessages = EnvironmentThreadStructure["projection"]["messages"];
@@ -28,7 +31,7 @@ const EMPTY_THREAD_ATOM = Atom.make<EnvironmentThreadStructure | null>(null).pip
 const thoughtByMessages = new WeakMap<ThreadMessages, string | undefined>();
 const thoughtByMessage = new WeakMap<ThreadMessages[number], string | undefined>();
 
-function selectLabStatus(shell: EnvironmentThreadShell | null): LabStatus {
+export function selectLabStatus(shell: EnvironmentThreadShell | null): LabStatus {
   const status = shell && resolveThreadListRowStatus(shell);
   if (status === "working" || status === "preparing" || status === "waiting") return "working";
   if (status === "approval" || status === "limited" || status === "failed") return status;
@@ -36,7 +39,7 @@ function selectLabStatus(shell: EnvironmentThreadShell | null): LabStatus {
   return status === "ready" && shell?.latestRun?.status === "completed" ? "done" : "idle";
 }
 
-function formatThoughtText(raw: string): string | undefined {
+export function formatThoughtText(raw: string): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw
     .slice(0, 420)
@@ -121,20 +124,78 @@ export function LabThought({
               : done
                 ? gt`Done`
                 : gt`Working…`);
-  const Icon = attention ? AlertCircleIcon : done ? CheckIcon : EllipsisIcon;
+  return (
+    <LabBubble tone={attention ? "attention" : done ? "done" : "working"}>
+      <span className="line-clamp-4 wrap-anywhere">{phrase}</span>
+    </LabBubble>
+  );
+}
 
+/** What a helper says as it hands its work over, for itself and whoever leaves with it. */
+export function LabResult({
+  helper,
+  others,
+  side,
+}: {
+  helper: CrewMember;
+  others: number;
+  side: "left" | "right";
+}) {
+  const gt = useGT();
+  const title = helper.title ?? gt`Subagent`;
+  const result = helper.result ?? gt`Done`;
+  return (
+    <LabBubble tone="done" from={side}>
+      <span dir={textDirection(title)} className="line-clamp-2 text-xs font-medium opacity-75">
+        {title}
+      </span>
+      <span dir={textDirection(result)} className="line-clamp-3 wrap-anywhere">
+        {result}
+      </span>
+      {others > 0 && (
+        <span className="mt-1 block text-xs font-medium opacity-75">
+          {gt`${plural(
+            { count: others },
+            {
+              one: part`${{ count: others }} more finished`,
+              other: part`${{ count: others }} more finished`,
+            },
+          )}`}
+        </span>
+      )}
+    </LabBubble>
+  );
+}
+
+function LabBubble({
+  tone,
+  from = "center",
+  children,
+}: {
+  tone: "attention" | "done" | "working";
+  from?: "left" | "center" | "right";
+  children: ReactNode;
+}) {
+  const Icon = tone === "attention" ? AlertCircleIcon : tone === "done" ? CheckIcon : EllipsisIcon;
   return (
     <div className="relative mx-auto w-fit max-w-full rounded-3xl bg-(--honey-thought) px-4 py-3 text-center text-sm leading-snug font-semibold text-(--honey-ink) shadow-md shadow-black/10">
-      <span className="line-clamp-4 wrap-anywhere">{phrase}</span>
+      {children}
       <span
         aria-hidden
-        className="absolute -bottom-1 left-1/2 size-3 -translate-x-1/2 rotate-45 rounded-xs bg-inherit"
+        className={cn(
+          "absolute -bottom-1 size-3 rotate-45 rounded-xs bg-inherit",
+          from === "center" ? "left-1/2 -translate-x-1/2" : from === "left" ? "left-5" : "right-5",
+        )}
       />
       <span
         aria-hidden
         className={cn(
           "absolute -top-1 -left-1 flex size-6 items-center justify-center rounded-full border-2 border-(--honey-thought) text-white transition-colors duration-200 ease-out motion-reduce:transition-none",
-          attention ? "bg-(--honey-alert)" : done ? "bg-(--honey-check)" : "bg-(--honey-working)",
+          tone === "attention"
+            ? "bg-(--honey-alert)"
+            : tone === "done"
+              ? "bg-(--honey-check)"
+              : "bg-(--honey-working)",
         )}
       >
         <Icon className="size-3.5" strokeWidth={3} />
