@@ -343,7 +343,7 @@ async function forwardToApns(input: {
   readonly request: ApnsRelaySendRequest;
   readonly payloadJson: string;
   readonly forceRefreshJwt: boolean;
-  readonly fetchImpl: typeof fetch;
+  readonly fetchImpl?: typeof fetch;
 }): Promise<ApnsRelayDeliveryResult> {
   const jwt = await signApnsJwt({
     teamId: input.env.APNS_TEAM_ID.trim(),
@@ -356,7 +356,7 @@ async function forwardToApns(input: {
       ? (input.env.APNS_PRODUCTION_AUTHORITY ?? APNS_PRODUCTION_AUTHORITY)
       : (input.env.APNS_SANDBOX_AUTHORITY ?? APNS_SANDBOX_AUTHORITY);
   const url = `${authority.replace(/\/+$/g, "")}/3/device/${encodeURIComponent(input.request.token)}`;
-  const response = await input.fetchImpl(url, {
+  const init: RequestInit = {
     method: "POST",
     headers: {
       authorization: `bearer ${jwt}`,
@@ -366,7 +366,9 @@ async function forwardToApns(input: {
       "content-type": "application/json",
     },
     body: input.payloadJson,
-  });
+  };
+  // oxlint-disable-next-line effecttsgo/global-fetch -- Standalone Cloudflare Worker uses unbound global fetch to avoid workerd Illegal invocation.
+  const response = await (input.fetchImpl ? input.fetchImpl(url, init) : fetch(url, init));
   const rawBody = await response.text();
   const reason = apnsReasonFromBody(rawBody);
   const apnsId = response.headers.get("apns-id");
@@ -577,16 +579,19 @@ function renderSetupHtml(origin: string): string {
 export async function handlePushRelayRequest(
   request: Request,
   env: PushRelayEnv,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl?: typeof fetch,
 ): Promise<Response> {
   const url = new URL(request.url);
 
-  if (request.method === "GET" && url.pathname === "/health") {
+  if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/health") {
     return jsonResponse({ ok: true, apnsConfigured: hasApnsCredentials(env) });
   }
 
-  if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/setup")) {
-    return new Response(renderSetupHtml(url.origin), {
+  if (
+    (request.method === "GET" || request.method === "HEAD") &&
+    (url.pathname === "/" || url.pathname === "/setup")
+  ) {
+    return new Response(request.method === "HEAD" ? null : renderSetupHtml(url.origin), {
       status: 200,
       headers: {
         "content-type": "text/html; charset=utf-8",
@@ -650,7 +655,7 @@ export async function handlePushRelayRequest(
         request: parsed,
         payloadJson,
         forceRefreshJwt: false,
-        fetchImpl,
+        ...(fetchImpl ? { fetchImpl } : {}),
       });
       if (result.status === 403 && result.reason === "ExpiredProviderToken") {
         cachedJwt = null;
@@ -659,7 +664,7 @@ export async function handlePushRelayRequest(
           request: parsed,
           payloadJson,
           forceRefreshJwt: true,
-          fetchImpl,
+          ...(fetchImpl ? { fetchImpl } : {}),
         });
       }
       return jsonResponse(result, 200);
