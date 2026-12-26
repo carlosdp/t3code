@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "auto (OTA if fingerprint matches, else EAS internal build), update (OTA only), or build (new EAS internal iOS build)"
+        description: "auto (OTA if fingerprint matches, else EAS TestFlight build), update (OTA only), or build (new EAS TestFlight iOS build)"
         required: true
         type: choice
         default: auto
@@ -99,14 +99,60 @@ jobs:
           echo "IOS_FINGERPRINT=$hash" >> "$GITHUB_ENV"
           echo "iOS native fingerprint: $hash ($expo_modules Expo native module sources)"
 
-      - name: Publish OTA or queue EAS internal iOS build
+      - name: Publish OTA or queue EAS TestFlight iOS build
         working-directory: apps/mobile
         env:
           MODE: ${{ github.event_name == 'push' && 'auto' || inputs.mode }}
           OTA_MESSAGE_INPUT: ${{ inputs.message }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
           message="${OTA_MESSAGE_INPUT:-$(git log -1 --pretty=%s | head -c 120) ($(git rev-parse --short=9 HEAD))}"
+          asc_key_path="$RUNNER_TEMP/AuthKey_Wade_ASC.p8"
+          trap 'rm -f "$asc_key_path"' EXIT
+
+          queue_testflight_build() {
+            local summary_heading="$1"
+            for secret_name in APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; do
+              if [[ -z "${!secret_name:-}" ]]; then
+                echo "::error::${secret_name} secret is not configured." >&2
+                exit 1
+              fi
+            done
+
+            (
+              umask 077
+              printf '%s\n' "$APPLE_API_KEY" > "$asc_key_path"
+            )
+
+            local build_json build_url
+            build_json="$(
+              APPLE_API_KEY_PATH="$asc_key_path" \
+              EXPO_ASC_API_KEY_PATH="$asc_key_path" \
+              EXPO_ASC_KEY_ID="$APPLE_API_KEY_ID" \
+              EXPO_ASC_ISSUER_ID="$APPLE_API_ISSUER" \
+              EXPO_APPLE_TEAM_ID="R67KRJS7KF" \
+              EXPO_APPLE_TEAM_TYPE="INDIVIDUAL" \
+              EXPO_NO_CAPABILITY_SYNC="1" \
+              eas build \
+                --platform ios \
+                --profile wade \
+                --auto-submit \
+                --non-interactive \
+                --no-wait \
+                --json | sed -n '/^[\[{]/,$p'
+            )"
+            rm -f "$asc_key_path"
+
+            build_url="$(jq -r '(if type == "array" then .[0] else . end).buildDetailsPageUrl // empty' <<<"$build_json")"
+            echo "$summary_heading" >> "$GITHUB_STEP_SUMMARY"
+            if [[ -n "$build_url" ]]; then
+              echo "- Build page: $build_url" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "- TestFlight: https://appstoreconnect.apple.com/apps/6852294478/testflight/ios" >> "$GITHUB_STEP_SUMMARY"
+          }
 
           if [[ "$MODE" == "update" ]]; then
             eas update \
@@ -119,16 +165,11 @@ jobs:
           fi
 
           if [[ "$MODE" == "build" ]]; then
-            build_json="$(eas build --platform ios --profile wade --non-interactive --no-wait --json | sed -n '/^[\[{]/,$p')"
-            build_url="$(jq -r '(if type == "array" then .[0] else . end).buildDetailsPageUrl // empty' <<<"$build_json")"
-            echo ":rocket: Queued manual Wade iOS internal build on EAS Cloud (fingerprint \`$IOS_FINGERPRINT\`)" >> "$GITHUB_STEP_SUMMARY"
-            if [[ -n "$build_url" ]]; then
-              echo "- Install / build page: $build_url" >> "$GITHUB_STEP_SUMMARY"
-            fi
+            queue_testflight_build ":rocket: Queued manual Wade iOS TestFlight build on EAS Cloud (fingerprint \`$IOS_FINGERPRINT\`)"
             exit 0
           fi
 
-          matches="$(eas build:list --platform ios --build-profile wade --fingerprint-hash "$IOS_FINGERPRINT" --limit 20 --json --non-interactive | sed -n '/^\[/,$p')"
+          matches="$(eas build:list --platform ios --build-profile wade --distribution store --fingerprint-hash "$IOS_FINGERPRINT" --limit 20 --json --non-interactive | sed -n '/^\[/,$p')"
           finished="$(jq '[.[] | select(.status == "FINISHED")] | length' <<<"$matches")"
           active="$(jq '[.[] | select(.status == "NEW" or .status == "IN_QUEUE" or .status == "IN_PROGRESS")] | length' <<<"$matches")"
 
@@ -140,12 +181,7 @@ jobs:
               --non-interactive
             echo ":white_check_mark: Wade iOS OTA published to channel \`wade\` (fingerprint \`$IOS_FINGERPRINT\`)" >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$active" -gt 0 ]]; then
-            echo ":hourglass: Wade iOS build for fingerprint \`$IOS_FINGERPRINT\` is already in progress on EAS Cloud — OTAs will publish on the next push after it finishes." >> "$GITHUB_STEP_SUMMARY"
+            echo ":hourglass: Wade iOS TestFlight build for fingerprint \`$IOS_FINGERPRINT\` is already in progress on EAS Cloud — OTAs will publish on the next push after it finishes." >> "$GITHUB_STEP_SUMMARY"
           else
-            build_json="$(eas build --platform ios --profile wade --non-interactive --no-wait --json | sed -n '/^[\[{]/,$p')"
-            build_url="$(jq -r '(if type == "array" then .[0] else . end).buildDetailsPageUrl // empty' <<<"$build_json")"
-            echo ":building_construction: Native fingerprint \`$IOS_FINGERPRINT\` has no build yet — queued new Wade iOS internal build on EAS Cloud." >> "$GITHUB_STEP_SUMMARY"
-            if [[ -n "$build_url" ]]; then
-              echo "- Install / build page: $build_url" >> "$GITHUB_STEP_SUMMARY"
-            fi
+            queue_testflight_build ":building_construction: Native fingerprint \`$IOS_FINGERPRINT\` has no TestFlight build yet — queued new Wade iOS TestFlight build on EAS Cloud."
           fi

@@ -69,7 +69,7 @@
         "NODE_OPTIONS": "--max-old-space-size=4096"
       },
       "channel": "wade",
-      "distribution": "internal",
+      "distribution": "store",
       "autoIncrement": true,
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.1"
@@ -97,6 +97,14 @@
   "submit": {
     "testflight": {
       "extends": "production"
+    },
+    "wade": {
+      "ios": {
+        "ascAppId": "6852294478",
+        "ascApiKeyPath": "$APPLE_API_KEY_PATH",
+        "ascApiKeyId": "$APPLE_API_KEY_ID",
+        "ascApiKeyIssuerId": "$APPLE_API_ISSUER"
+      }
     },
     "production": {
       "ios": {
