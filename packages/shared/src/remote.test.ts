@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPairingAppLink, readPairingAppLink, resolveRemotePairingTarget } from "./remote.ts";
+import {
+  buildPairingAppLink,
+  buildPushRelayAppLink,
+  parsePushRelaySetupLink,
+  readPairingAppLink,
+  readPushRelayAppLink,
+  resolveRemotePairingTarget,
+} from "./remote.ts";
 
 describe("remote", () => {
   it("derives backend urls and token from a pairing url", () => {
@@ -80,5 +87,50 @@ describe("remote", () => {
     expect(
       readPairingAppLink(`https://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),
     ).toBeNull();
+  });
+
+  it("parses push relay setup links and app deep links", () => {
+    expect(parsePushRelaySetupLink("https://push.carlosdp.xyz/setup#token=secret-1")).toEqual({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-1",
+    });
+    expect(parsePushRelaySetupLink("https://push.carlosdp.xyz/relay/setup?token=secret-2")).toEqual(
+      {
+        url: "https://push.carlosdp.xyz/relay",
+        token: "secret-2",
+      },
+    );
+    expect(parsePushRelaySetupLink("push.carlosdp.xyz/setup#token=secret-3")).toEqual({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-3",
+    });
+
+    const appLink = buildPushRelayAppLink({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-4",
+    });
+    expect(appLink.startsWith("t3code://push-relay?")).toBe(true);
+    expect(readPushRelayAppLink(appLink)).toEqual({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-4",
+    });
+    expect(readPushRelayAppLink(appLink.replace("t3code:", "wade:"))).toEqual({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-4",
+    });
+    expect(readPushRelayAppLink(appLink.replace("t3code:", "wade-dev:"))).toEqual({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-4",
+    });
+    expect(parsePushRelaySetupLink(appLink)).toEqual({
+      url: "https://push.carlosdp.xyz",
+      token: "secret-4",
+    });
+
+    expect(parsePushRelaySetupLink("https://push.carlosdp.xyz/setup")).toBeNull();
+    expect(
+      readPushRelayAppLink("t3code://push-relay?url=javascript:alert(1)&token=abc"),
+    ).toBeNull();
+    expect(parsePushRelaySetupLink("javascript:alert(1)#token=abc")).toBeNull();
   });
 });

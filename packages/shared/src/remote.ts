@@ -6,7 +6,10 @@ const PAIRING_TOKEN_PARAM = "token";
 const HOSTED_PAIRING_HOST_PARAM = "host";
 const HOSTED_PAIRING_LABEL_PARAM = "label";
 const PAIRING_APP_LINK_PARAM = "pairingUrl";
+const PUSH_RELAY_URL_PARAM = "url";
+const PUSH_RELAY_TOKEN_PARAM = "token";
 const APP_LINK_PROTOCOL = /^t3code(?:-[a-z]+)?:$/;
+const PUSH_RELAY_APP_LINK_PROTOCOL = /^(?:t3code|wade)(?:-[a-z]+)?:$/;
 const SUPPORTED_REMOTE_BACKEND_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 
 export const readHashParams = (url: URL): URLSearchParams =>
@@ -145,6 +148,11 @@ export interface HostedPairingRequest {
   readonly label: string;
 }
 
+export interface PushRelayLinkTarget {
+  readonly url: string;
+  readonly token: string;
+}
+
 export const getPairingTokenFromUrl = (url: URL): string | null => {
   const hashToken = readHashParams(url).get(PAIRING_TOKEN_PARAM)?.trim() ?? "";
   if (hashToken.length > 0) {
@@ -200,6 +208,82 @@ export const readPairingAppLink = (value: string): string | null => {
   if (!APP_LINK_PROTOCOL.test(url.protocol) || url.host !== "pair") return null;
   if (url.pathname !== "" && url.pathname !== "/") return null;
   return url.searchParams.get(PAIRING_APP_LINK_PARAM)?.trim() || null;
+};
+
+const normalizePushRelayHttpUrl = (rawUrl: string, allowBareHost: boolean): string | null => {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  const hasSchemeWithSlashes = /^[a-zA-Z][a-zA-Z\d+-]*:\/\//.test(trimmed);
+  const hasBareScheme = !hasSchemeWithSlashes && /^[a-zA-Z][a-zA-Z\d+-]*:/.test(trimmed);
+  const looksLikeHostPort = /^[a-zA-Z0-9.-]+:\d+(?:[/?#]|$)/.test(trimmed);
+  if (hasBareScheme && !looksLikeHostPort) {
+    return null;
+  }
+  const candidate = hasSchemeWithSlashes
+    ? trimmed
+    : allowBareHost
+      ? `https://${trimmed.replace(/^\/+/, "")}`
+      : null;
+  if (!candidate) return null;
+  const parsed = parseUrl(candidate);
+  if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+    return null;
+  }
+  const cleanedPath = parsed.pathname.replace(/\/setup\/?$/i, "").replace(/\/+$/u, "");
+  return `${parsed.origin}${cleanedPath}`;
+};
+
+/** Builds a `t3code://push-relay` or `wade://push-relay` link for one-click push relay setup. */
+export const buildPushRelayAppLink = (input: {
+  readonly url: string;
+  readonly token: string;
+  readonly scheme?: string;
+}): string =>
+  `${input.scheme ?? "t3code"}://push-relay?${new URLSearchParams([
+    [PUSH_RELAY_URL_PARAM, input.url],
+    [PUSH_RELAY_TOKEN_PARAM, input.token],
+  ])}`;
+
+/** Reads a push relay target from a `t3code://push-relay` or `wade://push-relay` deep link. */
+export const readPushRelayAppLink = (value: string): PushRelayLinkTarget | null => {
+  const url = parseUrl(value.trim());
+  if (!url) return null;
+  if (!PUSH_RELAY_APP_LINK_PROTOCOL.test(url.protocol) || url.host !== "push-relay") return null;
+  if (url.pathname !== "" && url.pathname !== "/") return null;
+  const rawRelayUrl = url.searchParams.get(PUSH_RELAY_URL_PARAM)?.trim() ?? "";
+  const token =
+    url.searchParams.get(PUSH_RELAY_TOKEN_PARAM)?.trim() ||
+    readHashParams(url).get(PUSH_RELAY_TOKEN_PARAM)?.trim() ||
+    "";
+  if (!rawRelayUrl || !token) return null;
+  const normalizedUrl = normalizePushRelayHttpUrl(rawRelayUrl, false);
+  if (!normalizedUrl) return null;
+  return { url: normalizedUrl, token };
+};
+
+/** Parses either a push relay setup URL (`https://.../setup#token=...`) or an app deep link. */
+export const parsePushRelaySetupLink = (value: string): PushRelayLinkTarget | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const fromAppLink = readPushRelayAppLink(trimmed);
+  if (fromAppLink) return fromAppLink;
+
+  const hasSchemeWithSlashes = /^[a-zA-Z][a-zA-Z\d+-]*:\/\//.test(trimmed);
+  const hasBareScheme = !hasSchemeWithSlashes && /^[a-zA-Z][a-zA-Z\d+-]*:/.test(trimmed);
+  const looksLikeHostPort = /^[a-zA-Z0-9.-]+:\d+(?:[/?#]|$)/.test(trimmed);
+  if (hasBareScheme && !looksLikeHostPort) {
+    return null;
+  }
+  const candidate = hasSchemeWithSlashes ? trimmed : `https://${trimmed.replace(/^\/+/, "")}`;
+  const parsed = parseUrl(candidate);
+  if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+    return null;
+  }
+  const token = getPairingTokenFromUrl(parsed);
+  if (!token) return null;
+  const normalizedUrl = normalizePushRelayHttpUrl(parsed.toString(), false);
+  if (!normalizedUrl) return null;
+  return { url: normalizedUrl, token };
 };
 
 export const resolveRemotePairingTarget = (input: {

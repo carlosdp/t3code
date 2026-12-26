@@ -24,7 +24,9 @@ import * as ServerConfig from "../config.ts";
 
 const HUB_CONFIG_FILENAME = "coordinator-hub.json";
 const UPSTREAM_CONFIG_FILENAME = "coordinator-upstream.json";
+const APNS_RELAY_CONFIG_FILENAME = "coordinator-apns-relay.json";
 const MEMBER_TOKEN_SECRET_NAME = "coordinator-member-token";
+const APNS_RELAY_TOKEN_SECRET_NAME = "coordinator-apns-relay-token";
 
 const DEFAULT_PUSH_PREFERENCES: CoordinatorPushPreferences = {
   notificationsEnabled: true,
@@ -92,6 +94,16 @@ const UpstreamConfigJson = Schema.fromJsonString(StoredCoordinatorUpstreamConfig
 const decodeUpstreamConfigJson = Schema.decodeUnknownEffect(UpstreamConfigJson);
 const encodeUpstreamConfigJson = Schema.encodeEffect(UpstreamConfigJson);
 
+const StoredCoordinatorApnsRelayConfigSchema = Schema.Struct({
+  url: TrimmedNonEmptyString,
+  updatedAt: Schema.String,
+});
+export type StoredCoordinatorApnsRelayConfig = typeof StoredCoordinatorApnsRelayConfigSchema.Type;
+
+const ApnsRelayConfigJson = Schema.fromJsonString(StoredCoordinatorApnsRelayConfigSchema);
+const decodeApnsRelayConfigJson = Schema.decodeUnknownEffect(ApnsRelayConfigJson);
+const encodeApnsRelayConfigJson = Schema.encodeEffect(ApnsRelayConfigJson);
+
 const EMPTY_HUB_CONFIG: StoredCoordinatorHubConfig = {
   enabled: false,
   members: [],
@@ -107,6 +119,9 @@ export class CoordinatorStoreError extends Schema.TaggedError<CoordinatorStoreEr
       "read-upstream",
       "write-upstream",
       "clear-upstream",
+      "read-apns-relay",
+      "write-apns-relay",
+      "clear-apns-relay",
       "read-secret",
       "write-secret",
       "remove-secret",
@@ -221,6 +236,20 @@ export class CoordinatorStore extends Context.Service<
       readonly lastSyncedAt?: string | null;
       readonly lastError: string | null;
     }) => Effect.Effect<void, CoordinatorStoreError>;
+    readonly getApnsRelayConfig: Effect.Effect<
+      StoredCoordinatorApnsRelayConfig | null,
+      CoordinatorStoreError
+    >;
+    readonly getApnsRelay: Effect.Effect<
+      { readonly config: StoredCoordinatorApnsRelayConfig; readonly token: string } | null,
+      CoordinatorStoreError
+    >;
+    readonly saveApnsRelay: (input: {
+      readonly url: string;
+      readonly token: string;
+      readonly updatedAt: string;
+    }) => Effect.Effect<StoredCoordinatorApnsRelayConfig, CoordinatorStoreError>;
+    readonly clearApnsRelay: Effect.Effect<void, CoordinatorStoreError>;
   }
 >()("t3/coordinator/CoordinatorStore") {}
 
@@ -232,15 +261,17 @@ const make = Effect.gen(function* () {
 
   const hubPath = path.join(serverConfig.stateDir, HUB_CONFIG_FILENAME);
   const upstreamPath = path.join(serverConfig.stateDir, UPSTREAM_CONFIG_FILENAME);
+  const apnsRelayPath = path.join(serverConfig.stateDir, APNS_RELAY_CONFIG_FILENAME);
   const lock = yield* Semaphore.make(1);
 
   let cachedHub: StoredCoordinatorHubConfig | undefined;
   let cachedUpstream: StoredCoordinatorUpstreamConfig | null | undefined;
+  let cachedApnsRelay: StoredCoordinatorApnsRelayConfig | null | undefined;
 
   const writeAtomicJson = Effect.fnUntraced(function* (
     filePath: string,
     contents: string,
-    operation: "write-hub" | "write-upstream",
+    operation: "write-hub" | "write-upstream" | "write-apns-relay",
   ) {
     yield* fileSystem
       .makeDirectory(serverConfig.stateDir, { recursive: true })
@@ -327,6 +358,44 @@ const make = Effect.gen(function* () {
     );
     yield* writeAtomicJson(upstreamPath, encoded, "write-upstream");
     cachedUpstream = next;
+    return next;
+  });
+
+  const loadApnsRelayConfigUnlocked = Effect.fnUntraced(function* () {
+    if (cachedApnsRelay !== undefined) {
+      return cachedApnsRelay;
+    }
+    const raw = yield* fileSystem.readFileString(apnsRelayPath).pipe(
+      Effect.asSome,
+      Effect.catch((cause) =>
+        cause.reason._tag === "NotFound"
+          ? Effect.succeedNone
+          : Effect.fail(new CoordinatorStoreError({ operation: "read-apns-relay", cause })),
+      ),
+    );
+    if (Option.isNone(raw)) {
+      cachedApnsRelay = null;
+      return null;
+    }
+    const decoded = yield* decodeApnsRelayConfigJson(raw.value).pipe(
+      Effect.mapError(
+        (cause) => new CoordinatorStoreError({ operation: "read-apns-relay", cause }),
+      ),
+    );
+    cachedApnsRelay = decoded;
+    return decoded;
+  });
+
+  const persistApnsRelayConfigUnlocked = Effect.fnUntraced(function* (
+    next: StoredCoordinatorApnsRelayConfig,
+  ) {
+    const encoded = yield* encodeApnsRelayConfigJson(next).pipe(
+      Effect.mapError(
+        (cause) => new CoordinatorStoreError({ operation: "write-apns-relay", cause }),
+      ),
+    );
+    yield* writeAtomicJson(apnsRelayPath, encoded, "write-apns-relay");
+    cachedApnsRelay = next;
     return next;
   });
 
@@ -694,6 +763,79 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const getApnsRelayConfig = withLock(loadApnsRelayConfigUnlocked()).pipe(
+    Effect.withSpan("CoordinatorStore.getApnsRelayConfig"),
+  );
+
+  const getApnsRelay = withLock(
+    Effect.gen(function* () {
+      const config = yield* loadApnsRelayConfigUnlocked();
+      if (config === null) {
+        return null;
+      }
+      const rawSecret = yield* secretStore
+        .get(APNS_RELAY_TOKEN_SECRET_NAME)
+        .pipe(
+          Effect.mapError(
+            (cause) => new CoordinatorStoreError({ operation: "read-secret", cause }),
+          ),
+        );
+      if (Option.isNone(rawSecret)) {
+        return null;
+      }
+      const token = new TextDecoder().decode(rawSecret.value).trim();
+      if (token.length === 0) {
+        return null;
+      }
+      return { config, token };
+    }),
+  ).pipe(Effect.withSpan("CoordinatorStore.getApnsRelay"));
+
+  const saveApnsRelay = Effect.fn("CoordinatorStore.saveApnsRelay")(function* (input: {
+    readonly url: string;
+    readonly token: string;
+    readonly updatedAt: string;
+  }) {
+    return yield* withLock(
+      Effect.gen(function* () {
+        yield* secretStore
+          .set(APNS_RELAY_TOKEN_SECRET_NAME, new TextEncoder().encode(input.token))
+          .pipe(
+            Effect.mapError(
+              (cause) => new CoordinatorStoreError({ operation: "write-secret", cause }),
+            ),
+          );
+        const config: StoredCoordinatorApnsRelayConfig = {
+          url: input.url,
+          updatedAt: input.updatedAt,
+        };
+        return yield* persistApnsRelayConfigUnlocked(config);
+      }),
+    );
+  });
+
+  const clearApnsRelay = withLock(
+    Effect.gen(function* () {
+      yield* fileSystem
+        .remove(apnsRelayPath)
+        .pipe(
+          Effect.catch((cause) =>
+            cause.reason._tag === "NotFound"
+              ? Effect.void
+              : Effect.fail(new CoordinatorStoreError({ operation: "clear-apns-relay", cause })),
+          ),
+        );
+      cachedApnsRelay = null;
+      yield* secretStore
+        .remove(APNS_RELAY_TOKEN_SECRET_NAME)
+        .pipe(
+          Effect.mapError(
+            (cause) => new CoordinatorStoreError({ operation: "remove-secret", cause }),
+          ),
+        );
+    }),
+  ).pipe(Effect.withSpan("CoordinatorStore.clearApnsRelay"));
+
   return CoordinatorStore.of({
     getHubConfig,
     setHubEnabled,
@@ -712,6 +854,10 @@ const make = Effect.gen(function* () {
     saveUpstream,
     clearUpstream,
     recordUpstreamSyncOutcome,
+    getApnsRelayConfig,
+    getApnsRelay,
+    saveApnsRelay,
+    clearApnsRelay,
   });
 });
 

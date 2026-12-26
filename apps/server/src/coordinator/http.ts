@@ -72,6 +72,32 @@ export const layer = HttpApiBuilder.group(
         }),
       )
       .handle(
+        "setApnsRelay",
+        Effect.fn("environment.coordinator.setApnsRelay")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* requireEnvironmentScope(AuthAccessWriteScope);
+          return yield* coordinator.setApnsRelay(args.payload).pipe(
+            traceLocalHandlerWork,
+            Effect.catchTags({
+              CoordinatorRequestError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CoordinatorOperationError: (cause) =>
+                failEnvironmentInternal("coordinator_config_failed", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "clearApnsRelay",
+        Effect.fn("environment.coordinator.clearApnsRelay")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* requireEnvironmentScope(AuthAccessWriteScope);
+          return yield* coordinator.clearApnsRelay.pipe(
+            traceLocalHandlerWork,
+            Effect.catch((cause) => failEnvironmentInternal("coordinator_config_failed", cause)),
+          );
+        }),
+      )
+      .handle(
         "inviteMember",
         Effect.fn("environment.coordinator.inviteMember")(function* (args) {
           yield* annotateEnvironmentRequest(args.endpoint.name);

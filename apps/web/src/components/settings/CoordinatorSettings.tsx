@@ -9,17 +9,20 @@ import {
   type CoordinatorStateResponse,
   type EnvironmentId,
 } from "@t3tools/contracts";
+import { parsePushRelaySetupLink } from "@t3tools/shared/remote";
 import { RefreshCwIcon } from "lucide-react";
 import { T, mSource, part, plural, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import {
+  clearCoordinatorApnsRelayCommand,
   clearCoordinatorUpstreamCommand,
   fetchCoordinatorStateCommand,
   inviteCoordinatorMemberCommand,
   revokeCoordinatorMemberCommand,
   selectShareableCoordinatorUrlForEnvironment,
+  setCoordinatorApnsRelayCommand,
   setCoordinatorRoleCommand,
   setCoordinatorUpstreamCommand,
 } from "~/state/coordinator";
@@ -28,6 +31,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -161,11 +165,20 @@ export function CoordinatorSettings({
     reportDefect: false,
   });
   const clearUpstream = useAtomCommand(clearCoordinatorUpstreamCommand, { reportFailure: false });
+  // Push relay setup carries a bearer token; keep it out of console logs.
+  const setApnsRelay = useAtomCommand(setCoordinatorApnsRelayCommand, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const clearApnsRelay = useAtomCommand(clearCoordinatorApnsRelayCommand, { reportFailure: false });
 
   const [probes, setProbes] = useState<Readonly<Record<string, CoordinatorEnvironmentProbe>>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
+  const [isUpdatingRelay, setIsUpdatingRelay] = useState(false);
+  const [relayLinkInput, setRelayLinkInput] = useState("");
+  const [relayError, setRelayError] = useState<string | null>(null);
   const [isConnectingAll, setIsConnectingAll] = useState(false);
   const [busyMemberIds, setBusyMemberIds] = useState<ReadonlySet<EnvironmentId>>(() => new Set());
   const [actionError, setActionError] = useState<string | null>(null);
@@ -292,7 +305,7 @@ export function CoordinatorSettings({
       activeCoordinatorState.members.length > 0 ||
       orphanMembers.length > 0);
 
-  const isAnyBusy = isUpdatingRole || isConnectingAll || busyMemberIds.size > 0;
+  const isAnyBusy = isUpdatingRole || isUpdatingRelay || isConnectingAll || busyMemberIds.size > 0;
 
   const memberStatusLabel = (kind: CoordinatorMemberStatus["kind"]): string => {
     switch (kind) {
@@ -573,6 +586,102 @@ export function CoordinatorSettings({
     }
   };
 
+  const handleConnectPushRelay = async () => {
+    if (activeCoordinatorEntry === null) return;
+    const parsed = parsePushRelaySetupLink(relayLinkInput);
+    if (parsed === null) {
+      setRelayError(gt`Paste a valid push relay setup link including its token.`);
+      return;
+    }
+    setIsUpdatingRelay(true);
+    setRelayError(null);
+    const result = await setApnsRelay({
+      environmentId: activeCoordinatorEntry.environmentId,
+      input: { url: parsed.url, token: parsed.token },
+    });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const message = coordinatorFailureMessage(
+          squashAtomCommandFailure(result),
+          gt`Failed to connect push relay.`,
+        );
+        setRelayError(message);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not connect push relay`,
+            description: message,
+          }),
+        );
+      }
+      setIsUpdatingRelay(false);
+      return;
+    }
+    if (result.value.kind !== "ok") {
+      const message =
+        result.value.kind === "unsupported"
+          ? gt`${{ environment: activeCoordinatorEntry.label }} needs a server update to use a push relay.`
+          : gt`${{ environment: activeCoordinatorEntry.label }} disconnected before the push relay could be saved.`;
+      setRelayError(message);
+      setIsUpdatingRelay(false);
+      return;
+    }
+    if (!result.value.result.ok) {
+      const message = result.value.result.error ?? gt`The push relay rejected this setup link.`;
+      setRelayError(message);
+      setIsUpdatingRelay(false);
+      return;
+    }
+    const nextState = result.value.result.state;
+    setRelayLinkInput("");
+    setProbes((current) => ({
+      ...current,
+      [activeCoordinatorEntry.environmentId]: { kind: "ok", state: nextState },
+    }));
+    toastManager.add({
+      type: "success",
+      title: gt`Push relay connected`,
+      description: gt`${{ environment: activeCoordinatorEntry.label }} is now using ${{ url: parsed.url }} for iOS notifications.`,
+    });
+    setIsUpdatingRelay(false);
+  };
+
+  const handleDisconnectPushRelay = async () => {
+    if (activeCoordinatorEntry === null) return;
+    setIsUpdatingRelay(true);
+    setRelayError(null);
+    const result = await clearApnsRelay({
+      environmentId: activeCoordinatorEntry.environmentId,
+      input: undefined,
+    });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const message = coordinatorFailureMessage(
+          squashAtomCommandFailure(result),
+          gt`Failed to disconnect push relay.`,
+        );
+        setRelayError(message);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not disconnect push relay`,
+            description: message,
+          }),
+        );
+      }
+      setIsUpdatingRelay(false);
+      return;
+    }
+    if (result.value.kind === "ok") {
+      const nextState = result.value.state;
+      setProbes((current) => ({
+        ...current,
+        [activeCoordinatorEntry.environmentId]: { kind: "ok", state: nextState },
+      }));
+    }
+    setIsUpdatingRelay(false);
+  };
+
   const selectedValue = activeCoordinatorEntry?.environmentId ?? COORDINATOR_NONE;
   const selectedLabel =
     activeCoordinatorEntry?.label ?? gt({ context: "no coordinator selected" })`None`;
@@ -618,7 +727,12 @@ export function CoordinatorSettings({
               </p>
             ) : activeCoordinatorState !== null ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {activeCoordinatorState.apnsConfigured ? (
+                {activeCoordinatorState.apnsMode === "relay" ||
+                activeCoordinatorState.apnsRelay != null ? (
+                  <Badge variant="success" size="sm">
+                    <T>Push relay</T>
+                  </Badge>
+                ) : activeCoordinatorState.apnsConfigured ? (
                   <Badge variant="success" size="sm">
                     <T>APNs configured</T>
                   </Badge>
@@ -629,7 +743,8 @@ export function CoordinatorSettings({
                     </Badge>
                     <span className="text-xs text-muted-foreground">
                       <T>
-                        Set <code>T3CODE_APNS_*</code> env vars on this server.
+                        Connect a push relay below or set <code>T3CODE_APNS_*</code> env vars on
+                        this server.
                       </T>
                     </span>
                   </span>
@@ -707,6 +822,89 @@ export function CoordinatorSettings({
           </Select>
         }
       />
+      {activeCoordinatorEntry !== null && activeCoordinatorState !== null ? (
+        <SettingsRow
+          title={gt`Push notification relay`}
+          description={
+            <T>
+              Send iOS push notifications and Live Activities through a shared relay so this server
+              does not need Apple APNs keys.
+            </T>
+          }
+          status={
+            <div className="space-y-1">
+              {activeCoordinatorState.apnsRelay ? (
+                <p className="text-xs text-muted-foreground">
+                  {activeCoordinatorState.apnsRelay.source === "env"
+                    ? gt`Configured via environment: ${{ url: activeCoordinatorState.apnsRelay.url }}`
+                    : gt`Connected to ${{ url: activeCoordinatorState.apnsRelay.url }}`}
+                </p>
+              ) : activeCoordinatorState.apnsConfigured ? (
+                <p className="text-xs text-muted-foreground">
+                  <T>Using local APNs credentials configured on this server.</T>
+                </p>
+              ) : null}
+              {relayError !== null ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {relayError}
+                </p>
+              ) : null}
+            </div>
+          }
+          control={
+            activeCoordinatorState.apnsRelay?.source === "stored" ? (
+              <Button
+                size="xs"
+                variant="destructive-outline"
+                disabled={isAnyBusy}
+                onClick={() => void handleDisconnectPushRelay()}
+              >
+                {isUpdatingRelay
+                  ? gt`Disconnecting…`
+                  : gt({ context: "verb, disconnect push notification relay" })`Disconnect`}
+              </Button>
+            ) : activeCoordinatorState.apnsRelay?.source === "env" ? (
+              <Badge variant="outline" size="sm">
+                <T>Environment</T>
+              </Badge>
+            ) : (
+              <form
+                className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleConnectPushRelay();
+                }}
+              >
+                <Input
+                  size="sm"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={gt`Push relay setup link`}
+                  placeholder={gt`Paste setup link`}
+                  className="w-full sm:w-64"
+                  disabled={isAnyBusy}
+                  value={relayLinkInput}
+                  onChange={(event) => {
+                    setRelayLinkInput(event.target.value);
+                    if (relayError !== null) setRelayError(null);
+                  }}
+                />
+                <Button
+                  size="xs"
+                  variant="outline"
+                  type="submit"
+                  disabled={isAnyBusy || relayLinkInput.trim().length === 0}
+                >
+                  {isUpdatingRelay
+                    ? gt`Connecting…`
+                    : gt({ context: "verb, connect push notification relay" })`Connect`}
+                </Button>
+              </form>
+            )
+          }
+        />
+      ) : null}
       {showMemberSection ? (
         <>
           <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4">

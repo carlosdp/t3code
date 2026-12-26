@@ -11189,6 +11189,17 @@
   "25d449961765212f": "No se pudieron leer los permisos de notificaciones.",
   "e2609c7786505d7f": "No se pudieron solicitar los permisos de notificaciones.",
   "6a23e2b2e563f467": "Alertas de agentes",
+  "cc21376c8813cb9e": "No connected server",
+  "71229da30142745b": "Connect a server first, then tap the setup link again or paste it in Settings > Environments > Coordinator.",
+  "bf62ad829b183dfd": "Connect push relay",
+  "e6b9e896b3d3e4c6": ["Use ", ["origin"], " for iOS notifications on ", ["environment"], "?"],
+  "9ee2a460d4f2b7a3": [
+    "Make ",
+    ["environment"],
+    " your Coordinator server and connect it to ",
+    ["origin"],
+    "?"
+  ],
   "8483b7ab8af1d10a": "Opciones de hilos archivados",
   "28c0be74dd5fad3b": "Actualizar hilos archivados",
   "ef5fd3138f95f318": "No se pudieron cargar todos los archivados",
@@ -14626,6 +14637,13 @@
   "fb7faef42df90dc3": "Update this server to a newer version to use it as a Coordinator.",
   "9d42c3bad0bde9c8": "Server offline",
   "ef27f615141c49af": "Connect to this server first to make it the Coordinator.",
+  "5bf4941b55930495": "Could not connect push relay",
+  "f0ed9d920a8e7a04": "Could not save the push relay configuration on the server.",
+  "e97d9e86bbec3cec": "Update this server to a newer version to use a push relay.",
+  "1e8bb71da2f4c636": "The server disconnected before the push relay could be saved.",
+  "98c730846dd19b87": "The push relay rejected this setup link.",
+  "974dcff44a8e7011": "Push relay connected",
+  "a4155f9c86c0f73b": [["environment"], " is now using ", ["origin"], " for iOS notifications."],
   "5746dd059d8ca023": [
     ["environment"],
     " only has a local loopback address. Pair it over Tailscale or LAN so other servers can reach it."
@@ -14639,7 +14657,45 @@
   "491887c4084c9d9a": "Could not disconnect server",
   "935f9e5cbee26e46": ["Could not remove ", ["environment"], " from ", ["environment"], "."],
   "580129fff32be602": "Some servers could not connect",
+  "2ea55b584f2bd555": ["Paste the push relay setup link for ", ["environment"], "."],
+  "bcd2fe3b3a937a6c": "Invalid setup link",
+  "502cf63b90af6974": "Paste a full push relay setup link including its token.",
+  "34ba6ece78968f07": ["Could not save the push relay on ", ["environment"], "."],
+  "ea1547d93e5fb5dd": ["Update ", ["environment"], " to a newer server version first."],
+  "466bda39b7b68de7": "Disconnect push relay?",
+  "dec11f27d15a66be": [["environment"], " will stop sending iOS notifications through this relay."],
+  "0be745026be42fa7": "Could not disconnect push relay",
+  "d721fa827de4f01e": ["Could not remove the push relay from ", ["environment"], "."],
+  "d8cda8353a680e49": "Push relay",
+  "61cb9e1500689c69": [
+    "Configured on ",
+    ["environment"],
+    " via server environment variables (",
+    ["url"],
+    ")."
+  ],
+  "184f0856b21abe56": "Replace setup link",
   "acd76065828bd3c0": "Pick one always-on server for notifications and widgets",
+  "9cf91397d15c3151": [
+    "Push relay · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " member"],
+        "other": [["count"], " members"]
+      }
+    ]
+  ],
   "43597c35cbb698e7": [
     "APNs ready · ",
     [
@@ -14690,6 +14746,9 @@
   "1601dbc8741d5267": "Solo solicitudes",
   "8b5af1beb966406b": "Usar el razonamiento del modelo",
   "923433741e1c10a2": "Connected",
+  "907d23a4cd6090de": "Using local APNs key on server",
+  "36b9fbd2937cde6e": "Paste a setup link for iOS notifications without server APNs keys",
+  "d1ac69871a60e524": "Env",
   "74c0a12988fb712e": "Burbujas de pensamiento en los chats",
   "2c1f102deb81a77a": "Member servers",
   "9bb3ff73ef446a12": ["Connect ", ["environment"], " to Coordinator"],
@@ -14713,7 +14772,12 @@
   "753c273c83458494": "Enable notifications in system Settings to receive alerts",
   "1ad0dc957b02e2fa": [["environment"], " offline"],
   "fafa819191db8510": ["Update ", ["environment"], " to enable notifications"],
-  "aeedcc0266b5bdfa": ["Configure ", ["envVar"], " on ", ["environment"]],
+  "53bdcb4ab5f739bd": [
+    "Connect a push relay in Environments or set ",
+    ["envVar"],
+    " on ",
+    ["environment"]
+  ],
   "e5d8f60109ece94d": ["Active via ", ["environment"]],
   "fb1ede4ac87eee7c": ["Syncing with ", ["environment"], "…"],
   "866365db56baa865": ["Registration failed on ", ["environment"]],

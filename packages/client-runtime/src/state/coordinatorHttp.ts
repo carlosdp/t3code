@@ -5,6 +5,8 @@ import {
   CoordinatorInviteMemberResponse,
   CoordinatorLiveActivityRegistrationRequest,
   CoordinatorOkResponse,
+  CoordinatorSetApnsRelayRequest,
+  CoordinatorSetApnsRelayResponse,
   CoordinatorSetRoleRequest,
   CoordinatorSetUpstreamRequest,
   CoordinatorSetUpstreamResponse,
@@ -28,6 +30,7 @@ import { executeConnectedEnvironmentHttpRequest } from "./environmentHttpAuth.ts
 const COORDINATOR_REQUEST_TIMEOUT_MS = 10_000;
 
 const decodeCoordinatorState = Schema.decodeUnknownEffect(CoordinatorStateResponse);
+const decodeCoordinatorSetApnsRelay = Schema.decodeUnknownEffect(CoordinatorSetApnsRelayResponse);
 const decodeCoordinatorInvite = Schema.decodeUnknownEffect(CoordinatorInviteMemberResponse);
 const decodeCoordinatorSetUpstream = Schema.decodeUnknownEffect(CoordinatorSetUpstreamResponse);
 const decodeCoordinatorDeviceRegistration = Schema.decodeUnknownEffect(
@@ -42,6 +45,8 @@ export class CoordinatorHttpError extends Schema.TaggedError<CoordinatorHttpErro
     operation: Schema.Literals([
       "state",
       "setRole",
+      "setApnsRelay",
+      "clearApnsRelay",
       "inviteMember",
       "revokeMember",
       "setUpstream",
@@ -193,6 +198,78 @@ export const setCoordinatorRole = Effect.fn("coordinatorHttp.setRole")(function*
     return yield* new CoordinatorHttpError({ operation: "setRole", status: response.status });
   }
   const state = yield* decodeResponseJson("setRole", response, decodeCoordinatorState);
+  return { kind: "ok", state } as const;
+});
+
+export const setCoordinatorApnsRelay = Effect.fn("coordinatorHttp.setApnsRelay")(function* (
+  payload: CoordinatorSetApnsRelayRequest,
+) {
+  const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  if (Option.isNone(yield* SubscriptionRef.get(supervisor.prepared))) {
+    return { kind: "disconnected" } as const;
+  }
+  const response = yield* executeConnectedEnvironmentHttpRequest<
+    "coordinator",
+    HttpClientResponse.HttpClientResponse,
+    unknown,
+    never
+  >({
+    group: "coordinator",
+    method: "PUT",
+    url: (urls) => urls.setApnsRelay(),
+    timeoutMs: COORDINATOR_REQUEST_TIMEOUT_MS,
+    requestInit: { redirect: "error" },
+    isUnauthorizedResponse: (res) => res.status === 401,
+    request: ({ client, headers }) =>
+      client.setApnsRelay({ headers, payload, responseMode: "response-only" }),
+  }).pipe(
+    Effect.mapError(
+      (cause) => new CoordinatorHttpError({ operation: "setApnsRelay", status: null, cause }),
+    ),
+  );
+  if (response.status === 404) return { kind: "unsupported" } as const;
+  if (response.status !== 200) {
+    return yield* new CoordinatorHttpError({
+      operation: "setApnsRelay",
+      status: response.status,
+    });
+  }
+  const result = yield* decodeResponseJson("setApnsRelay", response, decodeCoordinatorSetApnsRelay);
+  return { kind: "ok", result } as const;
+});
+
+export const clearCoordinatorApnsRelay = Effect.fn("coordinatorHttp.clearApnsRelay")(function* () {
+  const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  if (Option.isNone(yield* SubscriptionRef.get(supervisor.prepared))) {
+    return { kind: "disconnected" } as const;
+  }
+  const response = yield* executeConnectedEnvironmentHttpRequest<
+    "coordinator",
+    HttpClientResponse.HttpClientResponse,
+    unknown,
+    never
+  >({
+    group: "coordinator",
+    method: "DELETE",
+    url: (urls) => urls.clearApnsRelay(),
+    timeoutMs: COORDINATOR_REQUEST_TIMEOUT_MS,
+    requestInit: { redirect: "error" },
+    isUnauthorizedResponse: (res) => res.status === 401,
+    request: ({ client, headers }) =>
+      client.clearApnsRelay({ headers, responseMode: "response-only" }),
+  }).pipe(
+    Effect.mapError(
+      (cause) => new CoordinatorHttpError({ operation: "clearApnsRelay", status: null, cause }),
+    ),
+  );
+  if (response.status === 404) return { kind: "unsupported" } as const;
+  if (response.status !== 200) {
+    return yield* new CoordinatorHttpError({
+      operation: "clearApnsRelay",
+      status: response.status,
+    });
+  }
+  const state = yield* decodeResponseJson("clearApnsRelay", response, decodeCoordinatorState);
   return { kind: "ok", state } as const;
 });
 

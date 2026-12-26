@@ -41,6 +41,7 @@ import {
   installAgentNotificationNavigation,
   setAgentNotificationPathname,
 } from "./features/agent-awareness/notificationNavigation";
+import { installPushRelayLinkHandler } from "./features/agent-awareness/pushRelayLink";
 import {
   installAppShortcuts,
   republishAppShortcuts,
@@ -258,6 +259,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
+  installPushRelayLinkHandler(),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),

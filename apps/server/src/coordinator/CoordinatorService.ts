@@ -14,6 +14,8 @@ import {
   type CoordinatorMemberUsageRequest,
   type CoordinatorOkResponse,
   type CoordinatorPushPreferences,
+  type CoordinatorSetApnsRelayRequest,
+  type CoordinatorSetApnsRelayResponse,
   type CoordinatorSetRoleRequest,
   type CoordinatorSetUpstreamRequest,
   type CoordinatorSetUpstreamResponse,
@@ -107,6 +109,8 @@ export class CoordinatorRequestError extends Schema.TaggedError<CoordinatorReque
       "self_upstream_forbidden",
       "loopback_upstream_forbidden",
       "invalid_upstream_url",
+      "invalid_apns_relay_url",
+      "invalid_apns_relay_token",
     ]),
   },
 ) {
@@ -159,6 +163,13 @@ export class CoordinatorService extends Context.Service<
     readonly setRole: (
       input: CoordinatorSetRoleRequest,
     ) => Effect.Effect<CoordinatorStateResponse, CoordinatorOperationError>;
+    readonly setApnsRelay: (
+      input: CoordinatorSetApnsRelayRequest,
+    ) => Effect.Effect<
+      CoordinatorSetApnsRelayResponse,
+      CoordinatorRequestError | CoordinatorOperationError
+    >;
+    readonly clearApnsRelay: Effect.Effect<CoordinatorStateResponse, CoordinatorOperationError>;
     readonly inviteMember: (
       input: CoordinatorInviteMemberRequest,
     ) => Effect.Effect<
@@ -515,6 +526,22 @@ function validateAndNormalizeCoordinatorUrl(
   return Effect.succeed(parsed.toString().replace(/\/+$/u, ""));
 }
 
+function validateAndNormalizeApnsRelayUrl(
+  rawUrl: string,
+): Effect.Effect<string, CoordinatorRequestError> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return Effect.fail(new CoordinatorRequestError({ reason: "invalid_apns_relay_url" }));
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return Effect.fail(new CoordinatorRequestError({ reason: "invalid_apns_relay_url" }));
+  }
+  const cleanedPath = parsed.pathname.replace(/\/setup\/?$/i, "").replace(/\/+$/u, "");
+  return Effect.succeed(`${parsed.origin}${cleanedPath}`);
+}
+
 function parseBearerToken(authorizationHeader: string | undefined): string | null {
   if (!authorizationHeader) {
     return null;
@@ -692,14 +719,16 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     readonly device: CoordinatorStore.StoredCoordinatorDevice;
     readonly aggregate: AgentActivityAggregateState | null;
     readonly alertState: RelayAgentActivityState | null;
+    readonly relay: CoordinatorApnsClient.CoordinatorApnsRelayConfig | null;
     readonly replay: boolean;
     readonly nowMs: number;
     readonly nowIso: string;
   }) {
-    if (!apnsClient.isConfigured) {
+    if (input.relay === null && !apnsClient.isConfigured) {
       return;
     }
-    const { device, aggregate, alertState, replay, nowMs, nowIso } = input;
+    const { device, aggregate, alertState, relay, replay, nowMs, nowIso } = input;
+    const relayOption = relay === null ? {} : { relay };
 
     // Case 1: Live Activity is registered.
     if (device.activityPushToken !== null) {
@@ -712,6 +741,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
             event: "end",
             state: null,
             alert: null,
+            ...relayOption,
           })
           .pipe(
             Effect.catch((cause) =>
@@ -744,6 +774,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
               event: "end",
               state: null,
               alert: null,
+              ...relayOption,
             })
             .pipe(
               Effect.catch((cause) =>
@@ -808,6 +839,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
             event: "update",
             state: aggregate,
             alert: deviceAlert,
+            ...relayOption,
           })
           .pipe(
             Effect.catch((cause) =>
@@ -854,6 +886,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
           environmentId: alertState.environmentId,
           threadId: alertState.threadId,
           deepLink: alertState.deepLink,
+          ...relayOption,
         })
         .pipe(
           Effect.catch((cause) =>
@@ -880,6 +913,9 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     if (hub === null || !hub.enabled || hub.devices.length === 0) {
       return;
     }
+    const storedRelay = yield* store.getApnsRelay.pipe(Effect.orElseSucceed(() => null));
+    const relay =
+      storedRelay === null ? null : { url: storedRelay.config.url, token: storedRelay.token };
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
     const nowIso = DateTime.formatIso(now);
@@ -896,6 +932,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
           device,
           aggregate,
           alertState: input.alertState,
+          relay,
           replay: input.replay ?? false,
           nowMs,
           nowIso,
@@ -909,6 +946,9 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     if (hub === null || !hub.enabled) {
       return;
     }
+    const storedRelay = yield* store.getApnsRelay.pipe(Effect.orElseSucceed(() => null));
+    const relay =
+      storedRelay === null ? null : { url: storedRelay.config.url, token: storedRelay.token };
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
     const nowIso = DateTime.formatIso(now);
@@ -934,6 +974,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
             device,
             aggregate: null,
             alertState: null,
+            relay,
             replay: false,
             nowMs,
             nowIso,
@@ -948,6 +989,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
           device,
           aggregate: null,
           alertState: null,
+          relay,
           replay: false,
           nowMs,
           nowIso,
@@ -957,6 +999,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
           device,
           aggregate,
           alertState: null,
+          relay,
           replay: false,
           nowMs,
           nowIso,
@@ -1493,9 +1536,41 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     }
   });
 
+  const resolveApnsStatus = Effect.fnUntraced(function* () {
+    const storedRelay = yield* store.getApnsRelay.pipe(
+      Effect.mapError((cause) => new CoordinatorOperationError({ operation: "getState", cause })),
+    );
+    if (storedRelay !== null) {
+      return {
+        apnsConfigured: true,
+        apnsMode: "relay" as const,
+        apnsRelay: { url: storedRelay.config.url, source: "stored" as const },
+      };
+    }
+    if (apnsClient.envRelayUrl !== null) {
+      return {
+        apnsConfigured: true,
+        apnsMode: "relay" as const,
+        apnsRelay: { url: apnsClient.envRelayUrl, source: "env" as const },
+      };
+    }
+    if (apnsClient.hasLocalCredentials) {
+      return {
+        apnsConfigured: true,
+        apnsMode: "local" as const,
+        apnsRelay: null,
+      };
+    }
+    return {
+      apnsConfigured: false,
+      apnsMode: "none" as const,
+      apnsRelay: null,
+    };
+  });
+
   // Public service operations.
   const getState: CoordinatorService["Service"]["getState"] = Effect.gen(function* () {
-    const [hub, upstreamConfig, nowMs] = yield* Effect.all(
+    const [hub, upstreamConfig, apnsStatus, nowMs] = yield* Effect.all(
       [
         store.getHubConfig.pipe(
           Effect.mapError(
@@ -1507,6 +1582,7 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
             (cause) => new CoordinatorOperationError({ operation: "getState", cause }),
           ),
         ),
+        resolveApnsStatus(),
         Clock.currentTimeMillis,
       ],
       { concurrency: "unbounded" },
@@ -1538,7 +1614,9 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
 
     return {
       role,
-      apnsConfigured: apnsClient.isConfigured,
+      apnsConfigured: apnsStatus.apnsConfigured,
+      apnsMode: apnsStatus.apnsMode,
+      apnsRelay: apnsStatus.apnsRelay,
       members,
       registeredDeviceCount: hub.devices.length,
       upstream:
@@ -1584,6 +1662,85 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
       return yield* getState;
     },
   );
+
+  const setApnsRelay: CoordinatorService["Service"]["setApnsRelay"] = Effect.fn(
+    "CoordinatorService.setApnsRelay",
+  )(function* (input) {
+    const normalizedUrl = yield* validateAndNormalizeApnsRelayUrl(input.url);
+    const token = input.token.trim();
+    if (token.length === 0) {
+      return yield* new CoordinatorRequestError({ reason: "invalid_apns_relay_token" });
+    }
+
+    const request = HttpClientRequest.get(`${normalizedUrl}/v1/auth/check`).pipe(
+      HttpClientRequest.bearerToken(token),
+    );
+    const probe = yield* httpClient.execute(request).pipe(
+      Effect.timeout(Duration.millis(outboundTimeoutMs)),
+      Effect.map((response) => {
+        if (response.status >= 200 && response.status < 300) {
+          return { ok: true as const };
+        }
+        if (response.status === 401 || response.status === 403) {
+          return {
+            ok: false as const,
+            error: "Push relay rejected the setup token.",
+          };
+        }
+        if (response.status === 503) {
+          return {
+            ok: false as const,
+            error: "Push relay APNs credentials are not configured.",
+          };
+        }
+        return {
+          ok: false as const,
+          error: `Push relay returned HTTP ${response.status}.`,
+        };
+      }),
+      Effect.orElseSucceed(() => ({
+        ok: false as const,
+        error: "Unable to reach push relay.",
+      })),
+    );
+
+    if (!probe.ok) {
+      const state = yield* getState;
+      return {
+        ok: false,
+        error: probe.error,
+        state,
+      } satisfies CoordinatorSetApnsRelayResponse;
+    }
+
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    yield* store
+      .saveApnsRelay({
+        url: normalizedUrl,
+        token,
+        updatedAt: nowIso,
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new CoordinatorOperationError({ operation: "setApnsRelay", cause }),
+        ),
+      );
+
+    const state = yield* getState;
+    return {
+      ok: true,
+      state,
+    } satisfies CoordinatorSetApnsRelayResponse;
+  });
+
+  const clearApnsRelay: CoordinatorService["Service"]["clearApnsRelay"] = Effect.gen(function* () {
+    yield* store.clearApnsRelay.pipe(
+      Effect.mapError(
+        (cause) => new CoordinatorOperationError({ operation: "clearApnsRelay", cause }),
+      ),
+    );
+    return yield* getState;
+  }).pipe(Effect.withSpan("CoordinatorService.clearApnsRelay"));
 
   const inviteMember: CoordinatorService["Service"]["inviteMember"] = Effect.fn(
     "CoordinatorService.inviteMember",
@@ -1728,9 +1885,10 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
           (cause) => new CoordinatorOperationError({ operation: "registerDevice", cause }),
         ),
       );
+    const apnsStatus = yield* resolveApnsStatus();
     return {
       ok: true,
-      configured: apnsClient.isConfigured,
+      configured: apnsStatus.apnsConfigured,
     };
   });
 
@@ -1771,9 +1929,10 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
       });
     }
 
+    const apnsStatus = yield* resolveApnsStatus();
     return {
       ok: true,
-      configured: apnsClient.isConfigured,
+      configured: apnsStatus.apnsConfigured,
     };
   });
 
@@ -2070,6 +2229,8 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
     drain: worker.drain,
     getState,
     setRole,
+    setApnsRelay,
+    clearApnsRelay,
     inviteMember,
     revokeMember,
     setUpstream,

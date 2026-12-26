@@ -10,12 +10,14 @@ import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  clearCoordinatorApnsRelayCommand,
   clearCoordinatorUpstreamCommand,
   extractCoordinatorCandidateRoutes,
   fetchCoordinatorStateCommand,
   inviteCoordinatorMemberCommand,
   revokeCoordinatorMemberCommand,
   selectShareableCoordinatorUrlForEnvironment,
+  setCoordinatorApnsRelayCommand,
   setCoordinatorRoleCommand,
   setCoordinatorUpstreamCommand,
 } from "~/state/coordinator";
@@ -84,10 +86,12 @@ function makeState(overrides: Partial<CoordinatorStateResponse> = {}): Coordinat
 }
 
 describe("web coordinator commands", () => {
-  it("exports all six environment commands", () => {
+  it("exports all coordinator environment commands", () => {
     for (const command of [
       fetchCoordinatorStateCommand,
       setCoordinatorRoleCommand,
+      setCoordinatorApnsRelayCommand,
+      clearCoordinatorApnsRelayCommand,
       inviteCoordinatorMemberCommand,
       revokeCoordinatorMemberCommand,
       setCoordinatorUpstreamCommand,

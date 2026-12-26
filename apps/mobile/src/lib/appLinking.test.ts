@@ -24,7 +24,11 @@ describe("shouldHandleAppLink", () => {
     },
   );
 
-  it.each(["t3code://expo-sharing/anything"])("ignores lifecycle URL %s", (url) => {
+  it.each([
+    "t3code://expo-sharing/anything",
+    "wade://push-relay?url=https%3A%2F%2Fpush.example.com&token=secret",
+    "t3code://push-relay?url=https%3A%2F%2Fpush.example.com&token=secret",
+  ])("ignores non-navigation URL %s", (url) => {
     expect(shouldHandleAppLink(url, true)).toBe(false);
   });
 });

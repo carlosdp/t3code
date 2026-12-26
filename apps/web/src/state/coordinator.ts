@@ -5,12 +5,14 @@ import {
   type ConnectionCatalogEntry,
 } from "@t3tools/client-runtime/connection";
 import {
+  clearCoordinatorApnsRelay,
   clearCoordinatorUpstream,
   fetchCoordinatorState,
   fetchCoordinatorSpaceText,
   inviteCoordinatorMember,
   revokeCoordinatorMember,
   selectShareableCoordinatorUrl,
+  setCoordinatorApnsRelay,
   setCoordinatorRole,
   setCoordinatorUpstream,
   type CoordinatorCandidateRoute,
@@ -18,6 +20,7 @@ import {
 import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
   CoordinatorInviteMemberRequest,
+  CoordinatorSetApnsRelayRequest,
   CoordinatorSetRoleRequest,
   CoordinatorSetUpstreamRequest,
   EnvironmentId,
@@ -41,6 +44,16 @@ export const fetchCoordinatorSpaceTextCommand = createEnvironmentCommand(connect
 export const setCoordinatorRoleCommand = createEnvironmentCommand(connectionAtomRuntime, {
   label: "coordinator:set-role",
   execute: (input: CoordinatorSetRoleRequest) => setCoordinatorRole(input),
+});
+
+export const setCoordinatorApnsRelayCommand = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "coordinator:set-apns-relay",
+  execute: (input: CoordinatorSetApnsRelayRequest) => setCoordinatorApnsRelay(input),
+});
+
+export const clearCoordinatorApnsRelayCommand = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "coordinator:clear-apns-relay",
+  execute: (_input: undefined) => clearCoordinatorApnsRelay(),
 });
 
 export const inviteCoordinatorMemberCommand = createEnvironmentCommand(connectionAtomRuntime, {

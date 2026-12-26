@@ -7,6 +7,7 @@ import { liveActivityRows, type AgentActivityAggregateState } from "@t3tools/sha
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -37,7 +38,22 @@ const ApnsErrorResponseJson = Schema.fromJsonString(
 );
 const decodeApnsErrorResponseJson = Schema.decodeUnknownOption(ApnsErrorResponseJson);
 
+const RelayDeliveryResultJson = Schema.fromJsonString(
+  Schema.Struct({
+    ok: Schema.Boolean,
+    status: Schema.Number,
+    reason: Schema.optional(Schema.String),
+    apnsId: Schema.NullOr(Schema.String),
+  }),
+);
+const decodeRelayDeliveryResultJson = Schema.decodeUnknownOption(RelayDeliveryResultJson);
+
 const encodeUnknownJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+export interface CoordinatorApnsRelayConfig {
+  readonly url: string;
+  readonly token: string;
+}
 
 export interface CoordinatorApnsDeliveryResult {
   readonly ok: boolean;
@@ -60,6 +76,7 @@ export interface CoordinatorApnsNotificationInput {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly deepLink: string;
+  readonly relay?: CoordinatorApnsRelayConfig | null;
 }
 
 export type CoordinatorApnsLiveActivityInput =
@@ -70,6 +87,7 @@ export type CoordinatorApnsLiveActivityInput =
       readonly event: "update";
       readonly state: AgentActivityAggregateState;
       readonly alert?: CoordinatorApnsLiveActivityAlert | null;
+      readonly relay?: CoordinatorApnsRelayConfig | null;
     }
   | {
       readonly token: string;
@@ -78,6 +96,7 @@ export type CoordinatorApnsLiveActivityInput =
       readonly event: "end";
       readonly state: AgentActivityAggregateState | null;
       readonly alert?: CoordinatorApnsLiveActivityAlert | null;
+      readonly relay?: CoordinatorApnsRelayConfig | null;
     };
 
 export class CoordinatorApnsRequestError extends Schema.TaggedError<CoordinatorApnsRequestError>()(
@@ -98,6 +117,8 @@ export class CoordinatorApnsClient extends Context.Service<
   CoordinatorApnsClient,
   {
     readonly isConfigured: boolean;
+    readonly hasLocalCredentials: boolean;
+    readonly envRelayUrl: string | null;
     readonly defaultBundleId: string;
     readonly sendNotification: (
       input: CoordinatorApnsNotificationInput,
@@ -121,6 +142,7 @@ interface CoordinatorApnsClientOptions {
   readonly authorityByEnvironment?: Partial<Record<CoordinatorApsEnvironment, string>>;
   readonly connectOptions?: NodeHttp2.SecureClientSessionOptions;
   readonly requestTimeoutMs?: number;
+  readonly fetchImpl?: typeof fetch;
 }
 
 export function isPermanentApnsTokenFailure(result: CoordinatorApnsDeliveryResult): boolean {
@@ -369,12 +391,44 @@ function defaultAuthority(environment: CoordinatorApsEnvironment): string {
     : "https://api.sandbox.push.apple.com";
 }
 
+function isApnsEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  const enabledFlag = readEnvVar(env, "T3CODE_APNS_ENABLED", "APNS_ENABLED")?.toLowerCase();
+  return enabledFlag !== "false" && enabledFlag !== "0";
+}
+
+function normalizeRelayUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    const cleanedPath = parsed.pathname.replace(/\/setup\/?$/i, "").replace(/\/+$/u, "");
+    return `${parsed.origin}${cleanedPath}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveEnvRelay(
+  env: Readonly<Record<string, string | undefined>>,
+): CoordinatorApnsRelayConfig | null {
+  if (!isApnsEnabled(env)) {
+    return null;
+  }
+  const rawUrl = readEnvVar(env, "T3CODE_APNS_RELAY_URL", "APNS_RELAY_URL");
+  const token = readEnvVar(env, "T3CODE_APNS_RELAY_TOKEN", "APNS_RELAY_TOKEN");
+  if (!rawUrl || !token) {
+    return null;
+  }
+  const url = normalizeRelayUrl(rawUrl);
+  return url === null ? null : { url, token };
+}
+
 const resolveCredentials = Effect.fn("CoordinatorApnsClient.resolveCredentials")(function* (
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const enabledFlag = readEnvVar(env, "T3CODE_APNS_ENABLED", "APNS_ENABLED")?.toLowerCase();
-  if (enabledFlag === "false" || enabledFlag === "0") {
+  if (!isApnsEnabled(env)) {
     return null;
   }
 
@@ -444,7 +498,16 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
   options?: CoordinatorApnsClientOptions,
 ) {
   const env = options?.env ?? process.env;
+  const enabled = isApnsEnabled(env);
   const credentials = yield* resolveCredentials(env);
+  const envRelay = resolveEnvRelay(env);
+  const defaultBundleId =
+    credentials?.defaultBundleId ??
+    readEnvVar(env, "T3CODE_APNS_BUNDLE_ID", "APNS_BUNDLE_ID") ??
+    DEFAULT_APNS_BUNDLE_ID;
+  const environmentOverride =
+    credentials?.environmentOverride ??
+    parseEnvironmentOverride(readEnvVar(env, "T3CODE_APNS_ENVIRONMENT", "APNS_ENVIRONMENT"));
   const requestTimeoutMs = options?.requestTimeoutMs ?? APNS_REQUEST_TIMEOUT_MS;
   const sessions = new Map<string, NodeHttp2.ClientHttp2Session>();
   let cachedJwt: { readonly token: string; readonly issuedAtMs: number } | null = null;
@@ -668,10 +731,100 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
     return first;
   });
 
+  const dispatchViaRelay = Effect.fnUntraced(function* (input: {
+    readonly relay: CoordinatorApnsRelayConfig;
+    readonly token: string;
+    readonly environment: CoordinatorApsEnvironment;
+    readonly pushType: "alert" | "liveactivity";
+    readonly topic: string;
+    readonly priority: "5" | "10";
+    readonly payload: Record<string, unknown>;
+  }) {
+    const fetchImpl = options?.fetchImpl ?? globalThis.fetch;
+    const targetUrl = `${input.relay.url.replace(/\/+$/u, "")}/v1/apns/send`;
+    const body = encodeUnknownJson({
+      token: input.token,
+      environment: input.environment,
+      pushType: input.pushType,
+      topic: input.topic,
+      priority: input.priority,
+      payload: input.payload,
+    });
+
+    return yield* Effect.tryPromise({
+      try: async (signal) => {
+        const response = await fetchImpl(targetUrl, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${input.relay.token}`,
+            "content-type": "application/json",
+          },
+          body,
+          signal,
+        });
+        const text = await response.text();
+        return { status: response.status, text };
+      },
+      catch: (cause) =>
+        new CoordinatorApnsRequestError({
+          pushType: input.pushType,
+          environment: input.environment,
+          stage: "request",
+          cause,
+        }),
+    }).pipe(
+      Effect.timeoutOption(Duration.millis(requestTimeoutMs)),
+      Effect.flatMap(
+        Option.match({
+          onNone: () =>
+            Effect.fail(
+              new CoordinatorApnsRequestError({
+                pushType: input.pushType,
+                environment: input.environment,
+                stage: "timeout",
+                cause: `Push relay request timed out after ${requestTimeoutMs}ms`,
+              }),
+            ),
+          onSome: ({ status, text }) => {
+            if (status < 200 || status >= 300) {
+              return Effect.fail(
+                new CoordinatorApnsRequestError({
+                  pushType: input.pushType,
+                  environment: input.environment,
+                  stage: "request",
+                  cause: `Push relay returned HTTP ${status}: ${text.slice(0, 200)}`,
+                }),
+              );
+            }
+            return Option.match(decodeRelayDeliveryResultJson(text), {
+              onNone: () =>
+                Effect.fail(
+                  new CoordinatorApnsRequestError({
+                    pushType: input.pushType,
+                    environment: input.environment,
+                    stage: "request",
+                    cause: "Push relay returned an unexpected JSON response.",
+                  }),
+                ),
+              onSome: (decoded) =>
+                Effect.succeed({
+                  ok: decoded.ok,
+                  status: decoded.status,
+                  ...(decoded.reason === undefined ? {} : { reason: decoded.reason }),
+                  apnsId: decoded.apnsId,
+                } satisfies CoordinatorApnsDeliveryResult),
+            });
+          },
+        }),
+      ),
+    );
+  });
+
   const sendNotification: CoordinatorApnsClient["Service"]["sendNotification"] = Effect.fn(
     "CoordinatorApnsClient.sendNotification",
   )(function* (input) {
-    if (credentials === null) {
+    const effectiveRelay = input.relay ?? envRelay;
+    if (!enabled || (effectiveRelay === null && credentials === null)) {
       return {
         ok: false,
         status: 0,
@@ -679,32 +832,42 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
         apnsId: null,
       };
     }
-    const environment = credentials.environmentOverride ?? input.apsEnvironment;
-    const bundleId = input.bundleId ?? credentials.defaultBundleId;
-    const payloadJson = encodeUnknownJson(
-      buildApnsNotificationPayload({
-        title: input.title,
-        body: input.body,
-        environmentId: input.environmentId,
-        threadId: input.threadId,
-        deepLink: input.deepLink,
-      }),
-    );
+    const environment = environmentOverride ?? input.apsEnvironment;
+    const bundleId = input.bundleId ?? defaultBundleId;
+    const payload = buildApnsNotificationPayload({
+      title: input.title,
+      body: input.body,
+      environmentId: input.environmentId,
+      threadId: input.threadId,
+      deepLink: input.deepLink,
+    });
+    if (effectiveRelay !== null) {
+      return yield* dispatchViaRelay({
+        relay: effectiveRelay,
+        token: input.token,
+        environment,
+        pushType: "alert",
+        topic: bundleId,
+        priority: "10",
+        payload,
+      });
+    }
     return yield* dispatchWithJwtRetry({
-      creds: credentials,
+      creds: credentials!,
       token: input.token,
       environment,
       pushType: "alert",
       topic: bundleId,
       priority: "10",
-      payloadJson,
+      payloadJson: encodeUnknownJson(payload),
     });
   });
 
   const sendLiveActivity: CoordinatorApnsClient["Service"]["sendLiveActivity"] = Effect.fn(
     "CoordinatorApnsClient.sendLiveActivity",
   )(function* (input) {
-    if (credentials === null) {
+    const effectiveRelay = input.relay ?? envRelay;
+    if (!enabled || (effectiveRelay === null && credentials === null)) {
       return {
         ok: false,
         status: 0,
@@ -712,8 +875,8 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
         apnsId: null,
       };
     }
-    const environment = credentials.environmentOverride ?? input.apsEnvironment;
-    const bundleId = input.bundleId ?? credentials.defaultBundleId;
+    const environment = environmentOverride ?? input.apsEnvironment;
+    const bundleId = input.bundleId ?? defaultBundleId;
     const nowEpochSeconds = Math.floor((yield* Clock.currentTimeMillis) / 1_000);
     const built =
       input.event === "end"
@@ -735,8 +898,19 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
             },
             bundleId,
           );
+    if (effectiveRelay !== null) {
+      return yield* dispatchViaRelay({
+        relay: effectiveRelay,
+        token: input.token,
+        environment,
+        pushType: "liveactivity",
+        topic: `${bundleId}.push-type.liveactivity`,
+        priority: built.priority,
+        payload: built.payload,
+      });
+    }
     return yield* dispatchWithJwtRetry({
-      creds: credentials,
+      creds: credentials!,
       token: input.token,
       environment,
       pushType: "liveactivity",
@@ -747,8 +921,10 @@ export const makeWithOptions = Effect.fn("CoordinatorApnsClient.makeWithOptions"
   });
 
   return CoordinatorApnsClient.of({
-    isConfigured: credentials !== null,
-    defaultBundleId: credentials?.defaultBundleId ?? DEFAULT_APNS_BUNDLE_ID,
+    isConfigured: credentials !== null || envRelay !== null,
+    hasLocalCredentials: credentials !== null,
+    envRelayUrl: envRelay?.url ?? null,
+    defaultBundleId,
     sendNotification,
     sendLiveActivity,
   });

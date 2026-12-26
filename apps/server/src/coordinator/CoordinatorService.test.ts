@@ -314,10 +314,13 @@ const makeTestHarness = (options?: {
       }),
     );
 
+    const apnsConfigured = options?.apnsConfigured ?? true;
     const apnsLayer = Layer.succeed(
       CoordinatorApnsClient.CoordinatorApnsClient,
       CoordinatorApnsClient.CoordinatorApnsClient.of({
-        isConfigured: options?.apnsConfigured ?? true,
+        isConfigured: apnsConfigured,
+        hasLocalCredentials: apnsConfigured,
+        envRelayUrl: null,
         defaultBundleId: "xyz.carlosdp.wade",
         sendNotification: (input) =>
           Effect.sync(() => {
@@ -1382,4 +1385,66 @@ it.effect(
         yield* Effect.promise(() => dispose());
       }
     }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("configures, verifies, uses, and clears a stored push notification relay", () =>
+  Effect.gen(function* () {
+    const harness = yield* makeTestHarness({ apnsConfigured: false });
+    const service = yield* CoordinatorService.CoordinatorService.pipe(
+      Effect.provide(harness.serviceLayer),
+    );
+
+    yield* service.setRole({ enabled: true });
+
+    const initialState = yield* service.getState;
+    expect(initialState.apnsConfigured).toBe(false);
+    expect(initialState.apnsMode).toBe("none");
+    expect(initialState.apnsRelay).toBeNull();
+
+    // Rejected token does not persist.
+    harness.setNextOutboundStatus(401);
+    const rejected = yield* service.setApnsRelay({
+      url: "https://push.carlosdp.xyz/setup",
+      token: "bad-token",
+    });
+    expect(rejected.ok).toBe(false);
+    expect(rejected.error).toContain("rejected");
+    expect(rejected.state.apnsConfigured).toBe(false);
+    expect(harness.outboundRequests.at(-1)).toMatchObject({
+      method: "GET",
+      url: "https://push.carlosdp.xyz/v1/auth/check",
+      authorization: "Bearer bad-token",
+    });
+
+    // Valid token persists and enables APNs delivery via relay.
+    harness.setNextOutboundStatus(200);
+    const saved = yield* service.setApnsRelay({
+      url: "https://push.carlosdp.xyz/setup",
+      token: "good-token",
+    });
+    expect(saved.ok).toBe(true);
+    expect(saved.state.apnsConfigured).toBe(true);
+    expect(saved.state.apnsMode).toBe("relay");
+    expect(saved.state.apnsRelay).toEqual({
+      url: "https://push.carlosdp.xyz",
+      source: "stored",
+    });
+
+    const reg = yield* service.registerDevice({
+      deviceId: "ios-relay-1",
+      label: "iPhone",
+      platform: "ios",
+      bundleId: "xyz.carlosdp.wade",
+      apsEnvironment: "production",
+      pushToken: "aabbccdd11223344aabbccdd11223344",
+      preferences: DEFAULT_PREFS,
+    });
+    expect(reg.configured).toBe(true);
+
+    // Clearing the relay disables APNs again.
+    const cleared = yield* service.clearApnsRelay;
+    expect(cleared.apnsConfigured).toBe(false);
+    expect(cleared.apnsMode).toBe("none");
+    expect(cleared.apnsRelay).toBeNull();
+  }).pipe(Effect.provide(NodeServices.layer)),
 );

@@ -1368,14 +1368,41 @@ export const CoordinatorUpstreamState = Schema.Struct({
 });
 export type CoordinatorUpstreamState = typeof CoordinatorUpstreamState.Type;
 
+export const CoordinatorApnsMode = Schema.Literals(["none", "local", "relay"]);
+export type CoordinatorApnsMode = typeof CoordinatorApnsMode.Type;
+
+export const CoordinatorApnsRelaySource = Schema.Literals(["stored", "env"]);
+export type CoordinatorApnsRelaySource = typeof CoordinatorApnsRelaySource.Type;
+
+export const CoordinatorApnsRelayState = Schema.Struct({
+  url: TrimmedNonEmptyString,
+  source: CoordinatorApnsRelaySource,
+});
+export type CoordinatorApnsRelayState = typeof CoordinatorApnsRelayState.Type;
+
 export const CoordinatorStateResponse = Schema.Struct({
   role: CoordinatorRole,
   apnsConfigured: Schema.Boolean,
+  apnsMode: Schema.optionalKey(CoordinatorApnsMode),
+  apnsRelay: Schema.optionalKey(Schema.NullOr(CoordinatorApnsRelayState)),
   members: Schema.Array(CoordinatorMemberSummary),
   registeredDeviceCount: Schema.Number,
   upstream: Schema.NullOr(CoordinatorUpstreamState),
 });
 export type CoordinatorStateResponse = typeof CoordinatorStateResponse.Type;
+
+export const CoordinatorSetApnsRelayRequest = Schema.Struct({
+  url: TrimmedNonEmptyString,
+  token: TrimmedNonEmptyString,
+});
+export type CoordinatorSetApnsRelayRequest = typeof CoordinatorSetApnsRelayRequest.Type;
+
+export const CoordinatorSetApnsRelayResponse = Schema.Struct({
+  ok: Schema.Boolean,
+  error: Schema.optionalKey(Schema.String),
+  state: CoordinatorStateResponse,
+});
+export type CoordinatorSetApnsRelayResponse = typeof CoordinatorSetApnsRelayResponse.Type;
 
 export const CoordinatorSetRoleRequest = Schema.Struct({
   enabled: Schema.Boolean,
@@ -1551,6 +1578,21 @@ class EnvironmentCoordinatorHttpApi extends HttpApiGroup.make("coordinator")
       payload: CoordinatorSetRoleRequest,
       success: CoordinatorStateResponse,
       error: CoordinatorClientWriteErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.put("setApnsRelay", "/api/coordinator/apns-relay", {
+      headers: OptionalBearerHeaders,
+      payload: CoordinatorSetApnsRelayRequest,
+      success: CoordinatorSetApnsRelayResponse,
+      error: CoordinatorClientWriteErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.delete("clearApnsRelay", "/api/coordinator/apns-relay", {
+      headers: OptionalBearerHeaders,
+      success: CoordinatorStateResponse,
+      error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   )
   .add(

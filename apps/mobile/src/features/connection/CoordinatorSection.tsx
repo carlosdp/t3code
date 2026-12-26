@@ -13,6 +13,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { CoordinatorStateResponse, EnvironmentId } from "@t3tools/contracts";
+import { parsePushRelaySetupLink } from "@t3tools/shared/remote";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural, useGT, useMessages } from "gt-react-native";
@@ -34,10 +35,12 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { environmentPresentations } from "../../state/presentation";
 import { saveCoordinatorEnvironmentIdForBackground } from "../../widgets/coordinatorStorage";
 import {
+  clearCoordinatorApnsRelayCommand,
   clearCoordinatorUpstreamCommand,
   fetchCoordinatorStateCommand,
   inviteCoordinatorMemberCommand,
   revokeCoordinatorMemberCommand,
+  setCoordinatorApnsRelayCommand,
   setCoordinatorRoleCommand,
   setCoordinatorUpstreamCommand,
 } from "../agent-awareness/coordinatorClient";
@@ -156,6 +159,7 @@ function LocalCoordinatorSection() {
     Readonly<Record<string, EnvironmentCoordinatorFetch>>
   >({});
   const [busyRole, setBusyRole] = useState(false);
+  const [busyRelay, setBusyRelay] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState<EnvironmentId | null>(null);
   const [connectingAll, setConnectingAll] = useState(false);
 
@@ -303,7 +307,7 @@ function LocalCoordinatorSection() {
         )
       : [];
 
-  const busy = busyRole || busyMemberId !== null || connectingAll;
+  const busy = busyRole || busyRelay || busyMemberId !== null || connectingAll;
 
   const persistCoordinatorId = async (nextId: EnvironmentId | null) => {
     await settleAsyncResult(() =>
@@ -579,6 +583,159 @@ function LocalCoordinatorSection() {
     });
   };
 
+  const handleConnectPushRelay = () => {
+    if (busy || selectedCoordinator === null) return;
+    void Dialog.prompt({
+      title: gt`Connect push relay`,
+      message: gt`Paste the push relay setup link for ${{ environment: selectedCoordinator.label }}.`,
+      placeholder: "https://…/setup#token=…",
+      initialValue: "",
+      confirmText: gt`Connect`,
+      onConfirm: (rawValue) => {
+        const parsed = parsePushRelaySetupLink(rawValue);
+        if (parsed === null) {
+          Dialog.alert(
+            gt`Invalid setup link`,
+            gt`Paste a full push relay setup link including its token.`,
+          );
+          return;
+        }
+        setBusyRelay(true);
+        void (async () => {
+          const result = await settleAsyncResult(() =>
+            runtime.runPromiseExit(
+              setCoordinatorApnsRelayCommand.run(appAtomRegistry, {
+                environmentId: selectedCoordinator.environmentId,
+                input: { url: parsed.url, token: parsed.token },
+              }),
+            ),
+          );
+          if (result._tag === "Failure") {
+            if (!isAtomCommandInterrupted(result)) {
+              Dialog.alert(
+                gt`Could not connect push relay`,
+                formatErrorMessage(
+                  squashAtomCommandFailure(result),
+                  gt`Could not save the push relay on ${{ environment: selectedCoordinator.label }}.`,
+                ),
+              );
+            }
+            return;
+          }
+          if (result.value.kind !== "ok") {
+            Dialog.alert(
+              gt`Could not connect push relay`,
+              result.value.kind === "unsupported"
+                ? gt`Update ${{ environment: selectedCoordinator.label }} to a newer server version first.`
+                : gt`${{ environment: selectedCoordinator.label }} is offline.`,
+            );
+            return;
+          }
+          if (!result.value.result.ok) {
+            Dialog.alert(
+              gt`Could not connect push relay`,
+              result.value.result.error ?? gt`The push relay rejected this setup link.`,
+            );
+            return;
+          }
+          const nextState = result.value.result.state;
+          setStateByEnvironment((previous) => ({
+            ...previous,
+            [selectedCoordinator.environmentId]: {
+              kind: "ok",
+              state: nextState,
+            },
+          }));
+          if (Platform.OS === "ios" && canUseCoordinatorIosPush()) {
+            void syncCoordinatorRegistration({
+              coordinatorEnvironmentId: selectedCoordinator.environmentId,
+              force: true,
+            });
+          }
+        })().finally(() => {
+          setBusyRelay(false);
+        });
+      },
+    });
+  };
+
+  const handleDisconnectPushRelay = () => {
+    if (busy || selectedCoordinator === null) return;
+    void Dialog.confirm({
+      title: gt`Disconnect push relay?`,
+      message: gt`${{ environment: selectedCoordinator.label }} will stop sending iOS notifications through this relay.`,
+      confirmText: gt`Disconnect`,
+      destructive: true,
+      onConfirm: () => {
+        setBusyRelay(true);
+        void (async () => {
+          const result = await settleAsyncResult(() =>
+            runtime.runPromiseExit(
+              clearCoordinatorApnsRelayCommand.run(appAtomRegistry, {
+                environmentId: selectedCoordinator.environmentId,
+                input: undefined,
+              }),
+            ),
+          );
+          if (result._tag === "Failure") {
+            if (!isAtomCommandInterrupted(result)) {
+              Dialog.alert(
+                gt`Could not disconnect push relay`,
+                formatErrorMessage(
+                  squashAtomCommandFailure(result),
+                  gt`Could not remove the push relay from ${{ environment: selectedCoordinator.label }}.`,
+                ),
+              );
+            }
+            return;
+          }
+          if (result.value.kind === "ok") {
+            const nextState = result.value.state;
+            setStateByEnvironment((previous) => ({
+              ...previous,
+              [selectedCoordinator.environmentId]: {
+                kind: "ok",
+                state: nextState,
+              },
+            }));
+          }
+          if (Platform.OS === "ios" && canUseCoordinatorIosPush()) {
+            void syncCoordinatorRegistration({
+              coordinatorEnvironmentId: selectedCoordinator.environmentId,
+              force: true,
+            });
+          }
+        })().finally(() => {
+          setBusyRelay(false);
+        });
+      },
+    });
+  };
+
+  const handlePressPushRelay = () => {
+    if (busy || selectedCoordinator === null || coordinatorState === null) return;
+    const relay = coordinatorState.apnsRelay;
+    if (relay?.source === "env") {
+      Dialog.alert(
+        gt`Push relay`,
+        gt`Configured on ${{ environment: selectedCoordinator.label }} via server environment variables (${{ url: relay.url }}).`,
+      );
+      return;
+    }
+    if (relay?.source === "stored") {
+      void Dialog.choose(relay.url, [
+        { text: gt`Replace setup link`, onPress: () => handleConnectPushRelay() },
+        {
+          text: gt`Disconnect`,
+          style: "destructive",
+          onPress: () => handleDisconnectPushRelay(),
+        },
+      ]);
+      return;
+    }
+    handleConnectPushRelay();
+  };
+
   const summaries = preferencesReady ? (preferencesResult.value.spaceSummaries ?? "all") : "off";
   const coordinatorSubtitle =
     selectedCoordinator === null
@@ -588,8 +745,8 @@ function LocalCoordinatorSection() {
         : coordinatorFetch?.kind === "unsupported"
           ? gt`Update server`
           : coordinatorState !== null
-            ? coordinatorState.apnsConfigured
-              ? gt`APNs ready · ${plural(
+            ? coordinatorState.apnsMode === "relay" || coordinatorState.apnsRelay != null
+              ? gt`Push relay · ${plural(
                   { count: coordinatorState.registeredDeviceCount },
                   {
                     one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
@@ -602,19 +759,33 @@ function LocalCoordinatorSection() {
                     other: part`${{ count: coordinatorState.members.length }} members`,
                   },
                 )}`
-              : gt`APNs not configured · ${plural(
-                  { count: coordinatorState.registeredDeviceCount },
-                  {
-                    one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
-                    other: part`${{ count: coordinatorState.registeredDeviceCount }} devices`,
-                  },
-                )} · ${plural(
-                  { count: coordinatorState.members.length },
-                  {
-                    one: part`${{ count: coordinatorState.members.length }} member`,
-                    other: part`${{ count: coordinatorState.members.length }} members`,
-                  },
-                )}`
+              : coordinatorState.apnsConfigured
+                ? gt`APNs ready · ${plural(
+                    { count: coordinatorState.registeredDeviceCount },
+                    {
+                      one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
+                      other: part`${{ count: coordinatorState.registeredDeviceCount }} devices`,
+                    },
+                  )} · ${plural(
+                    { count: coordinatorState.members.length },
+                    {
+                      one: part`${{ count: coordinatorState.members.length }} member`,
+                      other: part`${{ count: coordinatorState.members.length }} members`,
+                    },
+                  )}`
+                : gt`APNs not configured · ${plural(
+                    { count: coordinatorState.registeredDeviceCount },
+                    {
+                      one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
+                      other: part`${{ count: coordinatorState.registeredDeviceCount }} devices`,
+                    },
+                  )} · ${plural(
+                    { count: coordinatorState.members.length },
+                    {
+                      one: part`${{ count: coordinatorState.members.length }} member`,
+                      other: part`${{ count: coordinatorState.members.length }} members`,
+                    },
+                  )}`
             : gt`Checking Coordinator status…`;
 
   return (
@@ -682,6 +853,42 @@ function LocalCoordinatorSection() {
                 );
               })}
             </>
+          ) : null}
+          {selectedCoordinator !== null && coordinatorConnected && coordinatorState !== null ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Push relay`}
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              className="flex-row items-center gap-3 border-t border-border-subtle p-4 active:opacity-70"
+              onPress={handlePressPushRelay}
+            >
+              <SymbolView
+                name="bell.badge"
+                size={18}
+                tintColorClassName="accent-foreground-muted"
+              />
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Text className="text-base font-t3-bold text-foreground">{gt`Push relay`}</Text>
+                <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+                  {busyRelay
+                    ? gt`Updating…`
+                    : coordinatorState.apnsRelay
+                      ? coordinatorState.apnsRelay.url
+                      : coordinatorState.apnsConfigured
+                        ? gt`Using local APNs key on server`
+                        : gt`Paste a setup link for iOS notifications without server APNs keys`}
+                </Text>
+              </View>
+              <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+                {coordinatorState.apnsRelay?.source === "env"
+                  ? gt`Env`
+                  : coordinatorState.apnsRelay
+                    ? gt`Connected`
+                    : gt`Connect`}
+              </Text>
+              <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+            </Pressable>
           ) : null}
         </View>
       </SettingsSection>

@@ -415,3 +415,95 @@ it.effect(
       expect(received[2]?.priority).toBe("5");
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer))),
 );
+
+it.effect("dispatches notifications and Live Activities through a push relay", () =>
+  Effect.gen(function* () {
+    const requests: Array<{
+      readonly url: string;
+      readonly auth: string | null;
+      readonly body: Record<string, unknown>;
+    }> = [];
+    let nextResponse = () =>
+      new Response(JSON.stringify({ ok: true, status: 200, apnsId: "relay-apns-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const headers = new Headers(init?.headers);
+      requests.push({
+        url: typeof input === "string" ? input : input.toString(),
+        auth: headers.get("authorization"),
+        body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
+      });
+      return nextResponse();
+    };
+
+    const client = yield* CoordinatorApnsClient.makeWithOptions({
+      env: {
+        T3CODE_APNS_RELAY_URL: "https://push.carlosdp.xyz/setup",
+        T3CODE_APNS_RELAY_TOKEN: "env-relay-token",
+      },
+      fetchImpl,
+    });
+
+    expect(client.isConfigured).toBe(true);
+    expect(client.hasLocalCredentials).toBe(false);
+    expect(client.envRelayUrl).toBe("https://push.carlosdp.xyz");
+
+    const envResult = yield* client.sendNotification({
+      token: "abcdef1234567890abcdef1234567890",
+      apsEnvironment: "production",
+      title: "Approval needed",
+      body: "Approval: wade",
+      environmentId: envId,
+      threadId,
+      deepLink: `/threads/${envId}/${threadId}`,
+    });
+    expect(envResult).toEqual({ ok: true, status: 200, apnsId: "relay-apns-1" });
+    expect(requests[0]).toMatchObject({
+      url: "https://push.carlosdp.xyz/v1/apns/send",
+      auth: "Bearer env-relay-token",
+      body: {
+        token: "abcdef1234567890abcdef1234567890",
+        environment: "production",
+        pushType: "alert",
+        topic: "xyz.carlosdp.wade",
+        priority: "10",
+      },
+    });
+
+    // Runtime relay overrides env relay and passes through Apple 410 Unregistered cleanly.
+    nextResponse = () =>
+      new Response(
+        JSON.stringify({ ok: false, status: 410, reason: "Unregistered", apnsId: "relay-apns-2" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    const runtimeResult = yield* client.sendLiveActivity({
+      token: "deadbeef12345678deadbeef12345678",
+      apsEnvironment: "sandbox",
+      event: "update",
+      state: makeAggregate(),
+      alert: null,
+      relay: { url: "https://custom.relay.example", token: "runtime-token" },
+    });
+    expect(runtimeResult).toEqual({
+      ok: false,
+      status: 410,
+      reason: "Unregistered",
+      apnsId: "relay-apns-2",
+    });
+    expect(CoordinatorApnsClient.isPermanentApnsTokenFailure(runtimeResult)).toBe(true);
+    expect(requests[1]).toMatchObject({
+      url: "https://custom.relay.example/v1/apns/send",
+      auth: "Bearer runtime-token",
+      body: {
+        environment: "sandbox",
+        pushType: "liveactivity",
+        topic: "xyz.carlosdp.wade.push-type.liveactivity",
+        priority: "5",
+      },
+    });
+  }).pipe(Effect.provide(FileSystem.layerNoop({}))),
+);

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "wade-push-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "push.carlosdp.xyz",
+      "custom_domain": true,
+    },
+  ],
+  "vars": {
+    "ALLOWED_BUNDLE_IDS": "xyz.carlosdp.wade,xyz.carlosdp.wade.dev,xyz.carlosdp.wade.preview",
+  },
+  "observability": {
+    "enabled": true,
+  },
+}

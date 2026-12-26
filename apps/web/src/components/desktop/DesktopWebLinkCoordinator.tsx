@@ -8,7 +8,12 @@ import {
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
-import { readPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import {
+  readPairingAppLink,
+  readPushRelayAppLink,
+  resolveRemotePairingTarget,
+  type PushRelayLinkTarget,
+} from "@t3tools/shared/remote";
 import { useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
@@ -30,7 +35,13 @@ import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPa
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { resolveThreadRouteTarget } from "../../threadRoutes";
 import { assetEnvironment } from "../../state/assets";
+import {
+  fetchCoordinatorStateCommand,
+  setCoordinatorApnsRelayCommand,
+  setCoordinatorRoleCommand,
+} from "../../state/coordinator";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironment } from "../../state/environments";
+import { environmentPresentations } from "../../state/presentation";
 import { previewEnvironment } from "../../state/preview";
 import { allReachableShellsLiveAtom } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -96,6 +107,14 @@ export function DesktopWebLinkCoordinator() {
     refresh: true,
   });
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
+  const fetchCoordinatorState = useAtomCommand(fetchCoordinatorStateCommand, {
+    reportFailure: false,
+  });
+  const setCoordinatorRole = useAtomCommand(setCoordinatorRoleCommand, { reportFailure: false });
+  const setCoordinatorApnsRelay = useAtomCommand(setCoordinatorApnsRelayCommand, {
+    reportFailure: false,
+    reportDefect: false,
+  });
   const httpBaseUrl = useEnvironmentHttpBaseUrl(primaryEnvironment?.environmentId ?? null);
   const queueRef = useRef(Promise.resolve());
   const pairedUrlsRef = useRef(new Set<string>());
@@ -149,6 +168,139 @@ export function DesktopWebLinkCoordinator() {
       title: gt`Backend added`,
       description: gt`The environment is saved and will reconnect on app startup.`,
     });
+  };
+
+  const configurePushRelayFromLink = async (target: PushRelayLinkTarget) => {
+    const connected = [...appAtomRegistry.get(environmentPresentations.presentationsAtom).entries()]
+      .filter(([, presentation]) => presentation.connection.phase === "connected")
+      .map(([environmentId, presentation]) => ({
+        environmentId,
+        label: presentation.entry.target.label,
+      }));
+    if (connected.length === 0) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not connect push relay`,
+          description: gt`Connect a server first, then open the setup link again.`,
+        }),
+      );
+      return;
+    }
+
+    const states = await Promise.all(
+      connected.map(async (env) => {
+        const result = await fetchCoordinatorState({
+          environmentId: env.environmentId,
+          input: undefined,
+        });
+        return {
+          env,
+          state:
+            result._tag === "Success" && result.value.kind === "ok" ? result.value.state : null,
+        };
+      }),
+    );
+
+    const activeCoordinator = states.find((entry) => entry.state?.role === "coordinator");
+    const chosen =
+      activeCoordinator ??
+      states.find((entry) => entry.env.environmentId === primaryEnvironment?.environmentId) ??
+      states[0]!;
+    const alreadyCoordinator = chosen.state?.role === "coordinator";
+    const relayOrigin = new URL(target.url).origin;
+
+    const confirmed =
+      (await requestConfirmDialog(
+        alreadyCoordinator
+          ? gt`Connect ${{ environment: chosen.env.label }} to push relay ${{ origin: relayOrigin }}?`
+          : gt`Enable Coordinator on ${{ environment: chosen.env.label }} and connect push relay ${{ origin: relayOrigin }}?`,
+      )) ?? false;
+    if (!confirmed) return;
+
+    if (!alreadyCoordinator) {
+      const roleResult = await setCoordinatorRole({
+        environmentId: chosen.env.environmentId,
+        input: { enabled: true },
+      });
+      if (roleResult._tag === "Failure") {
+        if (!isAtomCommandInterrupted(roleResult)) {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Could not enable Coordinator`,
+              description:
+                thrownErrorMessage(squashAtomCommandFailure(roleResult), m) ??
+                gt`Failed to enable Coordinator mode.`,
+            }),
+          );
+        }
+        return;
+      }
+      if (roleResult.value.kind !== "ok") {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not enable Coordinator`,
+            description:
+              roleResult.value.kind === "unsupported"
+                ? gt`${{ environment: chosen.env.label }} needs a server update first.`
+                : gt`${{ environment: chosen.env.label }} disconnected.`,
+          }),
+        );
+        return;
+      }
+    }
+
+    const relayResult = await setCoordinatorApnsRelay({
+      environmentId: chosen.env.environmentId,
+      input: { url: target.url, token: target.token },
+    });
+    if (relayResult._tag === "Failure") {
+      if (!isAtomCommandInterrupted(relayResult)) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not connect push relay`,
+            description:
+              thrownErrorMessage(squashAtomCommandFailure(relayResult), m) ??
+              gt`Failed to save push relay.`,
+          }),
+        );
+      }
+      return;
+    }
+    if (relayResult.value.kind !== "ok") {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not connect push relay`,
+          description:
+            relayResult.value.kind === "unsupported"
+              ? gt`${{ environment: chosen.env.label }} needs a server update to use a push relay.`
+              : gt`${{ environment: chosen.env.label }} disconnected.`,
+        }),
+      );
+      return;
+    }
+    if (!relayResult.value.result.ok) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not connect push relay`,
+          description:
+            relayResult.value.result.error ?? gt`The push relay rejected the setup link.`,
+        }),
+      );
+      return;
+    }
+
+    toastManager.add({
+      type: "success",
+      title: gt`Push relay connected`,
+      description: gt`${{ environment: chosen.env.label }} is now using ${{ origin: relayOrigin }} for iOS notifications.`,
+    });
+    router.history.push("/settings/connections");
   };
 
   const startThread = async (
@@ -219,6 +371,11 @@ export function DesktopWebLinkCoordinator() {
     const pairingUrl = readPairingAppLink(url);
     if (pairingUrl !== null) {
       await pairFromLink(pairingUrl);
+      return;
+    }
+    const pushRelay = readPushRelayAppLink(url);
+    if (pushRelay !== null) {
+      await configurePushRelayFromLink(pushRelay);
       return;
     }
     const appPath = promptLinkAppPath(url);

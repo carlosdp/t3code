@@ -222,7 +222,7 @@ function CoordinatorNotificationsRouteScreen() {
   const coordinatorPushAvailable = canUseCoordinatorIosPush();
 
   const [serverApnsState, setServerApnsState] = useState<
-    "unknown" | "ready" | "unconfigured" | "unsupported"
+    "unknown" | "ready" | "relay" | "unconfigured" | "unsupported"
   >("unknown");
 
   const storedPreferences = AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value : {};
@@ -249,7 +249,13 @@ function CoordinatorNotificationsRouteScreen() {
       if (result.value.kind === "unsupported") {
         setServerApnsState("unsupported");
       } else if (result.value.kind === "ok") {
-        setServerApnsState(result.value.state.apnsConfigured ? "ready" : "unconfigured");
+        setServerApnsState(
+          result.value.state.apnsMode === "relay" || result.value.state.apnsRelay != null
+            ? "relay"
+            : result.value.state.apnsConfigured
+              ? "ready"
+              : "unconfigured",
+        );
       }
     });
     return () => {
@@ -296,7 +302,9 @@ function CoordinatorNotificationsRouteScreen() {
     (registrationMatches && registration.status === "unsupported") ||
     serverApnsState === "unsupported";
   const apnsReady =
-    (registrationMatches && registration.apnsConfigured) || serverApnsState === "ready";
+    (registrationMatches && registration.apnsConfigured) ||
+    serverApnsState === "ready" ||
+    serverApnsState === "relay";
 
   const pushSubtitle = !coordinatorPushAvailable
     ? gt`Unavailable in this app build`
@@ -307,7 +315,7 @@ function CoordinatorNotificationsRouteScreen() {
         : serverUnsupported
           ? gt`Update ${{ environment: coordinatorLabel }} to enable notifications`
           : apnsUnconfigured
-            ? gt`Configure ${{ envVar: "T3CODE_APNS_*" }} on ${{ environment: coordinatorLabel }}`
+            ? gt`Connect a push relay in Environments or set ${{ envVar: "T3CODE_APNS_*" }} on ${{ environment: coordinatorLabel }}`
             : pushEnabled && registrationMatches && registration.status === "registered"
               ? gt`Active via ${{ environment: coordinatorLabel }}`
               : pushEnabled && registrationMatches && registration.status === "syncing"
@@ -323,7 +331,7 @@ function CoordinatorNotificationsRouteScreen() {
       : serverUnsupported
         ? gt`Update ${{ environment: coordinatorLabel }} to enable Live Activities`
         : apnsUnconfigured
-          ? gt`Configure ${{ envVar: "T3CODE_APNS_*" }} on ${{ environment: coordinatorLabel }}`
+          ? gt`Connect a push relay in Environments or set ${{ envVar: "T3CODE_APNS_*" }} on ${{ environment: coordinatorLabel }}`
           : liveActivitiesEnabled && registrationMatches && registration.liveActivityActive
             ? gt`Active via ${{ environment: coordinatorLabel }}`
             : gt`Show live agent status on your Lock Screen and Dynamic Island`;
@@ -332,11 +340,13 @@ function CoordinatorNotificationsRouteScreen() {
     ? gt`Offline`
     : serverUnsupported
       ? gt`Update server`
-      : apnsReady
-        ? gt`APNs ready`
-        : apnsUnconfigured
-          ? gt`APNs not configured`
-          : gt`Connected`;
+      : serverApnsState === "relay"
+        ? gt`Push relay`
+        : apnsReady
+          ? gt`APNs ready`
+          : apnsUnconfigured
+            ? gt`APNs not configured`
+            : gt`Connected`;
 
   const saveAndSync = async (
     patch: Parameters<typeof saveMobilePreferences.run>[1],

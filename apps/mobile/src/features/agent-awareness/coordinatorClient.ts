@@ -1,4 +1,5 @@
 import {
+  clearCoordinatorApnsRelay,
   clearCoordinatorUpstream,
   fetchCoordinatorSpaceText,
   fetchCoordinatorState,
@@ -7,6 +8,7 @@ import {
   registerCoordinatorDevice,
   registerCoordinatorLiveActivity,
   revokeCoordinatorMember,
+  setCoordinatorApnsRelay,
   setCoordinatorRole,
   setCoordinatorUpstream,
   unregisterCoordinatorDevice,
@@ -16,6 +18,7 @@ import type {
   CoordinatorDeviceRegistrationRequest,
   CoordinatorInviteMemberRequest,
   CoordinatorLiveActivityRegistrationRequest,
+  CoordinatorSetApnsRelayRequest,
   CoordinatorSetRoleRequest,
   CoordinatorSetUpstreamRequest,
   EnvironmentId,
@@ -31,6 +34,16 @@ export const fetchCoordinatorStateCommand = createEnvironmentCommand(connectionA
 export const setCoordinatorRoleCommand = createEnvironmentCommand(connectionAtomRuntime, {
   label: "coordinator:setRole",
   execute: (payload: CoordinatorSetRoleRequest) => setCoordinatorRole(payload),
+});
+
+export const setCoordinatorApnsRelayCommand = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "coordinator:setApnsRelay",
+  execute: (payload: CoordinatorSetApnsRelayRequest) => setCoordinatorApnsRelay(payload),
+});
+
+export const clearCoordinatorApnsRelayCommand = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "coordinator:clearApnsRelay",
+  execute: (_input: void) => clearCoordinatorApnsRelay(),
 });
 
 export const inviteCoordinatorMemberCommand = createEnvironmentCommand(connectionAtomRuntime, {
