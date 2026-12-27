@@ -105,7 +105,9 @@ async function awaitFile() {
   const filePath = args[1];
   const pattern = args[2];
   if (!filePath || !pattern) {
-    NodeProcess.stderr.write("Usage: await-ready.mjs file <path> <pattern> [--pid p] [--timeout s]\n");
+    NodeProcess.stderr.write(
+      "Usage: await-ready.mjs file <path> <pattern> [--pid p] [--timeout s]\n",
+    );
     NodeProcess.exit(3);
   }
 
@@ -145,14 +147,18 @@ async function awaitFile() {
       watcher?.close();
       // It may have written the marker and exited since the check above.
       if (fileContains(filePath, pattern)) NodeProcess.exit(0);
-      NodeProcess.stderr.write(`Process ${watchPid} died before "${pattern}" appeared in ${filePath}\n`);
+      NodeProcess.stderr.write(
+        `Process ${watchPid} died before "${pattern}" appeared in ${filePath}\n`,
+      );
       NodeProcess.exit(2);
     }
     await new Promise((r) => setTimeout(r, pidCheck ?? pollMs));
   }
 
   watcher?.close();
-  NodeProcess.stderr.write(`Timed out after ${timeoutSec}s waiting for "${pattern}" in ${filePath}\n`);
+  NodeProcess.stderr.write(
+    `Timed out after ${timeoutSec}s waiting for "${pattern}" in ${filePath}\n`,
+  );
   NodeProcess.exit(1);
 }
 
