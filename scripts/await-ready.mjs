@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 
-// Wait for a TCP port to accept connections or a file to contain a pattern.
+// Wait for a TCP port to accept connections or a file to contain a pattern (run it without arguments for usage).
 // Exits 0 on match, 1 on timeout, 2 on watched-process death, 3 on bad usage.
-//
-// Usage:
-//   node scripts/await-ready.mjs port <port> [--host <host>] [--pid <pid>] [--timeout <seconds>]
-//   node scripts/await-ready.mjs file <path> <pattern> [--pid <pid>] [--timeout <seconds>]
 
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
