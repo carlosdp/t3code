@@ -14729,63 +14729,63 @@
   ],
   "184f0856b21abe56": "Replace setup link",
   "acd76065828bd3c0": "Pick one always-on server for notifications and widgets",
-  "9cf91397d15c3151": [
+  "52608adba99d62c5": [
     "Push relay · ",
     [
-      "count",
+      "devices",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["devices"], " device"],
+        "other": [["devices"], " devices"]
       }
     ],
     " · ",
     [
-      "count",
+      "members",
       "plural",
       {
-        "one": [["count"], " member"],
-        "other": [["count"], " members"]
+        "one": [["members"], " member"],
+        "other": [["members"], " members"]
       }
     ]
   ],
-  "43597c35cbb698e7": [
+  "66a3402c4a520290": [
     "APNs ready · ",
     [
-      "count",
+      "devices",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["devices"], " device"],
+        "other": [["devices"], " devices"]
       }
     ],
     " · ",
     [
-      "count",
+      "members",
       "plural",
       {
-        "one": [["count"], " member"],
-        "other": [["count"], " members"]
+        "one": [["members"], " member"],
+        "other": [["members"], " members"]
       }
     ]
   ],
-  "a2aeef4af71e874c": [
+  "1092d92147dd3f31": [
     "APNs not configured · ",
     [
-      "count",
+      "devices",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["devices"], " device"],
+        "other": [["devices"], " devices"]
       }
     ],
     " · ",
     [
-      "count",
+      "members",
       "plural",
       {
-        "one": [["count"], " member"],
-        "other": [["count"], " members"]
+        "one": [["members"], " member"],
+        "other": [["members"], " members"]
       }
     ]
   ],

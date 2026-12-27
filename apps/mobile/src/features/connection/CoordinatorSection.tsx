@@ -737,6 +737,8 @@ function LocalCoordinatorSection() {
   };
 
   const summaries = preferencesReady ? (preferencesResult.value.spaceSummaries ?? "all") : "off";
+  const devices = coordinatorState?.registeredDeviceCount ?? 0;
+  const members = coordinatorState?.members.length ?? 0;
   const coordinatorSubtitle =
     selectedCoordinator === null
       ? gt`Pick one always-on server for notifications and widgets`
@@ -747,43 +749,43 @@ function LocalCoordinatorSection() {
           : coordinatorState !== null
             ? coordinatorState.apnsMode === "relay" || coordinatorState.apnsRelay != null
               ? gt`Push relay · ${plural(
-                  { count: coordinatorState.registeredDeviceCount },
+                  { devices },
                   {
-                    one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
-                    other: part`${{ count: coordinatorState.registeredDeviceCount }} devices`,
+                    one: part`${{ devices }} device`,
+                    other: part`${{ devices }} devices`,
                   },
                 )} · ${plural(
-                  { count: coordinatorState.members.length },
+                  { members },
                   {
-                    one: part`${{ count: coordinatorState.members.length }} member`,
-                    other: part`${{ count: coordinatorState.members.length }} members`,
+                    one: part`${{ members }} member`,
+                    other: part`${{ members }} members`,
                   },
                 )}`
               : coordinatorState.apnsConfigured
                 ? gt`APNs ready · ${plural(
-                    { count: coordinatorState.registeredDeviceCount },
+                    { devices },
                     {
-                      one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
-                      other: part`${{ count: coordinatorState.registeredDeviceCount }} devices`,
+                      one: part`${{ devices }} device`,
+                      other: part`${{ devices }} devices`,
                     },
                   )} · ${plural(
-                    { count: coordinatorState.members.length },
+                    { members },
                     {
-                      one: part`${{ count: coordinatorState.members.length }} member`,
-                      other: part`${{ count: coordinatorState.members.length }} members`,
+                      one: part`${{ members }} member`,
+                      other: part`${{ members }} members`,
                     },
                   )}`
                 : gt`APNs not configured · ${plural(
-                    { count: coordinatorState.registeredDeviceCount },
+                    { devices },
                     {
-                      one: part`${{ count: coordinatorState.registeredDeviceCount }} device`,
-                      other: part`${{ count: coordinatorState.registeredDeviceCount }} devices`,
+                      one: part`${{ devices }} device`,
+                      other: part`${{ devices }} devices`,
                     },
                   )} · ${plural(
-                    { count: coordinatorState.members.length },
+                    { members },
                     {
-                      one: part`${{ count: coordinatorState.members.length }} member`,
-                      other: part`${{ count: coordinatorState.members.length }} members`,
+                      one: part`${{ members }} member`,
+                      other: part`${{ members }} members`,
                     },
                   )}`
             : gt`Checking Coordinator status…`;
