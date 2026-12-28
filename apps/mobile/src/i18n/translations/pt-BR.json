@@ -13248,6 +13248,7 @@
   "377087111683c975": "O que fazer em vez disso?",
   "2809aeaf6482b9b8": "Sua resposta",
   "f68e7d149940515d": "Já foram todos.",
+  "a27f4299d30f4fd2": "Precisa de resposta",
   "f6b7dae49b652100": "Instalar agora",
   "6753deea17e91bf5": "Uso compartilhado do ChatGPT",
   "6548d89073d94bb4": [
@@ -14515,6 +14516,10 @@
   "6b7b6b10779e0944": "aba padrão",
   "48d13bc9ce37be5e": "Ações da conversa",
   "b9a76837f247181c": "Nenhuma conversa ativa",
+  "09356dc9f9dcc583": "Precisam de você",
+  "c031acbda8e9cbac": "Pronto para você",
+  "daf837be8b17aa6c": "Em andamento",
+  "d35bd1fd4dadde12": "Ocioso",
   "aa1db0d6ea4f4b9d": [["organization"], " gerencia as atualizações do Wade."],
   "cd7577b607dbef7f": [
     ["organization"],

@@ -24,10 +24,14 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 
+export type SpaceTone = "approval" | "input" | "failed" | "done" | "working" | "idle";
+
 export interface SpaceMember {
   readonly key: string;
   readonly thread: EnvironmentThreadShell;
   readonly state: "idle" | "working" | "attention" | "done";
+  readonly status: ThreadListStatus;
+  readonly tone: SpaceTone;
   readonly activity?: string;
 }
 
@@ -77,6 +81,7 @@ function sameSpaceMember(left: SpaceMember, right: SpaceMember): boolean {
   return (
     left.key === right.key &&
     left.state === right.state &&
+    left.status === right.status &&
     left.activity === right.activity &&
     left.thread.latestRun?.runId === right.thread.latestRun?.runId &&
     left.thread.latestRun?.status === right.thread.latestRun?.status &&
@@ -167,6 +172,35 @@ export function createSpaceTimeLabel(resolve: MessageResolver) {
   };
 }
 
+const TONE_BY_STATUS: Partial<Record<ThreadListStatus, SpaceTone>> = {
+  approval: "approval",
+  request: "approval",
+  input: "input",
+  action: "input",
+  failed: "failed",
+  limited: "failed",
+  working: "working",
+  preparing: "working",
+  waiting: "working",
+};
+
+/** The agent a chat is listed for: one that needs the user, else the first with any news. */
+export function spaceSpeaker({ lead, members }: SpaceGroup): SpaceMember {
+  if (lead.state === "attention") return lead;
+  return (
+    members.find((member) => member.state === "attention") ??
+    (lead.state === "idle" ? members.find((member) => member.state !== "idle") : undefined) ??
+    lead
+  );
+}
+
+const SECTIONS = ["attention", "done", "working", "idle"] as const;
+
+/** Chats that need the user come first. Each section keeps the list's own order. */
+export function sectionSpaceGroups(groups: readonly SpaceGroup[]): readonly SpaceGroup[] {
+  return SECTIONS.flatMap((state) => groups.filter((group) => spaceSpeaker(group).state === state));
+}
+
 export function selectSpaceGroups(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
@@ -192,18 +226,13 @@ export function selectSpaceGroups(input: {
       !input.syncingEnvironments.has(thread.environmentId) &&
       hasUnseenCompletion(thread);
     const activity = input.activity(status, thread, unread);
-    const working = status === "working" || status === "preparing" || status === "waiting";
-    const attention =
-      status === "input" ||
-      status === "approval" ||
-      status === "action" ||
-      status === "request" ||
-      status === "failed" ||
-      status === "limited";
+    const tone = TONE_BY_STATUS[status] ?? (unread ? "done" : "idle");
     return {
       key: scopedThreadKey(thread.environmentId, thread.id),
       thread,
-      state: attention ? "attention" : working ? "working" : unread ? "done" : "idle",
+      state: tone === "approval" || tone === "input" || tone === "failed" ? "attention" : tone,
+      status,
+      tone,
       ...(activity ? { activity } : {}),
     };
   };

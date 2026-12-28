@@ -14319,6 +14319,7 @@
   "377087111683c975": "Co zrobić zamiast tego?",
   "2809aeaf6482b9b8": "Twoja odpowiedź",
   "f68e7d149940515d": "To już wszyscy.",
+  "a27f4299d30f4fd2": "Wymaga odpowiedzi",
   "f6b7dae49b652100": "Zainstaluj teraz",
   "6753deea17e91bf5": "Udostępnione użycie ChatGPT",
   "6548d89073d94bb4": [
@@ -15647,6 +15648,10 @@
   "6b7b6b10779e0944": "domyślna karta",
   "48d13bc9ce37be5e": "Działania w wątku",
   "b9a76837f247181c": "Brak aktywnych wątków",
+  "09356dc9f9dcc583": "Potrzebują Ciebie",
+  "c031acbda8e9cbac": "Gotowe dla Ciebie",
+  "daf837be8b17aa6c": "W toku",
+  "d35bd1fd4dadde12": "Bezczynne",
   "aa1db0d6ea4f4b9d": [["organization"], " zarządza aktualizacjami Wade."],
   "cd7577b607dbef7f": [
     ["organization"],

@@ -13300,6 +13300,7 @@
   "377087111683c975": "Was soll stattdessen passieren?",
   "2809aeaf6482b9b8": "Deine Antwort",
   "f68e7d149940515d": "Das waren alle.",
+  "a27f4299d30f4fd2": "Antwort nötig",
   "f6b7dae49b652100": "Jetzt installieren",
   "6753deea17e91bf5": "Geteilte ChatGPT-Nutzung",
   "6548d89073d94bb4": [
@@ -14562,6 +14563,10 @@
   "6b7b6b10779e0944": "Standardtab",
   "48d13bc9ce37be5e": "Thread-Aktionen",
   "b9a76837f247181c": "Keine aktiven Threads",
+  "09356dc9f9dcc583": "Braucht dich",
+  "c031acbda8e9cbac": "Bereit für dich",
+  "daf837be8b17aa6c": "In Arbeit",
+  "d35bd1fd4dadde12": "Inaktiv",
   "aa1db0d6ea4f4b9d": [["organization"], " verwaltet die Updates von Wade."],
   "cd7577b607dbef7f": [
     ["organization"],

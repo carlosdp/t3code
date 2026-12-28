@@ -90,6 +90,19 @@ const bubbleClass: Record<Pose | "sleep", string> = {
   sleep: "bubble sleep",
 };
 
+const stateIcons: Partial<Record<SpaceAgent["tone"], string>> = {
+  approval: "M10 3v8M10 16h.1",
+  input: "M6.6 7.2Q6.8 3.6 10 3.6t3.4 3.2Q13.4 9 10 10.6V12M10 16h.1",
+  failed: "M5 5l10 10M15 5L5 15",
+  done: "M4 10.6l4 4L16 6",
+};
+const stateMarks: Partial<Record<SpaceAgent["tone"], string>> = {
+  approval: "!",
+  input: "?",
+  failed: "×",
+  done: "✓",
+};
+
 let rowTemplate: HTMLDivElement | undefined;
 let personTemplate: HTMLButtonElement | undefined;
 
@@ -115,6 +128,15 @@ function buildRowTemplate() {
   element(caption, "span", "");
   const more = element(container, "button", "more");
   symbol(more, "M4 10h.1M10 10h.1M16 10h.1").setAttribute("width", "22");
+  element(open, "span", "state").hidden = true;
+  const head = document.createElement("div");
+  head.className = "head";
+  head.hidden = true;
+  head.setAttribute("role", "heading");
+  head.setAttribute("aria-level", "2");
+  element(head, "span", "");
+  element(head, "b", "");
+  container.prepend(head);
   return (rowTemplate = container);
 }
 
@@ -164,7 +186,8 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
   const team = teams[tint]!;
   container.style.setProperty("--wash", team.wash);
   container.style.setProperty("--ink", team.ink);
-  const open = container.firstElementChild as HTMLButtonElement;
+  const head = container.firstElementChild as HTMLDivElement;
+  const open = head.nextElementSibling as HTMLButtonElement;
   const caption = open.nextElementSibling as HTMLDivElement;
   const more = caption.nextElementSibling as HTMLButtonElement;
   const title = open.firstElementChild as HTMLSpanElement;
@@ -172,6 +195,7 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
   const project = meta.firstElementChild as HTMLSpanElement;
   const machine = project.nextElementSibling as HTMLSpanElement;
   const time = machine.nextElementSibling as HTMLSpanElement;
+  const state = meta.nextElementSibling as HTMLSpanElement;
   const icon = project.firstElementChild as HTMLImageElement;
   const folder = icon.nextElementSibling as SVGSVGElement;
   const projectName = folder.nextElementSibling as HTMLElement;
@@ -180,8 +204,13 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
   return {
     room,
     container,
+    head,
+    headName: head.firstElementChild as HTMLSpanElement,
+    headCount: head.lastElementChild as HTMLElement,
+    headHeight: 0,
     open,
     title,
+    state,
     project,
     icon,
     folder,
@@ -209,6 +238,7 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
     capLeft: NaN,
     capTip: NaN,
     capBottom: "",
+    capStart: 0,
     capEnd: 0,
     capWidth: NaN,
     openMinH: NaN,
@@ -223,7 +253,12 @@ function createRow(room: SpaceRoom, index: number, tint: number) {
     cols: 0,
     size: 0,
     rigScale: 0,
+    /** Index of the agent standing in front of their desk, or -1. */
+    front: -1,
+    nudge: 0,
+    compact: false,
     layoutDirty: true,
+    movedMark: 0,
     geomGen: 0,
     syncMark: 0,
     visMark: 0,
@@ -269,6 +304,21 @@ function updateRow(row: Row, prev: SpaceRoom | undefined, menuLabel: string, men
     if (prev || room.timeLabel) row.time.textContent = room.timeLabel;
     changed = true;
   }
+  if (!prev || prev.tone !== room.tone || prev.stateLabel !== room.stateLabel) {
+    row.container.dataset.tone = room.tone;
+    const icon = stateIcons[room.tone];
+    row.state.hidden = !icon;
+    row.state.replaceChildren();
+    if (icon) {
+      symbol(row.state, icon);
+      row.state.append(room.stateLabel);
+    }
+    changed = true;
+  }
+  if (!prev || prev.section !== room.section) {
+    row.container.dataset.section = room.section;
+    changed = true;
+  }
   if (titleChanged || menuChanged)
     row.more.setAttribute("aria-label", menuLabel + ", " + room.title);
   return changed;
@@ -303,8 +353,12 @@ function syncCaption(row: Row, summaries: ReadonlyMap<string, string>) {
   if (summary && speaker) {
     if (row.capText !== summary) row.summary.textContent = row.capText = summary;
     if (row.capState !== speaker.state) row.caption.dataset.state = row.capState = speaker.state;
-    const tailX = row.start + row.rigWidth + ((row.overhead % row.cols) + 0.56) * row.pitch;
-    const left = Math.max(row.start, Math.min(row.capEnd - row.capWidth, tailX - row.capWidth / 2));
+    const tailX =
+      row.start + row.rigWidth + ((row.overhead % row.cols) + 0.56) * row.pitch + row.nudge;
+    const left = Math.max(
+      row.capStart,
+      Math.min(row.capEnd - row.capWidth, tailX - row.capWidth / 2),
+    );
     const tip = Math.max(14, Math.min(row.capWidth - 14, tailX - left));
     const cs = row.caption.style;
     if (row.capLeft !== left) cs.left = (row.capLeft = left) + "px";
@@ -314,6 +368,13 @@ function syncCaption(row: Row, summaries: ReadonlyMap<string, string>) {
 }
 
 const benchSpacing = 78;
+const personHeight = (index: number, size: number) => size * (index ? 61 : 78);
+
+function agentSize(row: Row, index: number) {
+  const { size, lines, front } = row;
+  const seated = index === 0 ? size : Math.min(size, lines > 1 ? 0.64 : 0.77);
+  return index === front ? seated * (row.room.agents.length > 1 ? 1.4 : 1.32) : seated;
+}
 
 // Group the scientists horizontally. A second bench keeps large teams individually tappable.
 function arrange(
@@ -323,7 +384,10 @@ function arrange(
   wide: boolean,
   summaries: ReadonlyMap<string, string>,
 ) {
+  const { section } = row.room;
   const count = row.room.agents.length;
+  const compact = section === "idle" && count === 1;
+  const ahead = section === "attention" || section === "done";
   const inset = count === 1 ? 35 : 18;
   const minLab = 44 * count + 36 + inset;
   const extraLine = !wide && (count > 3 || minLab + 142 > available);
@@ -338,15 +402,23 @@ function arrange(
   const pitch = Math.min(wide ? 75 : 61, Math.max(44, (space - inset) / (cols + 1.25)));
   const rigWidth = Math.max(36, Math.min(wide ? 106 : 78, space - pitch * cols - inset));
   const rigScale = Math.min(0.47, rigWidth / 203);
-  const size = Math.min(wide ? 0.76 : 0.69, pitch / 74);
+  const size = compact
+    ? 0.4
+    : Math.min(section === "working" ? 0.56 : wide ? 0.76 : 0.69, pitch / 74);
   const labWidth = pitch * cols + rigWidth + inset;
   const start = right - labWidth;
-  const labHeight = (wide ? 124 : 116) + (count > 1 ? 16 : 0) + (lines - 1) * benchSpacing;
+  const benchHeight = section === "working" ? 112 : wide ? 124 : 116;
+  const labHeight = compact
+    ? 58
+    : benchHeight +
+      (count > 1 ? 16 : 0) +
+      (lines - 1) * benchSpacing +
+      (ahead ? (count > 1 ? 30 : 48) : 0);
   const os = row.open.style;
   if (row.openMinH !== labHeight) os.minHeight = (row.openMinH = labHeight) + "px";
-  const padBottom = extraLine ? labHeight + 12 : 14;
+  const padBottom = compact ? 0 : extraLine ? labHeight + 12 : 14;
   if (row.openPadBottom !== padBottom) os.paddingBottom = (row.openPadBottom = padBottom) + "px";
-  const padRight = 22 + (extraLine ? 36 : labWidth + 8);
+  const padRight = compact ? 104 : 22 + (extraLine ? 36 : labWidth + 8);
   if (row.openPadRight !== padRight) os.paddingRight = (row.openPadRight = padRight) + "px";
   row.extraLine = extraLine;
   row.labHeight = labHeight;
@@ -357,34 +429,45 @@ function arrange(
   row.cols = cols;
   row.size = size;
   row.rigScale = rigScale;
+  row.front = ahead ? row.speakerIndex : -1;
+  // Bring a lone scientist's robot and shadow in from the card's edge.
+  row.nudge = compact ? 12 : ahead && count === 1 ? -12 : 0;
+  if (row.compact !== compact) row.container.classList.toggle("compact", (row.compact = compact));
   row.layoutDirty = false;
 
   // Captions share the bench bounds, so changing the speaker never moves a tap target.
   row.capEnd = right - (extraLine ? 0 : 36);
-  const capWidth = Math.min(wide ? 214 : 180, row.capEnd - start);
+  row.capStart = start - (ahead ? 12 : 0);
+  const capWidth = Math.min(wide ? 214 : 180, row.capEnd - row.capStart);
+  const capY =
+    row.front >= 0 && lines === 1
+      ? 30 + personHeight(row.front, agentSize(row, row.front))
+      : labHeight - (section === "working" ? 38 : wide ? 32 : 29);
   const capBottom = extraLine
-    ? labHeight - 29 + "px"
-    : "calc(50% + " + (labHeight / 2 - (wide ? 32 : 29)) + "px)";
+    ? capY + "px"
+    : "calc(50% + " + (capY - (labHeight + row.headHeight) / 2) + "px)";
   if (row.capWidth !== capWidth) row.caption.style.width = (row.capWidth = capWidth) + "px";
   if (row.capBottom !== capBottom) row.caption.style.bottom = row.capBottom = capBottom;
   syncCaption(row, summaries);
 }
 
 function updateRowGeometry(row: Row) {
-  const { extraLine, labHeight, start, rigWidth, rigScale, pitch, lines, cols, size } = row;
-  const floorY = row.height - 25 - (extraLine ? 0 : (row.height - labHeight) / 2);
+  const { extraLine, labHeight, start, rigWidth, rigScale, pitch, lines, cols, compact, nudge } =
+    row;
+  const spare = extraLine ? 0 : (row.height - row.headHeight - labHeight) / 2;
+  const floorY = row.height - (compact ? 16 : 25) - spare;
   row.rig.x = start + rigWidth * 0.5 + 96 * rigScale;
   row.rig.y = floorY - 10 - ((lines - 1) * benchSpacing) / 2;
-  row.rig.size = rigScale;
+  row.rig.size = row.front >= 0 ? rigScale * 0.78 : rigScale;
   const count = row.room.agents.length;
   const slots = row.slots;
   if (slots.length !== count) slots.length = count;
   for (let i = 0; i < count; i++) {
     const line = Math.floor(i / cols);
     const col = i % cols;
-    const x = start + rigWidth + (col + 0.56) * pitch;
+    const x = start + rigWidth + (col + 0.56) * pitch + nudge;
     const y = floorY - (lines - 1 - line) * benchSpacing - (lines > 1 && i > 0 ? 4 : 0);
-    const s = i === 0 ? size : Math.min(size, lines > 1 ? 0.64 : 0.77);
+    const s = agentSize(row, i);
     const slot = slots[i];
     if (slot) {
       slot.x = x;
@@ -591,11 +674,12 @@ function makeScene() {
       const { rig } = row;
       model.equipment.position.set(rig.x, 0, rig.y / depth);
       model.equipment.scale.setScalar(rig.size);
+      model.equipment.visible = !row.compact;
       const list = row.room.agents;
       for (let i = 0; i < team.length; i++) {
         const { button } = team[i]!;
         const { x, y, size } = slots[i]!;
-        const h = Math.round(size * (i ? 61 : 78));
+        const h = Math.round(personHeight(i, size));
         button.setAttribute("aria-label", agentAria(list[i]!));
         button.style.left = x - 22 + "px";
         button.style.top = row.top + y - h + "px";
@@ -605,7 +689,7 @@ function makeScene() {
     } else {
       for (let i = 0; i < team.length; i++) {
         const { y, size } = slots[i]!;
-        team[i]!.button.style.top = row.top + y - Math.round(size * (i ? 61 : 78)) + "px";
+        team[i]!.button.style.top = row.top + y - Math.round(personHeight(i, size)) + "px";
       }
     }
     model.placedTop = row.top;
@@ -670,6 +754,34 @@ function makeScene() {
     }
   }
 
+  /** Names each section on its first row. Rows walking out never start a section of their own. */
+  function syncHeadings() {
+    const counts = { attention: 0, done: 0, working: 0, idle: 0 };
+    for (const { room, departure } of ordered) if (!departure?.removed) counts[room.section]++;
+    const named = new Set<SpaceRoom["section"]>();
+    for (let i = 0; i < ordered.length; i++) {
+      const row = ordered[i]!;
+      const { section } = row.room;
+      const leads = !named.has(section) && (!row.departure?.removed || row.headHeight > 0);
+      const headHeight = !leads ? 0 : i === 0 ? 34 : 46;
+      if (leads) {
+        named.add(section);
+        const name = snapshot.sections[section];
+        const count = String(counts[section] || 1);
+        if (row.headName.textContent !== name) row.headName.textContent = name;
+        if (row.headCount.textContent !== count) row.headCount.textContent = count;
+      }
+      if (row.headHeight === headHeight) continue;
+      row.headHeight = headHeight;
+      row.head.hidden = !leads;
+      row.container.style.setProperty("--head", headHeight + "px");
+      if (!row.layoutDirty) {
+        row.layoutDirty = true;
+        dirtyLayoutRows.push(row);
+      }
+    }
+  }
+
   function findAnchor(top: number, sorted: boolean) {
     if (dialogue?.row) return dialogue.row;
     if (top <= 0) return undefined;
@@ -678,11 +790,14 @@ function makeScene() {
       const r = ordered[i];
       return r && r.height > 0 && r.top <= top ? r : undefined;
     }
+    let nearest: Row | undefined;
     for (let i = 0; i < ordered.length; i++) {
       const r = ordered[i]!;
-      if (r.height > 0 && r.top + r.height > top && r.top <= top) return r;
+      // Following a chat to its new section would carry the reader away from their place.
+      if (r.height === 0 || r.top + r.height <= top || r.movedMark === markSeq) continue;
+      if (!nearest || r.top < nearest.top) nearest = r;
     }
-    return undefined;
+    return nearest;
   }
 
   function layout() {
@@ -765,6 +880,7 @@ function makeScene() {
       if (model) {
         model.equipment.position.set(row.rig.x, 0, row.rig.y / depth);
         model.equipment.scale.setScalar(row.rig.size);
+        model.equipment.visible = !row.compact;
       }
     }
     if (anyHeightChanged || orderChanged) {
@@ -850,7 +966,8 @@ function makeScene() {
               visualChanged = true;
               break;
             }
-            if (pa.state !== na.state || pa.activity !== na.activity) visualChanged = true;
+            if (pa.state !== na.state || pa.tone !== na.tone || pa.activity !== na.activity)
+              visualChanged = true;
             if (pa.title !== na.title || pa.activity !== na.activity) ariaChanged = true;
           }
         }
@@ -866,10 +983,13 @@ function makeScene() {
         row.room = room;
         if (!keysSame || visualChanged) {
           const prevSpeakerKey = row.speaker?.key;
+          const prevSpeakerIndex = row.speakerIndex;
           computeSpeaker(row);
           if (row.speaker?.key !== prevSpeakerKey) speakerChanged = true;
+          if (row.speakerIndex !== prevSpeakerIndex) row.layoutDirty = true;
         }
         if (updateRow(row, prevRoom, menuLabel, menuChanged)) row.layoutDirty = true;
+        if (prevRoom.section !== room.section) row.movedMark = syncMark;
         if (prevRoom.projectKey !== room.projectKey) updateRowIcon(row, icons);
       } else if (menuChanged) {
         row.more.setAttribute("aria-label", menuLabel + ", " + room.title);
@@ -900,6 +1020,7 @@ function makeScene() {
       }
     }
     if (ordered.length !== previous.length) orderChanged = true;
+    syncHeadings();
     if (orderChanged) {
       let cursor = people.nextSibling;
       for (let i = 0; i < ordered.length;) {
@@ -1060,17 +1181,13 @@ function makeScene() {
       let pose: Pose = agent.state;
       const look = pose === "attention" || pose === "done";
       let facing = look ? 0 : -0.45;
-      let work = pose === "idle" ? 0 : 1;
+      let work = pose === "idle" || i === row.front ? 0 : 1;
       let label =
-        pose === "attention"
-          ? "!"
-          : pose === "done"
-            ? "✓"
-            : pose === "working"
-              ? i || (team.length > 1 && slot.size < 0.68)
-                ? "•••"
-                : (agent.activity ?? "•••")
-              : "";
+        pose === "working"
+          ? i || (team.length > 1 && slot.size < 0.68)
+            ? "•••"
+            : (agent.activity ?? "•••")
+          : (stateMarks[agent.tone] ?? "");
       let style: Pose | "sleep" = pose;
       const visit = hasVisits ? visits.get(agent.key) : undefined;
       const target = visit && agents.get(visit.target);
@@ -1111,6 +1228,7 @@ function makeScene() {
       if (person.label !== label) {
         person.label = label;
         person.bubble.textContent = label;
+        person.bubble.dataset.tone = agent.tone;
       }
       if (person.style !== style) {
         person.style = style;
@@ -1138,7 +1256,10 @@ function makeScene() {
         projectTitle: "",
         environmentLabel: "",
         timeLabel: "",
-        agents: [{ key, title: "", state: "idle" }],
+        section: "idle",
+        tone: "idle",
+        stateLabel: "",
+        agents: [{ key, title: "", state: "idle", tone: "idle" }],
       },
       0,
       Math.floor(avatar / 6),
@@ -1243,7 +1364,7 @@ function makeScene() {
     // Freeze only the scenery. The same actors run from the row all the way into Honey.
     let still: HTMLCanvasElement | undefined;
     // Measure in the scroll box, which starts below the header. Any visible part of the actor runs.
-    const reach = source.size * (index ? 61 : 78);
+    const reach = personHeight(index, source.size);
     const fromRow =
       !from && !detached && Number.isFinite(renderTop) && feet > 0 && feet - reach < height;
     if (!snapshot.reduced && (fromRow || (box.hold && Number.isFinite(renderTop)))) {
@@ -1588,7 +1709,7 @@ function makeScene() {
       );
       person.reset = false;
       const deskScale =
-        baseDesk +
+        (i === row.front ? 0 : baseDesk) +
         (selected ? arriveDesk * go(step, 0.86, 1) * go(seconds() - view.deskSince, 0, 0.24) : 0);
       desk.visible = state !== "idle" && deskScale > 0.001;
       if (desk.visible) {
@@ -2060,6 +2181,7 @@ function makeScene() {
           ordered = ordered.filter((row) => rows.has(row.room.key));
           applyNonSizingViewport();
           dirtyLayoutRows.length = 0;
+          syncHeadings();
           layoutPartial(dirtyLayoutRows, true, false);
         }
       }

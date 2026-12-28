@@ -34,6 +34,7 @@ import {
   type SpaceSnapshot,
 } from "./space-document";
 import { SpaceMenu } from "./SpaceMenu";
+import { sectionSpaceGroups, spaceSpeaker } from "./space-threads";
 import { useSpaceSummaries } from "./useSpaceSummaries";
 import { useSpaceThreads, type SpaceGroup, type SpaceMember } from "./useSpaceThreads";
 
@@ -49,32 +50,42 @@ function recoverRenderer(renderer: Renderer): Renderer {
 
 type Selection = { lead: SpaceMember; tint: number; anchor: { x: number; y: number } };
 
-function sceneContent(groups: readonly SpaceGroup[], untitled: string) {
+function sceneContent(
+  groups: readonly SpaceGroup[],
+  copy: Readonly<Record<"untitled" | "approval" | "input", string>>,
+) {
   const conversations: SpaceSnapshot["conversations"][number][] = [];
-  const rooms = groups.map(
-    ({ key, title, lead, members, projectTitle, environmentLabel, timeLabel }) => {
-      const agents = [lead, ...members].map(({ key, thread, state, activity }) => {
-        const event = recentConversation(thread);
-        if (event) conversations.push(event);
-        return {
-          key,
-          title: thread.title.trim() || untitled,
-          state,
-          ...(activity ? { activity } : {}),
-        };
-      });
+  const rooms = sectionSpaceGroups(groups).map((group) => {
+    const { key, title, lead, members, projectTitle, environmentLabel, timeLabel } = group;
+    const speaker = spaceSpeaker(group);
+    const agents = [lead, ...members].map(({ key, thread, state, tone, activity }) => {
+      const event = recentConversation(thread);
+      if (event) conversations.push(event);
       return {
         key,
-        projectKey: scopedProjectKey(lead.thread.environmentId, lead.thread.projectId),
-        projectTitle,
-        environmentLabel,
-        timeLabel,
-        title: title.trim() || untitled,
-        avatar: leadAvatar(lead.thread.id),
-        agents,
+        title: thread.title.trim() || copy.untitled,
+        state,
+        tone,
+        ...(activity ? { activity } : {}),
       };
-    },
-  );
+    });
+    return {
+      key,
+      projectKey: scopedProjectKey(lead.thread.environmentId, lead.thread.projectId),
+      projectTitle,
+      environmentLabel,
+      timeLabel,
+      title: title.trim() || copy.untitled,
+      avatar: leadAvatar(lead.thread.id),
+      section: speaker.state,
+      tone: speaker.tone,
+      stateLabel:
+        speaker.status === "approval" || speaker.status === "input"
+          ? copy[speaker.status]
+          : (speaker.activity ?? ""),
+      agents,
+    };
+  });
   return { rooms, conversations };
 }
 
@@ -209,7 +220,11 @@ export function SpaceScreen({
   const notice = useThreadUndoNotice();
   const [clearance, setClearance] = useState(0);
   const bottomClearance = useWorkspaceTabControls()?.bottomClearance ?? 0;
-  const untitled = gt`Untitled thread`;
+  const copy = {
+    untitled: gt`Untitled thread`,
+    approval: gt`Needs approval`,
+    input: gt`Needs an answer`,
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A failed WebView must leave the native list and its thread actions reachable.
   useEffect(() => {
     if (status === "error") onFailure?.();
@@ -234,6 +249,12 @@ export function SpaceScreen({
     reduced: useReduceMotionEnabled(),
     menuLabel: gt`Thread actions`,
     emptyLabel: gt`No active threads`,
+    sections: {
+      attention: gt({ context: "chat list section, agents waiting for the user" })`Needs you`,
+      done: gt({ context: "chat list section, finished work to look at" })`Ready for you`,
+      working: gt({ context: "chat list section, agents at work" })`Working`,
+      idle: gt({ context: "chat list section, nothing happening" })`Idle`,
+    },
     top: top + headerHeight,
     left,
     right,
@@ -249,7 +270,7 @@ export function SpaceScreen({
   const published = useRef<{
     rooms: typeof groups;
     viewport: typeof viewport;
-    untitled: string;
+    copy: typeof copy;
   } | null>(null);
   const [source] = useState(() => ({ html: spaceDocument(spaceScript, dark) }));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retheme the mounted WebView without restarting the scene or resetting scroll.
@@ -286,14 +307,14 @@ export function SpaceScreen({
     }
     const rooms = typeof revision === "string" ? readGroups() : revision;
     const last = published.current;
-    if (last?.rooms === rooms && last.viewport === viewport && last.untitled === untitled) return;
-    published.current = { rooms, viewport, untitled };
+    if (last?.rooms === rooms && last.viewport === viewport && last.copy === copy) return;
+    published.current = { rooms, viewport, copy };
     const payload = JSON.stringify({
       ...viewport,
-      ...sceneContent(rooms, untitled),
+      ...sceneContent(rooms, copy),
     } satisfies SpaceSnapshot);
     web.current?.injectJavaScript("T3SpaceStream.update(" + payload + ");true;");
-  }, [status, presenting, revision, viewport, untitled]);
+  }, [status, presenting, revision, viewport, copy]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the selected actor aligned with the native thread as its column resizes.
   useEffect(() => {
     if (!presenting) return;

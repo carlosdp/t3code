@@ -13251,6 +13251,7 @@
   "377087111683c975": "¿Qué debería hacer en su lugar?",
   "2809aeaf6482b9b8": "Tu respuesta",
   "f68e7d149940515d": "Ya están todos.",
+  "a27f4299d30f4fd2": "Necesita una respuesta",
   "f6b7dae49b652100": "Instalar ahora",
   "6753deea17e91bf5": "Uso compartido de ChatGPT",
   "6548d89073d94bb4": [
@@ -14519,6 +14520,10 @@
   "6b7b6b10779e0944": "pestaña predeterminada",
   "48d13bc9ce37be5e": "Acciones del hilo",
   "b9a76837f247181c": "No hay hilos activos",
+  "09356dc9f9dcc583": "Te necesitan",
+  "c031acbda8e9cbac": "Listo para ti",
+  "daf837be8b17aa6c": "En curso",
+  "d35bd1fd4dadde12": "Inactivo",
   "aa1db0d6ea4f4b9d": [["organization"], " gestiona las actualizaciones de Wade."],
   "cd7577b607dbef7f": [
     ["organization"],

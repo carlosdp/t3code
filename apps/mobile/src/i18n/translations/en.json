@@ -13044,6 +13044,7 @@
   "377087111683c975": "What should they do instead?",
   "2809aeaf6482b9b8": "Your answer",
   "f68e7d149940515d": "That's everyone.",
+  "a27f4299d30f4fd2": "Needs an answer",
   "f6b7dae49b652100": "Install Now",
   "6753deea17e91bf5": "ChatGPT shared usage",
   "6548d89073d94bb4": [
@@ -14299,6 +14300,10 @@
   "6b7b6b10779e0944": "default tab",
   "48d13bc9ce37be5e": "Thread actions",
   "b9a76837f247181c": "No active threads",
+  "09356dc9f9dcc583": "Needs you",
+  "c031acbda8e9cbac": "Ready for you",
+  "daf837be8b17aa6c": "Working",
+  "d35bd1fd4dadde12": "Idle",
   "aa1db0d6ea4f4b9d": [["organization"], " manages Wade updates."],
   "cd7577b607dbef7f": [
     ["organization"],
