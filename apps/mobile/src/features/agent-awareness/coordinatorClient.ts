@@ -14,6 +14,7 @@ import {
   unregisterCoordinatorDevice,
 } from "@t3tools/client-runtime/state/coordinator";
 import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   CoordinatorDeviceRegistrationRequest,
   CoordinatorInviteMemberRequest,
@@ -21,8 +22,7 @@ import type {
   CoordinatorSetApnsRelayRequest,
   CoordinatorSetRoleRequest,
   CoordinatorSetUpstreamRequest,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 

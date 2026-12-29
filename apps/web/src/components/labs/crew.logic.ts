@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 
 import type { LabCast } from "./DesktopLab";

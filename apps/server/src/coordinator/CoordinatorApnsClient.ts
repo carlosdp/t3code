@@ -2,7 +2,8 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 
-import type { CoordinatorApsEnvironment, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CoordinatorApsEnvironment } from "@t3tools/contracts/environmentHttp";
 import { liveActivityRows, type AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import * as Clock from "effect/Clock";

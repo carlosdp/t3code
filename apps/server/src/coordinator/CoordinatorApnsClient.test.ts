@@ -4,7 +4,7 @@ import * as NodeHttp2 from "node:http2";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { AgentActivityAggregateState } from "@t3tools/shared/agentAwareness";
 import { leadAvatar } from "@t3tools/shared/leadAvatar";
 import * as Effect from "effect/Effect";

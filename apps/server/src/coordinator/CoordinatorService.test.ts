@@ -5,30 +5,35 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
+import {
   AuthSessionId,
+  EnvironmentId,
+  ProjectId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import {
   CoordinatorInviteMemberResponse,
   CoordinatorStateResponse,
   CoordinatorWidgetSnapshot,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RuntimeRequestId,
-  RunId,
-  ThreadId,
-  UsageLimitSourceId,
-  type AuthEnvironmentScope,
-  type ExecutionEnvironmentDescriptor,
-  type OrchestrationProjectShell,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type ServerProvider,
-  type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import * as DateTime from "effect/DateTime";
@@ -365,6 +370,7 @@ const makeTestHarness = (options?: {
           turnItems: [{ type: "user_input_request", questions: [{ question: "Which branch?" }] }],
         }),
       streamDomainEvents: Stream.fromPubSub(domainEvents),
+      streamReactorEvents: () => Stream.fromPubSub(domainEvents),
       getShellSnapshot: () =>
         Effect.sync(() => ({
           schemaVersion: 2 as const,
@@ -937,6 +943,7 @@ it.effect(
         yield* PubSub.publish(harness.domainEvents, {
           type: "run.updated",
           threadId: parentThreadId,
+          payload: { id: RunId.make("run-1"), status: "completed" },
         } as unknown as OrchestrationV2DomainEvent);
         yield* Effect.yieldNow;
         yield* coordinator.drain;

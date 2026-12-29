@@ -43,12 +43,10 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
   var tabs = ["threads", "issues", "usage", "settings"] {
     didSet { if tabs != oldValue { updateItems() } }
   }
-  var tabLabels: [String: String] = [:] {
-    didSet {
-      for (tab, label) in tabLabels { itemsByTab[tab]?.accessibilityLabel = label }
-    }
-  }
   var selectedTab = "threads" { didSet { updateSelection() } }
+  var tabLabels: [String: String] = [:] {
+    didSet { itemsByTab.forEach { tab, item in item.accessibilityLabel = tabLabels[tab] } }
+  }
   var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
   var compact = false {
     didSet {
@@ -115,19 +113,14 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
 
   private func prepareItems() {
     let iconBundle = Bundle(for: Self.self).url(forResource: "T3NativeControlIcons", withExtension: "bundle").flatMap(Bundle.init(url:))
-    let labels = [
-      "threads": "Chats", "issues": "Issues", "workflows": "Workflows",
-      "usage": "Usage", "settings": "Settings",
-    ]
     let issueIcon = UIImage(named: "issue", in: iconBundle, compatibleWith: nil)?.withRenderingMode(.alwaysTemplate)
     let symbols = [
       "threads": "text.bubble", "workflows": "point.3.connected.trianglepath.dotted",
       "usage": "chart.bar.xaxis", "settings": "gearshape",
     ]
-    for (tab, label) in labels {
+    for tab in ["threads", "issues", "workflows", "usage", "settings"] {
       let icon = tab == "issues" ? issueIcon : UIImage(systemName: symbols[tab] ?? "circle")
       let item = UITabBarItem(title: nil, image: tabIcon(icon), tag: 0)
-      item.accessibilityLabel = label
       item.accessibilityIdentifier = "workspace-tab-\(tab)"
       if tab == "threads" { item.selectedImage = tabIcon(UIImage(systemName: "text.bubble.fill")) }
       itemsByTab[tab] = item

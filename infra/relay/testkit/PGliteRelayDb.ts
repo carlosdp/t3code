@@ -32,13 +32,30 @@ const HoldsLock = Context.Reference<boolean>("t3code-relay/testkit/PGliteRelayDb
   defaultValue: () => false,
 });
 
+/** Runs queries as if on their own connection, so a story can hold one while others continue. */
+export const onSeparateConnection = Effect.provideService(HoldsLock, true);
+
+export type SqlInterceptor = (
+  sqlText: string,
+  run: () => Promise<unknown>,
+  context: { readonly inTransaction: boolean },
+) => Promise<unknown>;
+
+interface QueryHooks {
+  onQuery: SqlInterceptor | undefined;
+}
+
 const execSql = (sqlite: NodeSqlite.DatabaseSync, sqlText: string) =>
   Effect.try({
     try: () => sqlite.exec(sqlText),
     catch: toSqlError,
   }).pipe(Effect.asVoid);
 
-const makeWithTransaction = (sqlite: NodeSqlite.DatabaseSync, lock: Semaphore.Semaphore) => {
+const makeWithTransaction = (
+  sqlite: NodeSqlite.DatabaseSync,
+  lock: Semaphore.Semaphore,
+  hooks: QueryHooks,
+) => {
   let savepointCounter = 0;
 
   return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | SqlError.SqlError, R> =>
@@ -57,6 +74,26 @@ const makeWithTransaction = (sqlite: NodeSqlite.DatabaseSync, lock: Semaphore.Se
                 ),
               );
               if (Exit.isSuccess(exit)) {
+                if (hooks.onQuery) {
+                  const commitExit = yield* Effect.exit(
+                    Effect.tryPromise({
+                      try: () =>
+                        hooks.onQuery!(
+                          "COMMIT",
+                          async () => {
+                            sqlite.exec("COMMIT");
+                          },
+                          { inTransaction: true },
+                        ),
+                      catch: toSqlError,
+                    }),
+                  );
+                  if (Exit.isSuccess(commitExit)) {
+                    return exit.value;
+                  }
+                  yield* execSql(sqlite, "ROLLBACK").pipe(Effect.ignore);
+                  return yield* Effect.failCause(commitExit.cause);
+                }
                 yield* execSql(sqlite, "COMMIT");
                 return exit.value;
               }
@@ -91,17 +128,45 @@ const asEffects = (
   value: object,
   withTransaction: ReturnType<typeof makeWithTransaction>,
   lock: Semaphore.Semaphore,
+  hooks: QueryHooks,
 ): unknown => {
   const isThenable = typeof (value as { readonly then?: unknown }).then === "function";
   let cachedEffect: Effect.Effect<unknown, SqlError.SqlError> | undefined;
   const getEffect = () =>
     (cachedEffect ??= Effect.gen(function* () {
+      const depth = yield* TxDepth;
       const holdsLock = yield* HoldsLock;
-      const runQuery = Effect.tryPromise({
-        try: () => value as PromiseLike<unknown>,
+      const execDirect = () => Promise.resolve(value as PromiseLike<unknown>);
+      const onQuery = hooks.onQuery;
+      if (onQuery === undefined) {
+        const runQuery = Effect.tryPromise({ try: execDirect, catch: toSqlError });
+        return holdsLock ? yield* runQuery : yield* lock.withPermits(1)(runQuery);
+      }
+      const sqlText =
+        typeof (value as { readonly toSQL?: unknown }).toSQL === "function"
+          ? ((value as { toSQL: () => { readonly sql: string } }).toSQL().sql ?? "")
+          : "";
+      const inTransaction = depth > 0;
+      if (holdsLock) {
+        return yield* Effect.tryPromise({
+          try: () => onQuery(sqlText, execDirect, { inTransaction }),
+          catch: toSqlError,
+        });
+      }
+      // Run the interceptor outside the connection lock so paused queries do not block other fibers.
+      const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+      return yield* Effect.tryPromise({
+        try: () =>
+          onQuery(
+            sqlText,
+            () =>
+              runPromise(
+                lock.withPermits(1)(Effect.tryPromise({ try: execDirect, catch: toSqlError })),
+              ),
+            { inTransaction },
+          ),
         catch: toSqlError,
       });
-      return holdsLock ? yield* runQuery : yield* lock.withPermits(1)(runQuery);
     }));
 
   return new Proxy(value, {
@@ -133,7 +198,7 @@ const asEffects = (
       return (...args: Array<unknown>) => {
         const result: unknown = member.apply(target, args);
         return typeof result === "object" && result !== null
-          ? asEffects(result, withTransaction, lock)
+          ? asEffects(result, withTransaction, lock, hooks)
           : result;
       };
     },
@@ -185,13 +250,17 @@ export const makePgliteRelayDb = Effect.gen(function* () {
   );
   const db = drizzle({ client: sqlite });
   const lock = Semaphore.makeUnsafe(1);
-  const withTransaction = makeWithTransaction(sqlite, lock);
-  const effectDb = asEffects(db, withTransaction, lock) as RelayDb.RelayDb["Service"];
+  const hooks: QueryHooks = { onQuery: undefined };
+  const withTransaction = makeWithTransaction(sqlite, lock, hooks);
+  const effectDb = asEffects(db, withTransaction, lock, hooks) as RelayDb.RelayDb["Service"];
   const layerDb = Layer.succeed(RelayDb.RelayDb, effectDb);
   return {
     pg: sqlite,
     db,
     effectDb,
+    setQueryHook: (onQuery: SqlInterceptor | undefined) => {
+      hooks.onQuery = onQuery;
+    },
     layer: Layer.merge(
       layerDb,
       Layer.succeed(RelayDb.RelayTransactions, RelayDb.RelayTransactions.of({ withTransaction })),

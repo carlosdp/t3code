@@ -1,22 +1,17 @@
+import { type AuthEnvironmentScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { AuthSessionId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationReadScope,
-  AuthSessionId,
-  type AuthEnvironmentScope,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  EnvironmentId,
   EnvironmentWidgetSnapshot,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  UsageLimitSourceId,
-  type ExecutionEnvironmentDescriptor,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ThreadShell,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

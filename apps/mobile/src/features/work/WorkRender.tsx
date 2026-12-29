@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { htmlRenderFrameHeight, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { useState, type ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { act, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 
 interface Snapshot {
@@ -48,6 +48,7 @@ function useSnapshot(): Snapshot {
 }
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -85,6 +86,9 @@ vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => harness.c
 vi.mock("../../state/entities", () => ({ useProjects: () => useSnapshot().projects }));
 vi.mock("../../state/workspace", () => ({
   useWorkspaceState: () => ({ state: useSnapshot().catalog }),
+}));
+vi.mock("./use-environment-projects-loading", () => ({
+  useEnvironmentProjectsLoading: () => false,
 }));
 vi.mock("../../state/vcs", () => ({ vcsEnvironment: { readRefs: {}, switchRef: {} } }));
 vi.mock("@react-navigation/native", () => ({

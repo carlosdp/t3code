@@ -1,15 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Coordinator member tokens use SHA-256 hashing and timing-safe comparison.
 import * as NodeCrypto from "node:crypto";
 
+import { EnvironmentId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   CoordinatorApsEnvironment,
   CoordinatorPushPreferences,
   CoordinatorUpstreamStatus,
-  EnvironmentId,
-  TrimmedNonEmptyString,
   type CoordinatorDeviceRegistrationRequest,
   type CoordinatorLiveActivityRegistrationRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

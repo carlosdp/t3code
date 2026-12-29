@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";

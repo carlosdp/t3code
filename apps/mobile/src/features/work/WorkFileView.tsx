@@ -1,5 +1,6 @@
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import type { AssetResource, ScopedThreadRef } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { shownFileKind } from "@t3tools/shared/shownResult";
 import { useGT } from "gt-react-native";

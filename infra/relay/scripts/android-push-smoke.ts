@@ -88,6 +88,7 @@ const main = Effect.gen(function* () {
     apns: null,
     serviceTokens: [],
     apnsDeliveryJobSigningSecret: Redacted.make(""),
+    managedEndpointConnectorTokenKey: Redacted.make(""),
     cloudMintPrivateKey: Redacted.make(""),
     cloudMintPublicKey: "",
     managedEndpointBaseDomain: undefined,

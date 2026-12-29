@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";

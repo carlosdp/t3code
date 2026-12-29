@@ -21,6 +21,7 @@ import {
 } from "../../native/v5-workspace-context";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType } from "../../native/native-layout-metrics";
+import { TitleMenuTapArea } from "../../native/TitleMenuTapArea.ios";
 import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { WorkspaceSettledContentWidthContext } from "../../features/layout/workspace-content-width";
@@ -31,7 +32,7 @@ import {
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import type { AppBarMenu, AppBarMenuItem, AppBarProps } from "./AppBar.types";
+import type { AppBarAction, AppBarMenu, AppBarMenuItem, AppBarProps } from "./AppBar.types";
 import type { AppSymbolName } from "./AppSymbol";
 import { useNativeMailSearchToolbar } from "../../native/use-native-mail-search-toolbar";
 import { useControlTheme } from "./useControlTheme";
@@ -122,7 +123,8 @@ export function AppBar(props: AppBarProps) {
   const { themeVariables } = useAppearancePreferences();
   const { colors } = useControlTheme();
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
-  const { search, menus } = props;
+  const { menus } = props;
+  const search = props.search ?? undefined;
   const menu = menus?.[0];
   const searchBarRef = useRef<SearchBarCommands>(null);
   const nativeSearchText = useRef(search?.value ?? "");
@@ -152,23 +154,26 @@ export function AppBar(props: AppBarProps) {
       isDuoDevice(deviceType) &&
       props.onClose === undefined &&
       toolCount > 1;
-  const actions = groupTrailing ? [] : (props.actions ?? []);
+  const inOverflow = (action: AppBarAction) => groupTrailing || action.overflowOnly === true;
+  const actions = (props.actions ?? []).filter((action) => !inOverflow(action));
+  const overflowItems = (props.actions ?? []).filter(inOverflow).map((action) => ({
+    id: action.accessibilityLabel,
+    title: action.accessibilityLabel,
+    icon: iosIcon(action.icon),
+    subtitle: action.subtitle,
+    disabled: action.disabled || action.loading,
+    selected: action.selected,
+    destructive: action.destructive,
+    onPress: action.onPress,
+  }));
+  const overflowMenu = trailingMenus.find((menu) => menu.icon === "ellipsis");
   const visibleMenus: ReadonlyArray<AppBarMenu> = groupTrailing
     ? [
         {
           title: gt`More actions`,
           icon: "ellipsis",
           items: [
-            ...(props.actions ?? []).map((action) => ({
-              id: action.accessibilityLabel,
-              title: action.accessibilityLabel,
-              icon: iosIcon(action.icon),
-              subtitle: action.subtitle,
-              disabled: action.disabled || action.loading,
-              selected: action.selected,
-              destructive: action.destructive,
-              onPress: action.onPress,
-            })),
+            ...overflowItems,
             ...trailingMenus.map((menu) => ({
               id: menu.title,
               title: menu.title,
@@ -178,7 +183,13 @@ export function AppBar(props: AppBarProps) {
           ],
         },
       ]
-    : trailingMenus;
+    : overflowItems.length === 0
+      ? trailingMenus
+      : overflowMenu
+        ? trailingMenus.map((menu) =>
+            menu === overflowMenu ? { ...menu, items: [...menu.items, ...overflowItems] } : menu,
+          )
+        : [...trailingMenus, { title: gt`More actions`, icon: "ellipsis", items: overflowItems }];
   // Where the mail toolbar isn't used, the Duo keeps search at the bottom of the pane like its
   // workspace lists; elsewhere inline search is a button in the bar.
   const duoBottomSearch =
@@ -280,9 +291,12 @@ export function AppBar(props: AppBarProps) {
                       onSearchButtonPress: search.onSubmit,
                     },
               }
-            : undefined),
+            : props.search === null
+              ? { unstable_headerToolbarItems: () => [], headerSearchBarOptions: undefined }
+              : undefined),
         }}
       />
+      {props.titleMenu?.items.length ? <TitleMenuTapArea /> : null}
       {props.onClose ? (
         <Toolbar placement="left">
           <Toolbar.Button
@@ -353,7 +367,7 @@ export function AppBar(props: AppBarProps) {
             </Toolbar.Custom>
           ) : props.confirm ? (
             <Toolbar.Button
-              icon="checkmark"
+              icon={props.confirm.forward ? "arrow.right" : "checkmark"}
               variant="prominent"
               visibilityPriority="high"
               tintColor={colors["--color-prominent-action"]}

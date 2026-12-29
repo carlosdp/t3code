@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
+import { getThreadListOrderedSection } from "@t3tools/client-runtime/state/thread-list";
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
 import { useState, type ReactNode } from "react";
 
@@ -16,7 +17,6 @@ import type { useThreadListActions } from "../home/useThreadListActions";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useThreadRowMenu } from "../threads/thread-list-items";
-import { getThreadListOrderedSection } from "../threads/threadList";
 import { computeThreadMoveAvailability } from "../threads/threadOrder";
 import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 

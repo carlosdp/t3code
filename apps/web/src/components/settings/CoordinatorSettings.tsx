@@ -3,12 +3,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  resolveEnvironmentMachineKind,
-  type CoordinatorMemberSummary,
-  type CoordinatorStateResponse,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CoordinatorMemberSummary,
+  CoordinatorStateResponse,
+} from "@t3tools/contracts/environmentHttp";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { parsePushRelaySetupLink } from "@t3tools/shared/remote";
 import { RefreshCwIcon } from "lucide-react";
 import { T, mSource, part, plural, useGT } from "gt-react";

@@ -115,8 +115,6 @@ export class VoiceInputSession {
   } | null = null;
   private startRevision: string | number | null = null;
   private previewAbort: AbortController | null = null;
-  /** The draft whose failed recording is kept, also once its composer takes over the retry. */
-  private keptRecordingOwnerKey: string | null = null;
   private missedSamples = 0;
   private pendingSend: {
     readonly ownerKey: string;
@@ -141,13 +139,9 @@ export class VoiceInputSession {
 
   constructor(dependencies: VoiceInputSessionDependencies) {
     this.dependencies = dependencies;
-    const keepsFailedRecording = () =>
-      this.keptRecordingOwnerKey !== null && this.keptRecordingOwnerKey === this.ownerKey;
     this.controller = new VoiceInputController({
       ...dependencies,
-      get retryFailedRecording() {
-        return keepsFailedRecording();
-      },
+      retryFailedRecording: true,
       getTranscriber: () => {
         const transcriber = dependencies.getTranscriber();
         const onText = this.target?.onPreview;
@@ -301,7 +295,6 @@ export class VoiceInputSession {
     this.transcript = null;
     this.target = target;
     this.previewAbort = new AbortController();
-    if (target.keepFailedRecording) this.keptRecordingOwnerKey = target.ownerKey;
     const draft = target.readDraft();
     this.startRevision = target.readResetGeneration?.() ?? draft?.text ?? null;
     this.publish({

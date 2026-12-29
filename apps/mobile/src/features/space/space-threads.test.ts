@@ -1,7 +1,7 @@
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { mSource } from "gt-react-native";
 import { expect, it } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { isNetworkPath } from "@t3tools/shared/path";
 import { shownAppUrl, shownFileKind, type ShownResult } from "@t3tools/shared/shownResult";
 import * as Effect from "effect/Effect";

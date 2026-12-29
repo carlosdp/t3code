@@ -7,6 +7,7 @@ import {
   activityBackgroundTint,
   allowsTightening,
   background,
+  buttonStyle,
   clipShape,
   font,
   foregroundStyle,
@@ -422,7 +423,7 @@ function AgentActivity(
     accessibilityLabel([lead.title, lead.status, lead.meta].filter(Boolean).join(", "));
   // Rows the payload sent without a link open the app rather than another lead's thread.
   const linked = (lead: Lead, content: ReactElement) => (
-    <Link key={lead.key} destination={lead.url ?? home}>
+    <Link key={lead.key} destination={lead.url ?? home} modifiers={[buttonStyle("plain")]}>
       {content}
     </Link>
   );

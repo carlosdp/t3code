@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type CoordinatorSpaceSummaryRequest,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { CoordinatorSpaceSummaryRequest } from "@t3tools/contracts/environmentHttp";
 import { useLocale } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 

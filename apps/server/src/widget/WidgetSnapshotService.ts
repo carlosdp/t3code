@@ -1,4 +1,5 @@
-import { type EnvironmentWidgetSnapshot, type ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentWidgetSnapshot } from "@t3tools/contracts/environmentHttp";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { projectThreadsToAgentAwarenessStates } from "@t3tools/shared/agentAwareness";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -6,7 +6,7 @@ import {
   threadTitleDeadline,
   threadTitleSnoozes,
 } from "@t3tools/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";

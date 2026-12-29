@@ -1,8 +1,15 @@
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts/assistantCitations";
+import {
+  HTML_RENDER_CITE_HEIGHT,
+  htmlRenderCiteTop,
+} from "@t3tools/client-runtime/html-render-citation";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
+  HTML_RENDER_NATIVE_SELECTION_SCRIPT,
+  readHtmlRenderSelection,
   htmlRenderFileName,
   htmlRenderFrameHeight,
   htmlRenderThemeFragment,
@@ -13,15 +20,26 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, View, type ColorValue } from "react-native";
+import {
+  Dimensions,
+  Platform,
+  Pressable,
+  View,
+  type ColorValue,
+  type ViewInstance,
+} from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
+import { useBarOverlap, useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { AppText as Text } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
+import { useCutWebViewLoad } from "../../lib/useCutWebViewLoad";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
-import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
+import { refreshAssetUrl, useAssetUrlState, useNewSession } from "../../state/assets";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 
@@ -97,10 +115,18 @@ const withoutFragment = (url: string) => url.split("#", 1)[0];
 export function HtmlRenderWebView(props: {
   readonly uri: string;
   readonly title: string;
+  readonly onCite?: ((text: string) => boolean) | undefined;
   readonly nested: boolean;
   readonly onLoad?: () => void;
   readonly onLoadError?: () => void;
 }) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const [selected, setSelected] = useState("");
+  const barOverlap = useBarOverlap();
+  const bottomInset = useUnadjustedBottomInset();
+  const [citeTop, setCiteTop] = useState(8);
+  const container = useRef<ViewInstance>(null);
   const theme = useHtmlRenderTheme();
   const openLink = useOpenPullRequest();
   const [initialTheme] = useState(theme);
@@ -124,20 +150,25 @@ export function HtmlRenderWebView(props: {
       props.onLoadError?.();
       return;
     }
+    setSelected("");
     shownTheme.current = null;
     setLoaded(false);
     setOverflow(NO_OVERFLOW);
     setGeneration((value) => value + 1);
   };
+  const cutLoad = useCutWebViewLoad(() => props.onLoadError?.());
   const scrollable = !props.nested || overflow.x || overflow.y;
   return (
     <View
+      ref={container}
+      collapsable={false}
       style={
         props.nested
           ? { flex: 1 }
           : {
               flex: 1,
               paddingHorizontal: FULL_SCREEN_GUTTER,
+              paddingBottom: bottomInset,
               backgroundColor: theme.variables["--background"],
             }
       }
@@ -159,6 +190,8 @@ export function HtmlRenderWebView(props: {
         // with vertical overflow hold vertical drags until they reach an edge.
         nestedScrollEnabled={props.nested && overflow.y}
         overScrollMode={props.nested ? "never" : "always"}
+        // iOS asks about subframes too, and the default list cancels srcdoc iframes.
+        originWhitelist={["http://*", "https://*", "about:srcdoc"]}
         onShouldStartLoadWithRequest={(request) =>
           request.isTopFrame === false ||
           withoutFragment(request.url) === withoutFragment(props.uri)
@@ -167,8 +200,11 @@ export function HtmlRenderWebView(props: {
           const url = event.nativeEvent.targetUrl;
           if (/^https?:/i.test(url)) void openLink(url);
         }}
-        onLoad={props.onLoad}
+        onLoadStart={cutLoad.handleLoadStart}
+        onLoadProgress={cutLoad.handleLoadProgress}
+        onLoad={(event) => void (event.nativeEvent.loading || props.onLoad?.())}
         onLoadEnd={() => {
+          cutLoad.handleLoadEnd();
           setLoaded(true);
           shownTheme.current = theme;
           if (theme !== initialTheme) postTheme(webView.current, theme);
@@ -178,9 +214,9 @@ export function HtmlRenderWebView(props: {
         onContentProcessDidTerminate={restart}
         onRenderProcessGone={restart}
         injectedJavaScript={
-          props.nested
-            ? OVERFLOW_SCRIPT + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
-            : HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+          (props.nested ? OVERFLOW_SCRIPT : "") +
+          HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT +
+          HTML_RENDER_NATIVE_SELECTION_SCRIPT
         }
         onMessage={(event: WebViewMessageEvent) => {
           const message = parseMessage(event.nativeEvent.data);
@@ -189,11 +225,48 @@ export function HtmlRenderWebView(props: {
             setPreview(image);
             return;
           }
+          const selection = readHtmlRenderSelection(message);
+          if (selection !== undefined) setSelected(selection?.text ?? "");
+          if (selection && props.nested) {
+            container.current?.measureInWindow((_x, top, _width, height) =>
+              setCiteTop(
+                htmlRenderCiteTop({
+                  selection,
+                  frame: { top, height },
+                  screen: { top: 0, height: Dimensions.get("window").height },
+                }),
+              ),
+            );
+          }
           const next = props.nested ? readOverflowMessage(message) : null;
           if (next !== null) setOverflow(next);
         }}
       />
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
+      {props.onCite && selected ? (
+        <Pressable
+          accessibilityRole="button"
+          className="absolute right-3 justify-center rounded-lg bg-card px-4 py-2"
+          style={{
+            top: props.nested ? citeTop : barOverlap + 8,
+            minHeight: HTML_RENDER_CITE_HEIGHT,
+          }}
+          onPress={() => {
+            if (selected.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
+              Dialog.alert(
+                gt`Quote is too long`,
+                gt`Select up to ${{ max: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString(locale) }} characters to cite.`,
+              );
+              return;
+            }
+            if (props.onCite?.(selected)) setSelected("");
+          }}
+        >
+          <Text className="text-foreground">{gt({
+            context: "verb, quote selected text",
+          })`Cite`}</Text>
+        </Pressable>
+      ) : null}
       {loaded ? null : (
         <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
           <AppActivityIndicator />
@@ -203,12 +276,24 @@ export function HtmlRenderWebView(props: {
   );
 }
 
+/** Mounted only for a page that failed: a thread can show many that need not follow the connection. */
+function NewSessionListener(props: {
+  readonly environmentId: EnvironmentId;
+  readonly onSession: () => void;
+}) {
+  useNewSession(props.environmentId, props.onSession);
+  return null;
+}
+
 export function useOpenHtmlRender(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
   const navigation = useNavigation();
-  return ({ attachmentId, title }: Pick<HtmlRenderReference, "attachmentId" | "title">) =>
+  return (
+    { attachmentId, title }: Pick<HtmlRenderReference, "attachmentId" | "title">,
+    options?: { readonly citeItemId?: string | undefined },
+  ) =>
     navigation.navigate("ThreadAttachment", {
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
@@ -217,6 +302,7 @@ export function useOpenHtmlRender(props: {
       mimeType: "text/html",
       sizeBytes: "0",
       htmlRender: "1",
+      ...(options?.citeItemId ? { citeItemId: options.citeItemId } : {}),
     });
 }
 
@@ -230,7 +316,7 @@ export function useHtmlRenderPage(environmentId: EnvironmentId, render: HtmlRend
     disposition: "inline" as const,
   };
   const asset = useAssetUrlState(environmentId, resource);
-  const refresh = useRefreshAssetUrl(environmentId, resource);
+  const refresh = () => refreshAssetUrl(environmentId, resource).catch(() => null);
   // Signed URLs are re-minted periodically; following them would reload the page.
   const [uri, setUri] = useState<string | null>(null);
   if (uri === null && asset._tag === "Success") setUri(asset.url);
@@ -244,8 +330,9 @@ export function useHtmlRenderPage(environmentId: EnvironmentId, render: HtmlRend
     }
     retried.current = true;
     void refresh().then((next) => {
-      if (next === null) setFailed(true);
-      else if (next !== uri) setUri(next);
+      setFailed(next === null);
+      if (next === null) return;
+      if (next !== uri) setUri(next);
       else setAttempt((value) => value + 1);
     });
   };
@@ -254,8 +341,13 @@ export function useHtmlRenderPage(environmentId: EnvironmentId, render: HtmlRend
     setFailed(false);
     if (uri === null) void refresh().then((next) => next !== null && setUri(next));
   };
+  const retryOnSession = () => {
+    retried.current = false;
+    handleLoadError();
+  };
   return {
     page: uri === null || failed ? null : { uri, key: `${uri}:${attempt}` },
+    failed,
     failure:
       uri !== null && !failed
         ? null
@@ -266,10 +358,13 @@ export function useHtmlRenderPage(environmentId: EnvironmentId, render: HtmlRend
             : null,
     handleLoadError,
     retry,
+    retryOnSession,
   };
 }
 
 export function ThreadHtmlRender(props: {
+  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly citeItemId: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly render: HtmlRenderReference;
@@ -280,7 +375,7 @@ export function ThreadHtmlRender(props: {
   const open = useOpenHtmlRender(props);
   const { title } = props.render;
   const height = htmlRenderFrameHeight(props.render, props.frameWidth);
-  const { page, failure, handleLoadError, retry } = useHtmlRenderPage(
+  const { page, failed, failure, handleLoadError, retry, retryOnSession } = useHtmlRenderPage(
     props.environmentId,
     props.render,
   );
@@ -294,7 +389,7 @@ export function ThreadHtmlRender(props: {
             accessibilityLabel={gt`Open ${{ title }}`}
             hitSlop={8}
             className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
-            onPress={() => open(props.render)}
+            onPress={() => open(props.render, { citeItemId: props.citeItemId })}
           >
             <SymbolView
               name="arrow.up.left.and.arrow.down.right"
@@ -311,20 +406,26 @@ export function ThreadHtmlRender(props: {
             key={page.key}
             uri={page.uri}
             title={title}
+            onCite={props.onCite}
             nested
             onLoadError={handleLoadError}
           />
         ) : failure ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Reload ${{ title }}`}
-            className="flex-1 items-center justify-center"
-            onPress={retry}
-          >
-            <Text className="text-sm text-foreground-muted">
-              <T>Page unavailable</T>
-            </Text>
-          </Pressable>
+          <>
+            {failed ? (
+              <NewSessionListener environmentId={props.environmentId} onSession={retryOnSession} />
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Reload ${{ title }}`}
+              className="flex-1 items-center justify-center"
+              onPress={retry}
+            >
+              <Text className="text-sm text-foreground-muted">
+                <T>Page unavailable</T>
+              </Text>
+            </Pressable>
+          </>
         ) : (
           <View className="flex-1 items-center justify-center">
             <AppActivityIndicator />

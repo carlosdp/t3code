@@ -12,10 +12,11 @@ import {
   settleAsyncResult,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { CoordinatorStateResponse, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CoordinatorStateResponse } from "@t3tools/contracts/environmentHttp";
 import { parsePushRelaySetupLink } from "@t3tools/shared/remote";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";

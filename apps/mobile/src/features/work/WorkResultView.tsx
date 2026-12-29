@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import type { WorkResult } from "./thread-work";

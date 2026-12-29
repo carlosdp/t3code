@@ -2,29 +2,23 @@ import type {
   PullRequestAction,
   PullRequestListEntry,
   PullRequestSummary,
-  ThreadPullRequestSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
 
 import {
-  comparePullRequestsByRecency,
+  compareUpdateTimestamps,
   type EnvironmentPullRequestEntry,
 } from "@t3tools/client-runtime/pull-request-list-merge";
+import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
+
+import { UNDATED_PULL_REQUEST_UPDATED_AT } from "./pullRequestSnapshotStorage";
 
 type ScopedEntry = PullRequestListEntry & { readonly environmentId?: string };
 
 export function pullRequestLabelColor(color: string | null): string | null {
   const hex = color?.trim().replace(/^#/, "") ?? "";
   return /^[0-9a-fA-F]{6}$/.test(hex) ? `#${hex}` : null;
-}
-
-export function matchesPullRequestQuery(entry: PullRequestListEntry, query: string): boolean {
-  const normalizedQuery = foldPullRequestCompletionSearch(query.trim());
-  if (normalizedQuery.length === 0) return true;
-  const haystack = foldPullRequestCompletionSearch(
-    `#${entry.number} ${entry.title} ${entry.repository} ${entry.headBranch} ${entry.author?.login ?? ""}`,
-  );
-  return normalizedQuery.split(/\s+/u).every((term) => haystack.includes(term));
 }
 
 export function pullRequestEntryKey(entry: ScopedEntry): string {
@@ -56,8 +50,12 @@ export function rankPullRequestMatches<Entry extends PullRequestListEntry>(
 ): ReadonlyArray<Entry> {
   if (query.trim().length === 0) return entries;
   return entries
-    .map((entry) => ({ entry, score: scorePullRequestMatch(entry, query) }))
-    .sort((a, b) => b.score - a.score || comparePullRequestsByRecency(a.entry, b.entry))
+    .map((entry) => ({
+      entry,
+      score: scorePullRequestMatch(entry, query),
+      updated: toSortableTimestamp(entry.updatedAt),
+    }))
+    .sort((a, b) => b.score - a.score || compareUpdateTimestamps(a.updated, b.updated))
     .map(({ entry }) => entry);
 }
 
@@ -77,8 +75,6 @@ export function pullRequestQuickActions(
           : ["close", "merge"];
   return forState.filter((action) => hostActions.has(action));
 }
-
-export const UNDATED_PULL_REQUEST_UPDATED_AT = "1970-01-01T00:00:00.000Z";
 
 // The live summary wins; null in it is an explicit clear, absent falls back to the saved snapshot.
 export function linkedPullRequestRowDetails(

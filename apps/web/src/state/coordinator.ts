@@ -18,14 +18,14 @@ import {
   type CoordinatorCandidateRoute,
 } from "@t3tools/client-runtime/state/coordinator";
 import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   CoordinatorInviteMemberRequest,
   CoordinatorSetApnsRelayRequest,
   CoordinatorSetRoleRequest,
   CoordinatorSetUpstreamRequest,
-  EnvironmentId,
-  ServerConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 
 import { connectionAtomRuntime } from "../connection/runtime";

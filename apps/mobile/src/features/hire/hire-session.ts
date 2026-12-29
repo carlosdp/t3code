@@ -3,7 +3,7 @@ import {
   type VoiceInputErrorCode,
 } from "@t3tools/client-runtime/voice-input";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { MessageResolver } from "../../i18n/messages";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";

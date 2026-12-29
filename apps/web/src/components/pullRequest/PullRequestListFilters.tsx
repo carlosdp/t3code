@@ -1,9 +1,12 @@
 import { Spinner } from "~/components/ui/spinner";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { SearchIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { type ElementType, useState } from "react";
 
+import { useClientSettings } from "~/hooks/useSettings";
+import { useProjectIconFallbacks } from "~/state/projects";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import {
@@ -17,11 +20,19 @@ import {
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+type ProjectFilterProject = ProjectFaviconProject & { readonly id: ProjectId };
+
+function ProjectFilterIcon({ project }: { project: ProjectFilterProject }) {
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
+  return <ProjectFavicon project={project} fallbackProjects={iconFallbacks} className="size-3.5" />;
+}
+
 export interface PullRequestFilterOption<Value extends string> {
   readonly value: Value;
   readonly label: string;
   readonly Icon: ElementType<{ className?: string }>;
-  readonly project?: ProjectFaviconProject;
+  readonly project?: ProjectFilterProject;
   readonly unavailable?: string | undefined;
 }
 
@@ -31,7 +42,7 @@ export function PullRequestFilterOptionIcon<Value extends string>({
   option: PullRequestFilterOption<Value>;
 }) {
   return option.project ? (
-    <ProjectFavicon project={option.project} className="size-3.5" />
+    <ProjectFilterIcon project={option.project} />
   ) : (
     <option.Icon aria-hidden className="size-3.5" />
   );

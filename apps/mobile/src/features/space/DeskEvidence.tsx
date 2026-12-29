@@ -7,7 +7,7 @@ import {
   type ApprovalTextPart,
   type ThreadPendingApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

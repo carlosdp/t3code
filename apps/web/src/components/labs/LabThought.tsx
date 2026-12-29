@@ -4,9 +4,9 @@ import type {
   EnvironmentThreadStructure,
 } from "@t3tools/client-runtime/state/shell";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ReactNode } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { part, plural, useGT } from "gt-react";
 import { AlertCircleIcon, CheckIcon, EllipsisIcon } from "lucide-react";
 

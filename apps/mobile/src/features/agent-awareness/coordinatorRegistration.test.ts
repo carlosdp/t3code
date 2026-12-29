@@ -1,10 +1,9 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type CoordinatorDeviceRegistrationRequest,
-  type CoordinatorLiveActivityRegistrationRequest,
-  type CoordinatorWidgetSnapshot,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CoordinatorDeviceRegistrationRequest,
+  CoordinatorLiveActivityRegistrationRequest,
+  CoordinatorWidgetSnapshot,
+} from "@t3tools/contracts/environmentHttp";
 import * as Exit from "effect/Exit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

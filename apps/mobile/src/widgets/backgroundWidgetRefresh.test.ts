@@ -6,14 +6,12 @@ import {
   RelayConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import type { ConnectionCatalogDocument } from "@t3tools/client-runtime/platform";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type CoordinatorWidgetSnapshot,
-  type EnvironmentWidgetSnapshot,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CoordinatorWidgetSnapshot,
+  EnvironmentWidgetSnapshot,
+} from "@t3tools/contracts/environmentHttp";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

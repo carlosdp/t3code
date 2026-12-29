@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   CoordinatorSpaceExcerptRequest,
   CoordinatorSpaceSummaryRequest,
-  EnvironmentId,
-  ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";

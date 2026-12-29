@@ -112,6 +112,8 @@ export const relayManagedEndpointAllocations = sqliteTable(
     recoveryEnabledAt: text("recovery_enabled_at", { length: 64 }),
     recoveryEnvironmentPublicKey: text("recovery_environment_public_key"),
     tunnelReleasedAt: text("tunnel_released_at", { length: 64 }),
+    // Sealed with the Worker's connector token key; see ManagedEndpointConnectorTokens.ts.
+    connectorToken: text("connector_token"),
     origin: text("origin", { mode: "json" }).$type<RelayManagedEndpointOrigin>(),
     generation: integer("generation").notNull().default(0),
     createdAt: text("created_at", { length: 64 }).notNull(),
@@ -165,9 +167,17 @@ export const relayAgentActivityRows = sqliteTable(
     environmentId: text("environment_id", { length: 191 }).notNull(),
     environmentPublicKey: text("environment_public_key").notNull(),
     threadId: text("thread_id", { length: 512 }).notNull(),
-    stateJson: text("state_json", { mode: "json" }).notNull().$type<RelayAgentActivityState>(),
+    // JSON null is a tombstone, kept so a replayed older publish cannot recreate the thread.
+    stateJson: text("state_json", { mode: "json" })
+      .notNull()
+      .$type<RelayAgentActivityState | null>(),
     updatedAt: text("updated_at", { length: 64 }).notNull(),
     createdAt: text("created_at", { length: 64 }).notNull(),
+    // Every publish proof `jti` applied in the current and previous window, by the relay's clock.
+    // Null on rows last written before these columns existed.
+    proofWindowStart: integer("proof_window_start"),
+    proofJtis: text("proof_jtis", { mode: "json" }).$type<string[]>(),
+    previousProofJtis: text("previous_proof_jtis", { mode: "json" }).$type<string[]>(),
   },
   (table) => [
     primaryKey({ columns: [table.environmentId, table.environmentPublicKey, table.threadId] }),
@@ -177,25 +187,21 @@ export const relayAgentActivityRows = sqliteTable(
 export const relayDeliveryAttempts = sqliteTable(
   "relay_delivery_attempts",
   {
-    id: text("id", { length: 36 }).primaryKey(),
+    id: text("id", { length: 36 }).notNull(),
     createdAt: text("created_at", { length: 64 }).notNull(),
     userId: text("user_id", { length: 255 }),
     environmentId: text("environment_id", { length: 191 }),
     threadId: text("thread_id", { length: 512 }),
     deviceId: text("device_id", { length: 255 }),
     kind: text("kind", { length: 64 }).notNull(),
-    sourceJobId: text("source_job_id", { length: 64 }),
+    sourceJobId: text("source_job_id", { length: 64 }).primaryKey(),
     tokenSuffix: text("token_suffix", { length: 16 }),
     apnsStatus: integer("apns_status"),
     apnsReason: text("apns_reason"),
     apnsId: text("apns_id", { length: 128 }),
     transportError: text("transport_error"),
   },
-  (table) => [
-    index("idx_relay_delivery_attempts_created").on(table.createdAt),
-    index("idx_relay_delivery_attempts_user").on(table.userId),
-    uniqueIndex("idx_relay_delivery_attempts_source_job").on(table.sourceJobId),
-  ],
+  // No other index: rows live for minutes, so pruning and account deletion scan the table.
 );
 
 export const relayDpopProofs = sqliteTable(
@@ -247,6 +253,7 @@ export const relayHostRequests = sqliteTable(
     environmentPublicKey: text("environment_public_key").notNull(),
     hostKeyThumbprint: text("host_key_thumbprint", { length: 64 }).notNull(),
     addressDigest: text("address_digest", { length: 64 }).notNull(),
+    networkDigest: text("network_digest", { length: 64 }),
     managedTunnelsEnabled: integer("managed_tunnels_enabled", { mode: "boolean" }).notNull(),
     reportedJson: text("reported_json", { mode: "json" })
       .notNull()
@@ -265,5 +272,14 @@ export const relayHostRequests = sqliteTable(
       .on(table.environmentId, table.hostKeyThumbprint)
       .where(sql`${table.status} in ('pending', 'approved')`),
     index("idx_relay_host_requests_expires").on(table.expiresAt),
+    index("idx_relay_host_requests_approver")
+      .on(table.approverUserId)
+      .where(sql`${table.status} = 'approved'`),
   ],
 );
+
+export const relayHostRequestAddresses = sqliteTable("relay_host_request_addresses", {
+  userId: text("user_id", { length: 255 }).primaryKey(),
+  digests: text("digests", { mode: "json" }).notNull().$type<string[]>(),
+  expiresAt: text("expires_at", { length: 64 }).notNull(),
+});

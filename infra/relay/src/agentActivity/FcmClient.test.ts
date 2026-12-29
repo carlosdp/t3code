@@ -39,6 +39,7 @@ const config = {
   fcmServiceAccount: Redacted.make(encodeJson(account)),
   serviceTokens: [],
   apnsDeliveryJobSigningSecret: Redacted.make("unused"),
+  managedEndpointConnectorTokenKey: Redacted.make("unused"),
   cloudMintPrivateKey: Redacted.make("unused"),
   cloudMintPublicKey: "unused",
   managedEndpointBaseDomain: undefined,

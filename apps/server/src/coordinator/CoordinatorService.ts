@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Member invite tokens use cryptographically secure random bytes.
 import * as NodeCrypto from "node:crypto";
 
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CoordinatorMemberActivityRequest,
   CoordinatorMemberSyncRequest,
-  isListedThreadLineage,
   type CoordinatorDeviceRegistrationRequest,
   type CoordinatorDeviceRegistrationResponse,
   type CoordinatorInviteMemberRequest,
@@ -22,18 +22,18 @@ import {
   type CoordinatorStateResponse,
   type CoordinatorUpstreamStatus,
   type CoordinatorWidgetSnapshot,
-  type EnvironmentId,
-  type OrchestrationProjectShell,
+} from "@t3tools/contracts/environmentHttp";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import {
+  isListedThreadLineage,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
-  type ServerProvider,
-  type ThreadId,
-  type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
 import {
   RelayAgentActivityAggregateState,
   type RelayAgentActivityState,
 } from "@t3tools/contracts/relay";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   agentAwarenessPhasePriority,
   aggregateAgentAwarenessStates,
@@ -64,6 +64,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -232,24 +233,11 @@ interface MemberUsageSnapshot {
   readonly usageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot>;
 }
 
-function isTurnItemPayload(
-  payload: unknown,
-): payload is Pick<OrchestrationV2TurnItem, "type" | "status"> {
-  return (
-    typeof payload === "object" && payload !== null && "type" in payload && "status" in payload
-  );
-}
-
 function shouldWatchCoordinatorEvent(
-  event: Pick<OrchestrationV2DomainEvent, "type"> & { readonly payload?: unknown },
+  event: OrchestrationV2DomainEvent,
+  foreground: boolean,
 ): boolean {
-  if (
-    event.type === "thread.created" &&
-    typeof event.payload === "object" &&
-    event.payload !== null &&
-    "historyOrigin" in event.payload &&
-    event.payload.historyOrigin === "v1_import"
-  ) {
+  if (event.type === "thread.created" && event.payload.historyOrigin === "v1_import") {
     return false;
   }
   switch (event.type) {
@@ -272,9 +260,8 @@ function shouldWatchCoordinatorEvent(
       return true;
     case "turn-item.updated":
       return (
-        isTurnItemPayload(event.payload) &&
-        (turnItemUpdateCanEndBackgroundWork(event.payload) ||
-          turnItemCanChangeUserWait(event.payload))
+        turnItemCanChangeUserWait(event.payload) ||
+        (!foreground && turnItemUpdateCanEndBackgroundWork(event.payload))
       );
     default:
       return false;
@@ -555,6 +542,14 @@ function waitingSubagentUserWait(
   thread: AgentAwarenessThread | null,
 ): { readonly id: string; readonly waitsForInput: boolean } | null {
   return thread !== null && thread.archivedAt === null ? subagentUserWait(thread) : null;
+}
+
+function hasSideChatResult(environmentId: EnvironmentId, thread: AgentAwarenessThread): boolean {
+  return (
+    thread.lineage.sideChat === true &&
+    thread.archivedAt === null &&
+    projectThreadAwarenessV2({ environmentId, project: { title: "" }, thread }) !== null
+  );
 }
 
 function isSnoozedCompletion(
@@ -1349,15 +1344,21 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
       return;
     }
 
+    const environmentId = yield* serverEnvironment.getEnvironmentId;
+    const previousIdentity = publishedLocalIdentityByThread.get(threadId);
+    const hasLivePublished = previousIdentity !== undefined && previousIdentity !== "null";
+
     if (
       threadShell !== null &&
       !isListedThreadLineage(threadShell.lineage) &&
-      !publishedLocalIdentityByThread.has(threadId)
+      !hasLivePublished &&
+      (!confirmDeadlinesByThread.has(threadId) || threadShell.activeRunId !== null) &&
+      !hasSideChatResult(environmentId, threadShell)
     ) {
+      confirmDeadlinesByThread.delete(threadId);
       return;
     }
 
-    const environmentId = yield* serverEnvironment.getEnvironmentId;
     const activeThread =
       threadShell !== null && threadShell.archivedAt === null ? threadShell : null;
     const projects = activeThread
@@ -1390,7 +1391,6 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
         : undefined);
 
     const identity = localPublishIdentity(state, requestKey);
-    const previousIdentity = publishedLocalIdentityByThread.get(threadId);
     if (previousIdentity === identity) {
       confirmDeadlinesByThread.delete(threadId);
       return;
@@ -1483,7 +1483,9 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
       .pipe(Effect.orElseSucceed(() => []));
     const liveSubagents = yield* Effect.forEach(
       activeIndex.filter(
-        (entry) => entry.lineage.relationshipToParent === "subagent" && entry.mayBeLive,
+        (entry) =>
+          (entry.lineage.relationshipToParent === "subagent" || entry.lineage.sideChat === true) &&
+          entry.mayBeLive,
       ),
       (entry) => readAwarenessThread(entry.id),
     );
@@ -2166,9 +2168,10 @@ export const makeWithOptions = Effect.fn("CoordinatorService.makeWithOptions")(f
       );
 
       // Watch local domain events.
+      const isForegroundItem = makeForegroundWorkTracker();
       yield* forkParked(
-        Stream.runForEach(threadManagement.streamDomainEvents, (event) => {
-          if (!shouldWatchCoordinatorEvent(event)) {
+        Stream.runForEach(threadManagement.streamReactorEvents("withTurnItems"), (event) => {
+          if (!shouldWatchCoordinatorEvent(event, isForegroundItem(event))) {
             return Effect.void;
           }
           return enqueueLocalThread(event.threadId);

@@ -1,4 +1,4 @@
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { uuidv4 } from "./uuid";
 
 export interface TurnCommandMetadata {

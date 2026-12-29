@@ -1,9 +1,10 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { workspaceConnections } from "../../state/workspace";
 import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
@@ -49,5 +50,6 @@ export function readNewTaskDestination(input: {
         )
       : undefined,
     lastProject: saved?.lastThreadProject,
+    onReadyMachine: readNewThreadProject,
   });
 }

@@ -1,4 +1,7 @@
-import type { OrchestrationV2PlanStep, OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type {
+  OrchestrationV2PlanStep,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
 import { HTML_RENDER_MAX_HEIGHT, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import type { ShownResult } from "@t3tools/shared/shownResult";

@@ -3,13 +3,13 @@ import {
   settleAsyncResult,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   CoordinatorApsEnvironment,
   CoordinatorDeviceRegistrationRequest,
   CoordinatorPushPreferences,
   CoordinatorWidgetSnapshot,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import { aggregateAgentAwarenessStates } from "@t3tools/shared/agentAwareness";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";

@@ -1,9 +1,9 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 import { AlertCircleIcon, ArrowUpLeftIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";

@@ -1,6 +1,6 @@
-import type { CoordinatorWidgetSnapshot } from "@t3tools/contracts";
+import type { CoordinatorWidgetSnapshot } from "@t3tools/contracts/environmentHttp";
 import { aggregateAgentAwarenessStates } from "@t3tools/shared/agentAwareness";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../state/atom-registry";
 import type { AgentActivityWidgetSource } from "./agentActivityWidgetTimeline";

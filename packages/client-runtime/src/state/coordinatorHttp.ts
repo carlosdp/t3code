@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   CoordinatorDeviceRegistrationRequest,
   CoordinatorDeviceRegistrationResponse,
@@ -11,15 +12,14 @@ import {
   CoordinatorSetUpstreamRequest,
   CoordinatorSetUpstreamResponse,
   type CoordinatorSpaceExcerptRequest,
-  type CoordinatorSpaceSummaryRequest,
   CoordinatorSpaceExcerptResponse,
+  type CoordinatorSpaceSummaryRequest,
   CoordinatorSpaceSummaryResponse,
   CoordinatorStateResponse,
   CoordinatorWidgetSnapshot,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
-import type { HttpClientResponse } from "effect/http";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";

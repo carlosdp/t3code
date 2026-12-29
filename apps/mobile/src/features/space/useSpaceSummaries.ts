@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { CoordinatorSpaceSummaryRequest, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CoordinatorSpaceSummaryRequest } from "@t3tools/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLocale } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 

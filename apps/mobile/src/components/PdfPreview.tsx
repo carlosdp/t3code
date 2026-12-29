@@ -12,6 +12,8 @@ export interface PdfPreviewProps {
   readonly refreshUri?: () => Promise<string | null>;
   /** iOS only: the document is on screen, or its error is. */
   readonly onLoadEnd?: () => void;
+  /** Android: replaces the error when the URL serves something else, such as a web page. */
+  readonly onNotPdf?: (error: unknown) => void;
 }
 
 export function PdfPreview(props: PdfPreviewProps) {

@@ -1,11 +1,9 @@
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import {
   threadFollowsConnection,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import {
-  filterVisibleThreadListThreads,
-  relativeTime,
-} from "@t3tools/client-runtime/state/thread-list";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   resolveThreadActivityTimestamp,
@@ -19,7 +17,7 @@ import {
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import type { MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
@@ -162,10 +160,10 @@ export function createSpaceTimeLabel(resolve: MessageResolver) {
   return (thread: EnvironmentThreadShell, nowMs: number) => {
     const cached = labels.get(thread);
     if (cached?.nowMs === nowMs) return cached.text;
-    const text = relativeTime(
+    const text = formatCompactRelativeTime(
       resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-      nowMs,
       resolve,
+      nowMs,
     );
     labels.set(thread, { nowMs, text });
     return text;

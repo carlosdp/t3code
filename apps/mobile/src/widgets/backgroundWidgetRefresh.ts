@@ -16,12 +16,12 @@ import {
   makeEnvironmentHttpApiGroupClient,
   makeEnvironmentHttpApiUrlBuilder,
 } from "@t3tools/client-runtime/rpc";
-import {
-  AuthAccessTokenType,
-  type CoordinatorWidgetSnapshot,
-  type EnvironmentId,
-  type EnvironmentWidgetSnapshot,
-} from "@t3tools/contracts";
+import { AuthAccessTokenType } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CoordinatorWidgetSnapshot,
+  EnvironmentWidgetSnapshot,
+} from "@t3tools/contracts/environmentHttp";
 import { aggregateAgentAwarenessStates } from "@t3tools/shared/agentAwareness";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import * as Clock from "effect/Clock";
